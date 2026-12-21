@@ -19,7 +19,8 @@
 namespace
 {
     const TCHAR* EnergyMaterialPath = TEXT("/Game/VendingTower/FX/M_VT_Energy.M_VT_Energy");
-    constexpr float AfterimageLife = 0.28f;
+    const TCHAR* AfterimageMaterialPath = TEXT("/Game/VendingTower/FX/M_VT_Afterimage.M_VT_Afterimage");
+    constexpr float AfterimageLife = 0.35f;
 }
 
 // ---------------------------------------------------------------- thrown item
@@ -288,7 +289,7 @@ void AVTAfterimage::Spawn(USkeletalMeshComponent* Source, const FLinearColor& Co
 {
     UWorld* World = Source ? Source->GetWorld() : nullptr;
     if (!World || World->GetNetMode() == NM_DedicatedServer || !Source->GetSkeletalMeshAsset()) return;
-    UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, EnergyMaterialPath);
+    UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, AfterimageMaterialPath);
     if (!Base) return;
     FActorSpawnParameters Params;
     Params.ObjectFlags |= RF_Transient;
@@ -311,5 +312,5 @@ void AVTAfterimage::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     Age += DeltaSeconds;
-    if (Material) Material->SetScalarParameterValue(TEXT("Fade"), FMath::Clamp(1.f - Age / AfterimageLife, 0.f, 1.f) * 0.8f);
+    if (Material) Material->SetScalarParameterValue(TEXT("Fade"), FMath::Clamp(1.f - Age / AfterimageLife, 0.f, 1.f) * 0.9f);
 }

@@ -360,7 +360,7 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
             if (AuraMaterial) AuraMaterial->SetScalarParameterValue(TEXT("Fade"), 0.65f + 0.35f * FMath::Sin(Now * 70.0));
             if (Now >= NextAfterimageTime)
             {
-                NextAfterimageTime = Now + 0.045;
+                NextAfterimageTime = Now + 0.06;   // spaced so each colour reads on its own
                 AVTAfterimage::Spawn(GetMesh(), RainbowColors[AfterimageIndex++ % UE_ARRAY_COUNT(RainbowColors)]);
             }
             // speed trail: red lightning streaks flowing back off the body, a little zig-zag

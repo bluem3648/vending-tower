@@ -12,16 +12,16 @@
 
 namespace
 {
-    constexpr float BarRange = 6000.f;
-    const FLinearColor Mine(0.35f, 0.9f, 0.4f);
-    const FLinearColor Theirs(0.95f, 0.28f, 0.22f);
-    const FLinearColor ItemHP(1.f, 0.76f, 0.2f);
+    constexpr float HudBarRange = 6000.f;
+    const FLinearColor HudBarMine(0.35f, 0.9f, 0.4f);
+    const FLinearColor HudBarTheirs(0.95f, 0.28f, 0.22f);
+    const FLinearColor HudBarItem(1.f, 0.76f, 0.2f);
 }
 
 void AVTHUD::DrawWorldBar(const FVector& World, float Fraction, float Width, float Height, const FLinearColor& Fill,
                           const FVector& ViewLocation, const FVector& ViewDirection)
 {
-    if (FVector::DotProduct(World - ViewLocation, ViewDirection) <= 0.f || FVector::DistSquared(World, ViewLocation) > BarRange * BarRange)
+    if (FVector::DotProduct(World - ViewLocation, ViewDirection) <= 0.f || FVector::DistSquared(World, ViewLocation) > HudBarRange * HudBarRange)
     {
         return;
     }
@@ -55,7 +55,7 @@ void AVTHUD::DrawHUD()
             const AVTVendingCharacter* Fighter = *It;
             const float Fraction = Fighter->GetHealth() / FMath::Max(1.f, Fighter->GetMaxHealth());
             DrawWorldBar(Fighter->GetActorLocation() + FVector(0.f, 0.f, 135.f), Fraction, 96.f, 10.f,
-                Fighter == PC->GetPawn() ? Mine : Theirs, ViewLocation, ViewDirection);
+                Fighter == PC->GetPawn() ? HudBarMine : HudBarTheirs, ViewLocation, ViewDirection);
         }
     }
     if (bTowers)
@@ -68,7 +68,7 @@ void AVTHUD::DrawHUD()
                 const FBox Bounds = Top->GetComponentsBoundingBox();
                 if (!Bounds.IsValid) continue;
                 const FVector Above(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Max.Z + 22.f);
-                DrawWorldBar(Above, Top->GetCurrentHP() / FMath::Max(1.f, Top->GetMaxHP()), 70.f, 7.f, ItemHP, ViewLocation, ViewDirection);
+                DrawWorldBar(Above, Top->GetCurrentHP() / FMath::Max(1.f, Top->GetMaxHP()), 70.f, 7.f, HudBarItem, ViewLocation, ViewDirection);
             }
         }
     }

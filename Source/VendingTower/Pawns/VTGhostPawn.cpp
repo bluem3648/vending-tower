@@ -5,6 +5,9 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/TriggerBox.h"
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
@@ -51,6 +54,35 @@ AVTGhostPawn::AVTGhostPawn()
         GetMeshComponent()->SetMaterial(0, TranslucentMaterial.Object);
     }
 
+    // the floating ghost looks like our character instead of a ball
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> GhostMesh(TEXT("/Game/VendingTower/Characters/Art/SK_VT_Vending.SK_VT_Vending"));
+    static ConstructorHelpers::FObjectFinder<UAnimSequence> GhostFloat(TEXT("/Game/VendingTower/Characters/Art/A_VT_JumpLoop.A_VT_JumpLoop"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMaterial(TEXT("/Game/VendingTower/FX/M_VT_Ghost.M_VT_Ghost"));
+    GhostBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("GhostBody"));
+    GhostBody->SetupAttachment(GetRootComponent());
+    GhostBody->SetRelativeLocation(FVector(0.0, 0.0, -90.0));
+    GhostBody->SetCollisionProfileName(TEXT("NoCollision"));
+    GhostBody->SetCastShadow(false);
+    GhostBody->SetOnlyOwnerSee(true);
+    if (GhostMesh.Succeeded() && GhostMaterial.Succeeded())
+    {
+        GhostBody->SetSkeletalMesh(GhostMesh.Object);
+        GhostBodyMaterial = GhostMaterial.Object;
+        GhostBody->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+        if (GhostFloat.Succeeded())
+        {
+            GhostBody->AnimationData.AnimToPlay = GhostFloat.Object;
+            GhostBody->AnimationData.bSavedLooping = true;
+            GhostBody->AnimationData.bSavedPlaying = true;
+            GhostBody->AnimationData.SavedPlayRate = 0.6f;
+        }
+        GetMeshComponent()->SetVisibility(false);   // the old ball
+    }
+    else
+    {
+        GhostBody->SetVisibility(false);
+    }
+
     SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
     SpringArm->SetupAttachment(GetRootComponent());
     SpringArm->SetRelativeLocation(FVector(0.0, 0.0, 70.0));
@@ -85,6 +117,13 @@ void AVTGhostPawn::BeginPlay()
 {
     Super::BeginPlay();
     SpawnLocation = GetActorLocation();
+    if (GhostBodyMaterial)
+    {
+        for (int32 Slot = 0; Slot < GhostBody->GetNumMaterials(); ++Slot)
+        {
+            GhostBody->SetMaterial(Slot, GhostBodyMaterial);
+        }
+    }
     ExploreBounds = FBox::BuildAABB(SpawnLocation, ExploreHalfExtent.GetAbs());
     for (TActorIterator<ATriggerBox> It(GetWorld()); It; ++It)
     {

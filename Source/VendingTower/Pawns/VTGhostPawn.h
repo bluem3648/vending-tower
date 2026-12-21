@@ -8,6 +8,7 @@
 #include "VTGhostPawn.generated.h"
 
 class UCameraComponent;
+class USkeletalMeshComponent;
 class UMaterialInstanceDynamic;
 class USpringArmComponent;
 struct FInputActionValue;
@@ -36,6 +37,13 @@ protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Explore")
     TObjectPtr<UStaticMeshComponent> AnchorPreview;
+
+    /** Our character, see-through grey, floating in the air while picking the tower spot. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Explore")
+    TObjectPtr<USkeletalMeshComponent> GhostBody;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> GhostBodyMaterial;
 
     // Spawn-relative fallback for maps without a VTExploreBounds trigger box.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore")
