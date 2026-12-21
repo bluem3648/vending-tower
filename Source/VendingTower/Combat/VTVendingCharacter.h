@@ -14,6 +14,7 @@ class UPointLightComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 struct FInputActionValue;
 
 UENUM()
@@ -67,9 +68,22 @@ public:
     bool IsGuarding() const { return bIsGuarding; }
 
     bool IsHitStunned() const;
-    // Rooted while a punch or kick plays: no walking, no turning.
+    // Rooted from the swing to just past the hit: no walking, no turning. The recovery after it only slows the walk.
     bool IsAttackLocked() const;
     void StopForResult();
+
+    // ---- HP, knock-down, death (server applies, HUD reads) ----
+    float GetHealth() const { return Health; }
+    float GetMaxHealth() const { return MaxHealth; }
+    bool IsDead() const { return bDead; }
+    bool IsKnockedDown() const;
+    /** Server: damage from any hit. bKnockDown throws the target back onto the floor (skills). */
+    void ApplyFighterDamage(float Amount, AVTVendingCharacter* Source, bool bKnockDown, const FVector& Push);
+    /** Seconds until skill 0 dash, 1 throw, 2 hook is ready (0 = ready). */
+    float GetSkillCooldownLeft(int32 Skill) const;
+    /** Server, from the grappling hook. */
+    void OnHookHit(const FVector& Point, AActor* Target);
+    void OnHookMissed();
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -149,11 +163,38 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
     float GuardKnockbackScale = 0.25f;
 
+    // ---- HP ----
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float MaxHealth = 100.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float RespawnDelay = 3.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float KnockDownRate = 1.8f;
+
+    // ---- skills: LeftShift dash, E throw, Q hook ----
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashCooldown = 4.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashDuration = 0.6f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashSpeed = 2300.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashTurnRate = 260.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashDamage = 15.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowCooldown = 2.5f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowRate = 1.6f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowRelease = 0.93f;   // seconds into A_VT_Throw
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowDamage = 15.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float HookCooldown = 5.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float HookPullSpeed = 2400.f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> KnockDownAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> DieAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> ThrowAnim;
+
+    UPROPERTY(VisibleAnywhere, Category="VT|Skill")
+    TObjectPtr<UStaticMeshComponent> DashAura;
+
 private:
     friend class UVTAnimNotify_Hit;
     friend class FVTCombatFallbackTest;
     friend class FVTCharacterMotionTest;
     friend class UVTVendingMovementComponent;
+    friend class AVTThrownItem;
+    friend class AVTGrappleHook;
 
     bool IsInResultPhase() const;
 
@@ -231,6 +272,66 @@ private:
     double NextPunchTime = 0.0;
     double NextKickTime = 0.0;
     double NextFootstepTime = 0.0;
+
+    double AttackLockUntil = 0.0;
+
+    // ---- HP ----
+    UPROPERTY(Replicated)
+    float Health = 100.f;
+    UPROPERTY(Replicated)
+    bool bDead = false;
+    double KnockDownUntil = 0.0;
+    FTimerHandle RespawnTimer;
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastKnockDown(FVector_NetQuantizeNormal PushDir);
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastDie(bool bPopup);
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastRespawn(FVector_NetQuantize Location, float Yaw);
+    void Respawn();
+
+    // ---- skills ----
+    void DashPressed();
+    void ThrowPressed();
+    void HookPressed();
+    void TrySkill(uint8 Skill);
+    bool CanUseSkill() const;
+    FVector GetAimPoint() const;
+    void FaceAim(const FVector& AimPoint);
+    void CancelSkills();
+    void UpdateSkills(float DeltaSeconds);
+    void EndDash();
+    void EndHook();
+    void SpawnThrownItem();
+    UFUNCTION(Server, Reliable)
+    void ServerSkill(uint8 Skill, FVector_NetQuantize AimPoint);
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastSkill(uint8 Skill, FVector_NetQuantize AimPoint);
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastEndDash();
+    UFUNCTION(Server, Reliable)
+    void ServerCancelHook();
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastHookState(bool bPull, FVector_NetQuantize Point, AActor* Target);
+
+    bool bDashing = false;
+    double DashUntil = 0.0;
+    FVector DashDir = FVector::ForwardVector;
+    double NextAfterimageTime = 0.0;
+    float BaseAcceleration = 2048.f;
+    bool bHookPulling = false;
+    FVector HookPoint = FVector::ZeroVector;
+    TWeakObjectPtr<AActor> HookTarget;
+    double HookUntil = 0.0;
+    UPROPERTY(Transient)
+    TObjectPtr<AActor> HookActor;
+    FVector PendingThrowAim = FVector::ZeroVector;
+    FTimerHandle ThrowTimer;
+    double NextDashTime = 0.0;
+    double NextThrowTime = 0.0;
+    double NextHookTime = 0.0;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> AuraMaterial;
 };
 
 UCLASS()

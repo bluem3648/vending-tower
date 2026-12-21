@@ -39,12 +39,17 @@ CLIP_NAMES = {
     "Boxing_Guard_Right_Straight_Kick": "A_VT_Kick",
     "Hit_Reaction": "A_VT_HitReact",
     "Chest_Pound_Taunt": "A_VT_Victory",
+    # skills / knock-down (meshy/skills.fbx: Meshy 608, 344, 183, 421)
+    "BeHit_FlyUp_inplace": "SRC_FlyUp",
+    "Stand_Up1": "SRC_StandUp",
+    "Shot_and_Fall_Backward": "A_VT_Die",
+    "Over_Shoulder_Throw": "SRC_Throw",
     # left-click combo sources (rebuilt into A_VT_Combo1..5 below, then dropped)
     "Left_Jab_from_Guard": "SRC_LeftJab",
     "Spartan_Kick": "SRC_Spartan",
     "Lunge_Spin_Kick": "SRC_SpinKick",
 }
-ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx", "run_fast.fbx"]
+ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx", "run_fast.fbx", "skills.fbx"]
 
 # Left-click combo: (clip, source, source frames or None = trim automatically, striking bone, in place).
 # Every step is cut where the move leaves / returns to the boxing guard, and its first and
@@ -62,6 +67,7 @@ GUARD_OUT = 0.30         # how far in front of the box front the crossed wrists 
 # straight forward when the legs below are walking.
 UPPER_ONLY = set()       # none for now: the punches are full-body clips
 COMBO_BLEND = 6          # frames blended into the guard pose at each end
+SKILL_SRC = {"SRC_FlyUp", "SRC_StandUp", "SRC_Throw"}   # used after the combo build, dropped after
 GUARD_POSE = ("A_VT_Punch", 1)   # the boxing guard every combo step starts and ends in
 
 # Right-click guard: upper body only. Arms crossed in an X in front of the box; the
@@ -502,7 +508,7 @@ for name, srcname, rng, bone, in_place in COMBO:
             "planted foot drift max cm", {s: round(v * 100) for s, v in fmax.items()})
     combo_strike[name] = bone
     log("combo", name, "from", srcname, rng, "frames", n, "hips turn deg %.0f" % turn)
-for k in [k for k in actions if k.startswith("SRC_")]:
+for k in [k for k in actions if k.startswith("SRC_") and k not in SKILL_SRC]:
     bpy.data.actions.remove(actions.pop(k))
 
 
@@ -590,6 +596,57 @@ for _f in range(_r[0], _r[1] + 1):
 actions["A_VT_GuardWalk"] = write_action("A_VT_GuardWalk", _gw)
 clip_ranges["A_VT_GuardWalk"] = (1, len(_gw))
 log("guard walk frames", len(_gw), "walk range", _r)
+
+# ---- knock-down (skill hits): thrown back onto the floor, lie a moment, get up. One clip,
+# the stand-up moved onto the spot the fall ended on and eased back to the start spot.
+# (A_VT_Die, the HP-out fall, stays down: no stand-up.)
+def clip_poses(act, a=None, b=None, step=1):
+    r = tuple(int(v) for v in act.frame_range)
+    return [sample(act, f) for f in range(a or r[0], (b or r[1]) + 1, step)]
+_hp = arm.pose.bones["Hips"]
+def _hips(p):
+    set_pose(p)
+    return _hp.matrix.translation.copy()
+def _shift(p, d):
+    set_pose(p)
+    M = _hp.matrix.copy(); M.translation += d; _hp.matrix = M
+    bpy.context.view_layer.update()
+    return {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
+if "SRC_FlyUp" in actions and "SRC_StandUp" in actions:
+    _su = actions["SRC_StandUp"]; _r = tuple(int(v) for v in _su.frame_range)
+    _zs = []
+    for _f in range(_r[0], _r[1] + 1):
+        assign(arm, _su); scene.frame_set(_f); _zs.append(_hp.head.z)
+    _stand = next(i for i, z in enumerate(_zs) if z >= 0.97 * _zs[-1])
+    fly = clip_poses(actions["SRC_FlyUp"])
+    up = clip_poses(_su, _r[0], min(_r[1], _r[0] + _stand + 10), 2)   # twice as fast, idle tail cut
+    assign(arm, None)
+    f0, f1, u0, u1 = _hips(fly[0]), _hips(fly[-1]), _hips(up[0]), _hips(up[-1])
+    D0, D1 = f1 - u0, Vector((f0.x - u1.x, f0.y - u1.y, 0))
+    kd = list(fly) + [fly[-1]] * 12          # lie there 0.4s
+    B = 8
+    for i, p in enumerate(up):
+        q = _shift(p, D0.lerp(D1, smooth(i / max(1, len(up) - 1))))
+        if i < B:   # roll from the fall's last pose into the stand-up's first
+            w = smooth((i + 1) / (B + 1))
+            q = {bn: (fly[-1][bn][0].lerp(q[bn][0], w), fly[-1][bn][1].slerp(q[bn][1], w)) for bn in q}
+        kd.append(q)
+    actions["A_VT_KnockDown"] = write_action("A_VT_KnockDown", kd)
+    clip_ranges["A_VT_KnockDown"] = (1, len(kd))
+    log("knock down frames", len(kd), "fall", len(fly), "stand", len(up), "lying gap", round((f1 - u0).length, 2))
+if "SRC_Throw" in actions:
+    # item throw: cut a few frames after the release (hand furthest from the hips)
+    _ta = actions["SRC_Throw"]; _r = tuple(int(v) for v in _ta.frame_range); _best = (0, _r[0])
+    for _f in range(_r[0], _r[1] + 1):
+        assign(arm, _ta); scene.frame_set(_f)
+        _d = arm.pose.bones["RightHand"].head - _hp.head; _d.z = 0
+        if _d.length > _best[0]: _best = (_d.length, _f)
+    th = clip_poses(_ta, _r[0], min(_r[1], _best[1] + 14))
+    actions["A_VT_Throw"] = write_action("A_VT_Throw", th)
+    clip_ranges["A_VT_Throw"] = (1, len(th))
+    log("throw frames", len(th), "release frame", _best[1] - _r[0] + 1, "release t=%.2f" % ((_best[1] - _r[0]) / 30.0))
+for k in [k for k in actions if k.startswith("SRC_")]:
+    bpy.data.actions.remove(actions.pop(k))
 
 
 # ---------------------------------------------------------------- hit frames

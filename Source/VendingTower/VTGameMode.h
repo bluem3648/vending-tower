@@ -128,6 +128,10 @@ protected:
 	FVector QueryTowerAnchor(APawn* Ghost) const;
 	FVector ProjectToGround(const FVector& Location, const AActor* Ignore) const;
 
+public:
+	/** A free ground spot around the arena centre (fight start and respawn), facing the centre. */
+	FVector FindArenaSpawn(float AngleDeg, FRotator& OutRotation) const;
+
 	FTimerHandle PhaseTimer;
 	void (AVTGameMode::*PendingNext)() = nullptr;
 	bool bMatchStarted = false;

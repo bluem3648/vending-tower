@@ -50,7 +50,7 @@ void AVTPlayerController::PostInitializeComponents()
 	EnsureAction(MoveAction, EInputActionValueType::Axis2D);
 	EnsureAction(MouseLookAction, EInputActionValueType::Axis2D);
 	EnsureAction(FlyUpDownAction, EInputActionValueType::Axis1D);
-	for (auto* Action : { &ConfirmAction, &DropAction, &JumpAction, &PunchAction, &KickAction, &GuardAction })
+	for (auto* Action : { &ConfirmAction, &DropAction, &JumpAction, &PunchAction, &KickAction, &GuardAction, &DashAction, &ThrowAction, &HookAction })
 	{
 		EnsureAction(*Action, EInputActionValueType::Boolean);
 	}
@@ -94,6 +94,9 @@ void AVTPlayerController::PostInitializeComponents()
 			Context->MapKey(JumpAction, EKeys::SpaceBar);
 			Context->MapKey(PunchAction, EKeys::LeftMouseButton);
 			Context->MapKey(GuardAction, EKeys::RightMouseButton);
+			Context->MapKey(DashAction, EKeys::LeftShift);
+			Context->MapKey(ThrowAction, EKeys::E);
+			Context->MapKey(HookAction, EKeys::Q);
 		}
 	}
 }

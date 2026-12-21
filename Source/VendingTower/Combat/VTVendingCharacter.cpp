@@ -29,6 +29,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "../VTGameState.h"
 
 namespace
@@ -122,6 +123,21 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
         HitReactAnim = LoadAnim(TEXT("A_VT_HitReact"));
     }
     VictoryAnim = LoadAnim(TEXT("A_VT_Victory"));
+    KnockDownAnim = LoadAnim(TEXT("A_VT_KnockDown"));
+    DieAnim = LoadAnim(TEXT("A_VT_Die"));
+    ThrowAnim = LoadAnim(TEXT("A_VT_Throw"));
+
+    // dash: energy shell around the body (M_VT_Energy, see vt_build_content.py "fx")
+    DashAura = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DashAura"));
+    DashAura->SetupAttachment(RootComponent);
+    DashAura->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    DashAura->SetCastShadow(false);
+    DashAura->SetRelativeScale3D(FVector(1.25f, 1.25f, 2.1f));
+    DashAura->SetHiddenInGame(true);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> AuraSphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> EnergyMat(TEXT("/Game/VendingTower/FX/M_VT_Energy.M_VT_Energy"));
+    if (AuraSphere.Succeeded()) DashAura->SetStaticMesh(AuraSphere.Object);
+    if (EnergyMat.Succeeded()) DashAura->SetMaterial(0, EnergyMat.Object);
     for (const TCHAR* Name : { TEXT("A_VT_Combo1"), TEXT("A_VT_Combo2"), TEXT("A_VT_Combo3"), TEXT("A_VT_Combo4") })
     {
         if (UAnimSequence* Anim = LoadAnim(Name))
@@ -184,18 +200,23 @@ void AVTVendingCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
         Input->BindAction(PC->GuardAction, ETriggerEvent::Completed, this, &AVTVendingCharacter::GuardReleased);
         Input->BindAction(PC->GuardAction, ETriggerEvent::Canceled, this, &AVTVendingCharacter::GuardReleased);
     }
+    if (PC->DashAction) Input->BindAction(PC->DashAction, ETriggerEvent::Started, this, &AVTVendingCharacter::DashPressed);
+    if (PC->ThrowAction) Input->BindAction(PC->ThrowAction, ETriggerEvent::Started, this, &AVTVendingCharacter::ThrowPressed);
+    if (PC->HookAction) Input->BindAction(PC->HookAction, ETriggerEvent::Started, this, &AVTVendingCharacter::HookPressed);
 }
 
 void AVTVendingCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AVTVendingCharacter, bIsGuarding);
+    DOREPLIFETIME(AVTVendingCharacter, Health);
+    DOREPLIFETIME(AVTVendingCharacter, bDead);
 }
 
 void AVTVendingCharacter::Move(const FInputActionValue& Value)
 {
     const AVTPlayerController* PC = GetFightController();
-    if (!PC || IsHitStunned() || IsAttackLocked())
+    if (!PC || IsHitStunned() || IsAttackLocked() || bDashing || bHookPulling)
     {
         return;
     }
@@ -236,13 +257,17 @@ bool AVTVendingCharacter::IsHitStunned() const
 
 bool AVTVendingCharacter::IsAttackLocked() const
 {
-    return GetWorld() && GetWorld()->GetTimeSeconds() < AttackMoveUntil;
+    return GetWorld() && GetWorld()->GetTimeSeconds() < AttackLockUntil;
 }
 
 FVector UVTVendingMovementComponent::ConstrainInputAcceleration(const FVector& InputAcceleration) const
 {
     const AVTVendingCharacter* Vending = Cast<AVTVendingCharacter>(CharacterOwner);
-    return Vending && (Vending->IsHitStunned() || Vending->IsAttackLocked() || Vending->IsInResultPhase())
+    if (Vending && Vending->bDashing)
+    {
+        return Vending->DashDir * GetMaxAcceleration();   // can't stop: always pushing along the dash
+    }
+    return Vending && (Vending->IsHitStunned() || Vending->IsAttackLocked() || Vending->bHookPulling || Vending->IsInResultPhase())
         ? FVector::ZeroVector : Super::ConstrainInputAcceleration(InputAcceleration);
 }
 
@@ -259,6 +284,11 @@ void AVTVendingCharacter::PunchPressed()
 {
     if (GetFightController())
     {
+        if (bHookPulling)
+        {
+            EndHook();
+            ServerCancelHook();
+        }
         ServerAttack(EVTAttackType::Punch);
     }
 }
@@ -275,6 +305,11 @@ void AVTVendingCharacter::GuardPressed()
 {
     if (GetFightController())
     {
+        if (bHookPulling)
+        {
+            EndHook();
+            ServerCancelHook();
+        }
         ServerSetGuarding(true);
     }
 }
@@ -293,7 +328,7 @@ void AVTVendingCharacter::ServerSetGuarding_Implementation(bool bNewGuarding)
     {
         return;
     }
-    const bool bAllowed = bNewGuarding && GetFightController() != nullptr;
+    const bool bAllowed = bNewGuarding && GetFightController() != nullptr && !bDead && !bDashing;
     if (bAllowed)
     {
         CancelPendingHit();
@@ -339,7 +374,8 @@ void AVTVendingCharacter::UpdateGuardMovement()
             BaseWalkSpeed = Movement->MaxWalkSpeed;
         }
         const bool bAttacking = GetWorld() && GetWorld()->GetTimeSeconds() < AttackMoveUntil;
-        Movement->MaxWalkSpeed = BaseWalkSpeed * (bIsGuarding ? GuardSpeedScale : 1.f) * (bAttacking ? AttackSpeedScale : 1.f);
+        Movement->MaxWalkSpeed = bDashing ? DashSpeed : BaseWalkSpeed * (bIsGuarding ? GuardSpeedScale : 1.f) * (bAttacking ? AttackSpeedScale : 1.f);
+        Movement->MaxAcceleration = bDashing ? 30000.f : BaseAcceleration;
     }
 }
 
@@ -495,8 +531,12 @@ void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType Attac
         {
             CurrentArtAnim = nullptr;
             PlayArtAnim(Anim, false);
-            OneShotUntil = GetWorld()->GetTimeSeconds() + Anim->GetPlayLength();
-            AttackMoveUntil = OneShotUntil;
+            const double Now = GetWorld()->GetTimeSeconds();
+            OneShotUntil = Now + Anim->GetPlayLength();
+            AttackMoveUntil = OneShotUntil;   // recovery: slow walk, free turning
+            // rooted only until just past the impact
+            const float Impact = AttackType == EVTAttackType::Punch && ComboHitTimes.IsValidIndex(Stage) ? ComboHitTimes[Stage] : Kick.HitTime;
+            AttackLockUntil = Now + FMath::Min(Anim->GetPlayLength(), Impact + 0.08f);
         }
     }
 
@@ -599,7 +639,7 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
         else if (AVTVendingCharacter* Opponent = Cast<AVTVendingCharacter>(Hit.GetActor()))
         {
             AVTPlayerController* OpponentController = Opponent->GetFightController();
-            if (OpponentController && OpponentController != Attacker && !AffectedActors.Contains(Opponent))
+            if (OpponentController && OpponentController != Attacker && !AffectedActors.Contains(Opponent) && !Opponent->bDead)
             {
                 AffectedActors.Add(Opponent);
                 const float Scale = Opponent->bIsGuarding ? Opponent->GuardKnockbackScale : 1.f;
@@ -615,6 +655,10 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                 {
                     const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;
                     Opponent->MulticastHitReact(Impact);
+                }
+                if (!Opponent->bIsGuarding)
+                {
+                    Opponent->ApplyFighterDamage(Attack.Damage, this, false, FVector::ZeroVector);
                 }
                 Opponent->MulticastHitStop(Stop);
                 MulticastHitStop(Stop);
@@ -675,6 +719,7 @@ void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize I
     HitStunUntil = Now + HitStunDuration;
     OneShotUntil = HitStunUntil;
     AttackMoveUntil = 0.0;   // getting hit cancels the swing and its root
+    AttackLockUntil = 0.0;
     ConsumeMovementInputVector();
     StopJumping();
     if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
@@ -714,6 +759,7 @@ void AVTVendingCharacter::MulticastHitStop_Implementation(float Duration)
     if (HitStunUntil > Now) HitStunUntil += Add;
     if (OneShotUntil > Now) OneShotUntil += Add;
     if (AttackMoveUntil > Now) AttackMoveUntil += Add;
+    if (AttackLockUntil > Now) AttackLockUntil += Add;
     if (LastPunchTime > 0.0) LastPunchTime += Add;
     if (HasAuthority())
     {
@@ -761,6 +807,7 @@ void AVTVendingCharacter::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     UpdateHitFlash();
     UpdateTeamMaterial();
+    UpdateSkills(DeltaSeconds);
     UpdateGuardMovement();   // also slows the walk while an attack plays
     UpdateArtAnim();
 }
@@ -815,6 +862,17 @@ void AVTVendingCharacter::UpdateArtAnim()
 
     if (!bResult && Now < OneShotUntil)
     {
+        return;
+    }
+    if (bDashing && RunAnim)
+    {
+        PlayArtAnim(RunAnim, true, 2.2f);   // legs a blur
+        GetMesh()->SetPlayRate(2.2f);
+        return;
+    }
+    if (bHookPulling && JumpAirAnim)
+    {
+        PlayArtAnim(JumpAirAnim, false, 0.f, JumpAirAnim->GetPlayLength() * 0.35f);
         return;
     }
 

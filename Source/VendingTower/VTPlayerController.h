@@ -135,6 +135,16 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
 	TObjectPtr<UInputAction> GuardAction;
 
+	// Skills: LeftShift dash, E throw, Q grappling hook
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> DashAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> ThrowAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> HookAction;
+
 protected:
 	friend class FVTFightInputMappingTest;
 
