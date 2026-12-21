@@ -105,15 +105,6 @@ void AVTGhostPawn::BeginPlay()
     }
 }
 
-void AVTGhostPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-    if (IsLocallyControlled())
-    {
-        VTAudio::SetGhostLoop(this, false);
-    }
-    Super::EndPlay(EndPlayReason);
-}
-
 void AVTGhostPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -187,13 +178,8 @@ void AVTGhostPawn::Tick(float DeltaSeconds)
     if (!IsLocallyControlled() || !IsExploring())
     {
         AnchorPreview->SetVisibility(false);
-        if (IsLocallyControlled())
-        {
-            VTAudio::SetGhostLoop(this, false);
-        }
         return;
     }
-    VTAudio::SetGhostLoop(this, true, 0.14f);
 
     const FVector Location = GetActorLocation();
     const FVector ClampedLocation = ExploreBounds.GetClosestPointTo(Location);

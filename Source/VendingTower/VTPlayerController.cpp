@@ -168,10 +168,6 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 
 	if (IsLocalController())
 	{
-		if (NewPhase != EVTMatchPhase::Explore)
-		{
-			VTAudio::SetGhostLoop(this, false);
-		}
 		if (PrevPhase != NewPhase)
 		{
 			UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr;
