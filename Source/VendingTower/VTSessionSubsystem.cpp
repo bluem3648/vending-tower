@@ -354,7 +354,10 @@ void UVTSessionSubsystem::StartCreate()
 	Settings.bUsesPresence = true;
 	Settings.bAllowJoinViaPresence = true;
 	Settings.bUseLobbiesIfAvailable = true;
-	Settings.bAllowJoinInProgress = false;
+	// 대기실 동안은 참가 가능으로 둔다. false 면 스팀 OSS 가 인원이 바뀔 때마다(FillMembersFromLobbyData)
+	// 로비를 참가 불가로 바꿔서, 1:1:1 방이 2/3 이 되는 순간 방찾기 목록에서 사라진다.
+	// 판이 시작되면 SetMatchInProgress(true) 가 다시 false 로 바꿔 난입을 막는다.
+	Settings.bAllowJoinInProgress = true;
 	Settings.Set(GameKey, GameValue, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(RoomNameKey, ActiveRoomOptions.RoomName, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(QuickMatchKey, ActiveRoomOptions.bQuickMatch ? 1 : 0, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
