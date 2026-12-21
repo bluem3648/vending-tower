@@ -226,6 +226,53 @@ void AVTGrappleHook::Tick(float DeltaSeconds)
     Cable->SetWorldScale3D(FVector(0.035f, 0.035f, Length / 100.f));   // engine cylinder: 100 tall, 100 wide
 }
 
+// ---------------------------------------------------------------- speed streak
+
+namespace { constexpr float StreakLife = 0.32f; }
+
+AVTSpeedStreak::AVTSpeedStreak()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    Bar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Bar"));
+    RootComponent = Bar;
+    Bar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Bar->SetCastShadow(false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    if (Cylinder.Succeeded()) Bar->SetStaticMesh(Cylinder.Object);
+}
+
+void AVTSpeedStreak::Spawn(UWorld* World, const FVector& From, const FVector& To, const FLinearColor& Color, float InWidth)
+{
+    const FVector Span = To - From;
+    const float Len = Span.Size();
+    if (!World || World->GetNetMode() == NM_DedicatedServer || Len < 1.f) return;
+    UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, EnergyMaterialPath);
+    if (!Base) return;
+    FActorSpawnParameters Params;
+    Params.ObjectFlags |= RF_Transient;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    AVTSpeedStreak* Streak = World->SpawnActor<AVTSpeedStreak>((From + To) * 0.5f, FRotationMatrix::MakeFromZ(Span / Len).Rotator(), Params);
+    if (!Streak) return;
+    Streak->Width = InWidth;
+    Streak->Length = Len + InWidth;   // overlap the next segment: no gaps
+    Streak->Material = UMaterialInstanceDynamic::Create(Base, Streak);
+    Streak->Material->SetVectorParameterValue(TEXT("Color"), Color);
+    Streak->Material->SetScalarParameterValue(TEXT("Glow"), 1.5f);
+    Streak->Bar->SetMaterial(0, Streak->Material);
+    Streak->Bar->SetWorldScale3D(FVector(InWidth / 100.f, InWidth / 100.f, Streak->Length / 100.f));
+    Streak->SetLifeSpan(StreakLife + 0.05f);
+}
+
+void AVTSpeedStreak::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    Age += DeltaSeconds;
+    const float Left = FMath::Clamp(1.f - Age / StreakLife, 0.f, 1.f);
+    if (Material) Material->SetScalarParameterValue(TEXT("Fade"), Left * 1.6f);
+    const float W = FMath::Max(0.1f, Width * Left) / 100.f;   // thins out as it fades
+    Bar->SetWorldScale3D(FVector(W, W, Length / 100.f));
+}
+
 // ---------------------------------------------------------------- afterimage
 
 AVTAfterimage::AVTAfterimage()

@@ -78,7 +78,7 @@ void AVTHUD::DrawHUD()
 
     // crosshair: the throw and the hook go where this points
     const float CX = Canvas->ClipX * 0.5f;
-    const float CY = Canvas->ClipY * 0.5f;
+    const float CY = Canvas->ClipY * CrosshairHeight;
     const FLinearColor Shadow(0.f, 0.f, 0.f, 0.7f);
     const FLinearColor White(1.f, 1.f, 1.f, 0.95f);
     for (int32 Pass = 0; Pass < 2; ++Pass)

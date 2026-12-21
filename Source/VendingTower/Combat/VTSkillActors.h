@@ -76,6 +76,27 @@ private:
     bool bStuck = false;
 };
 
+/** Dash speed trail: one glowing streak segment that thins and fades. Cosmetic only. */
+UCLASS(NotBlueprintable)
+class VENDINGTOWER_API AVTSpeedStreak : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AVTSpeedStreak();
+    static void Spawn(UWorld* World, const FVector& From, const FVector& To, const FLinearColor& Color, float Width);
+    virtual void Tick(float DeltaSeconds) override;
+
+private:
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> Bar;
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> Material;
+    float Age = 0.f;
+    float Width = 8.f;
+    float Length = 0.f;
+};
+
 /** Dash afterimage: a frozen, glowing copy of the pose that fades out. Cosmetic only. */
 UCLASS(NotBlueprintable)
 class VENDINGTOWER_API AVTAfterimage : public AActor

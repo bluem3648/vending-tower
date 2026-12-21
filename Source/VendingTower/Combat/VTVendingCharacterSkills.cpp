@@ -8,6 +8,7 @@
 #include "../VTAudio.h"
 #include "../VTGameMode.h"
 #include "../VTPlayerController.h"
+#include "../VTHUD.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -24,7 +25,13 @@ namespace
     constexpr float HookFlySpeed = 5200.f;
     constexpr float HookReach = 2600.f;
     constexpr float ThrowSpeed = 2700.f;
-    const FLinearColor DashColor(1.f, 0.78f, 0.15f);   // electric yellow
+    const FLinearColor DashColor(1.f, 0.16f, 0.05f);   // red streak energy
+    const FLinearColor DashHot(1.f, 0.5f, 0.1f);       // orange core
+    // afterimages cycle red, orange, yellow, green, blue, indigo, violet
+    const FLinearColor RainbowColors[] = { FLinearColor(1.f, 0.05f, 0.05f), FLinearColor(1.f, 0.35f, 0.f), FLinearColor(1.f, 0.85f, 0.f),
+        FLinearColor(0.1f, 1.f, 0.15f), FLinearColor(0.05f, 0.35f, 1.f), FLinearColor(0.2f, 0.05f, 0.9f), FLinearColor(0.7f, 0.1f, 1.f) };
+    // where the trail streaks come off the body (local: X forward, Y right, Z up from the capsule centre)
+    const FVector StreakOffsets[] = { FVector(-10, -38, 45), FVector(-10, 38, 20), FVector(-20, 0, 85), FVector(-5, -25, -50), FVector(-5, 25, -55) };
     const FName HandSocket(TEXT("socket_hand_r"));
 }
 
@@ -177,8 +184,16 @@ FVector AVTVendingCharacter::GetAimPoint() const
     {
         return GetActorLocation() + GetActorForwardVector() * 1000.f;
     }
-    const FVector Start = PC->PlayerCameraManager->GetCameraLocation();
-    const FVector End = Start + PC->PlayerCameraManager->GetCameraRotation().Vector() * 8000.f;
+    // through the crosshair, which sits a bit above the screen centre
+    FVector Start = PC->PlayerCameraManager->GetCameraLocation();
+    FVector Dir = PC->PlayerCameraManager->GetCameraRotation().Vector();
+    int32 SizeX = 0, SizeY = 0;
+    PC->GetViewportSize(SizeX, SizeY);
+    if (SizeX > 0 && SizeY > 0)
+    {
+        PC->DeprojectScreenPositionToWorld(SizeX * 0.5f, SizeY * AVTHUD::CrosshairHeight, Start, Dir);
+    }
+    const FVector End = Start + Dir * 8000.f;
     FHitResult Hit;
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(VTAim), false, this);
     return GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Query) ? Hit.ImpactPoint : End;
@@ -220,6 +235,8 @@ void AVTVendingCharacter::MulticastSkill_Implementation(uint8 Skill, FVector_Net
         Movement->Velocity.X = DashDir.X * DashSpeed;
         Movement->Velocity.Y = DashDir.Y * DashSpeed;
         NextAfterimageTime = Now;
+        StreakPoints.Reset();
+        AfterimageIndex = 0;
         if (bClient)
         {
             DashAura->SetHiddenInGame(false);
@@ -292,8 +309,11 @@ void AVTVendingCharacter::SpawnThrownItem()
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     if (AVTThrownItem* Item = GetWorld()->SpawnActor<AVTThrownItem>(Start, Dir.Rotation(), Params))
     {
-        // aim a touch high so the slight drop still lands on the crosshair at mid range
-        Item->Launch((Dir + FVector(0.f, 0.f, 0.02f)).GetSafeNormal() * ThrowSpeed, ThrowDamage);
+        // aim exactly at the crosshair: lift the shot by the drop the slight gravity adds over its flight
+        const FVector Delta = PendingThrowAim - Start;
+        const float Flight = FMath::Max(0.05f, Delta.Size() / ThrowSpeed);
+        const float Gravity = -GetWorld()->GetGravityZ() * 0.15f;   // AVTThrownItem's gravity scale
+        Item->Launch(Delta / Flight + FVector(0.f, 0.f, 0.5f * Gravity * Flight), ThrowDamage);
     }
 }
 
@@ -336,7 +356,26 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
             if (Now >= NextAfterimageTime)
             {
                 NextAfterimageTime = Now + 0.045;
-                AVTAfterimage::Spawn(GetMesh(), DashColor);
+                AVTAfterimage::Spawn(GetMesh(), RainbowColors[AfterimageIndex++ % UE_ARRAY_COUNT(RainbowColors)]);
+            }
+            // speed trail: red lightning streaks flowing back off the body, a little zig-zag
+            const FTransform Body = GetActorTransform();
+            const int32 Count = UE_ARRAY_COUNT(StreakOffsets);
+            if (StreakPoints.Num() != Count)
+            {
+                StreakPoints.SetNum(Count);
+                for (int32 i = 0; i < Count; ++i) StreakPoints[i] = Body.TransformPosition(StreakOffsets[i]);
+            }
+            for (int32 i = 0; i < Count; ++i)
+            {
+                const FVector Jitter(0.f, FMath::FRandRange(-9.f, 9.f), FMath::FRandRange(-9.f, 9.f));
+                const FVector Point = Body.TransformPosition(StreakOffsets[i] + Jitter);
+                const FVector Mid = (StreakPoints[i] + Point) * 0.5f + Body.TransformVector(FVector(0.f, FMath::FRandRange(-14.f, 14.f), FMath::FRandRange(-14.f, 14.f)));
+                const FLinearColor& Color = (i % 2) ? DashHot : DashColor;
+                const float Width = i == 2 ? 11.f : 7.f;
+                AVTSpeedStreak::Spawn(GetWorld(), StreakPoints[i], Mid, Color, Width);
+                AVTSpeedStreak::Spawn(GetWorld(), Mid, Point, Color, Width);
+                StreakPoints[i] = Point;
             }
         }
 

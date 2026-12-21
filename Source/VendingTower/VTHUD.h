@@ -12,6 +12,9 @@ class VENDINGTOWER_API AVTHUD : public AHUD
     GENERATED_BODY()
 
 public:
+    /** Crosshair height on screen (0 top, 1 bottom): a bit above the middle, clear of the character. */
+    static constexpr float CrosshairHeight = 0.4f;
+
     virtual void DrawHUD() override;
 
 private:

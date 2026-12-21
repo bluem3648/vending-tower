@@ -318,6 +318,8 @@ private:
     double DashUntil = 0.0;
     FVector DashDir = FVector::ForwardVector;
     double NextAfterimageTime = 0.0;
+    int32 AfterimageIndex = 0;      // rainbow order
+    TArray<FVector> StreakPoints;   // last trail point per streak, while dashing
     float BaseAcceleration = 2048.f;
     bool bHookPulling = false;
     FVector HookPoint = FVector::ZeroVector;
