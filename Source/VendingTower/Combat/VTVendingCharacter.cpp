@@ -171,6 +171,10 @@ void AVTVendingCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     {
         Input->BindAction(PC->PunchAction, ETriggerEvent::Started, this, &AVTVendingCharacter::PunchPressed);
     }
+    if (PC->KickAction)
+    {
+        Input->BindAction(PC->KickAction, ETriggerEvent::Started, this, &AVTVendingCharacter::KickPressed);
+    }
     if (PC->GuardAction)
     {
         Input->BindAction(PC->GuardAction, ETriggerEvent::Started, this, &AVTVendingCharacter::GuardPressed);

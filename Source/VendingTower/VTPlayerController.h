@@ -136,6 +136,8 @@ public:
 	TObjectPtr<UInputAction> GuardAction;
 
 protected:
+	friend class FVTFightInputMappingTest;
+
 	virtual void PostInitializeComponents() override;
 	virtual void UpdateHiddenComponents(const FVector& ViewLocation,
 		TSet<FPrimitiveComponentId>& HiddenComponents) override;
