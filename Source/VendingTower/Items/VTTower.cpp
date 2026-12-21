@@ -8,6 +8,10 @@
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "Engine/World.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
@@ -46,6 +50,54 @@ void AVTTower::BeginPlay()
 {
     if (HasAuthority()) RefreshOwnerPlayerState();
     Super::BeginPlay();
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        MatchBaseToFloor();
+    }
+}
+
+void AVTTower::MatchBaseToFloor()
+{
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(VTTowerFloor), true, this);
+    Query.bReturnFaceIndex = true;
+    FHitResult Hit;
+    const FVector Start = GetActorLocation() + FVector(0, 0, 20);
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, Start, Start - FVector(0, 0, 200), ECC_Visibility, Query))
+    {
+        return;
+    }
+    UPrimitiveComponent* Floor = Hit.GetComponent();
+    if (!Floor) return;
+
+    UMaterialInterface* Look = nullptr;
+    if (Floor->IsVisible())
+    {
+        int32 Section = 0;
+        Look = Hit.FaceIndex != INDEX_NONE ? Floor->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex, Section) : nullptr;
+        if (!Look) Look = Floor->GetMaterial(0);
+    }
+    else if (const UMaterialInterface* Proxy = Floor->GetMaterial(0))
+    {
+        // Arena floors are hidden blockout proxies (MI_VT_Blockout_<Kind>) under collisionless art (SM_VT_Arena_<Kind>)
+        FString Kind = Proxy->GetName();
+        if (Kind.RemoveFromStart(TEXT("MI_VT_Blockout_")))
+        {
+            const FString Want = TEXT("SM_VT_Arena_") + Kind.Replace(TEXT("_"), TEXT(""));
+            for (TActorIterator<AStaticMeshActor> It(GetWorld()); It && !Look; ++It)
+            {
+                const UStaticMeshComponent* Art = It->GetStaticMeshComponent();
+                if (Art && Art->GetStaticMesh() && Art->GetStaticMesh()->GetName() == Want)
+                {
+                    Look = Art->GetMaterial(0);
+                }
+            }
+        }
+        if (!Look) Look = const_cast<UMaterialInterface*>(Proxy);
+    }
+    if (Look)
+    {
+        BaseMesh->SetMaterial(0, Look);
+    }
 }
 
 void AVTTower::SetOwner(AActor* NewOwner)

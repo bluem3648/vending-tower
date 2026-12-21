@@ -158,6 +158,9 @@ if "character" in STEPS:
     m = master_material(DEST + "/M_VT_Vending")
     mi_red = instance(DEST + "/MI_VT_Vending_Red", m, t_red)
     instance(DEST + "/MI_VT_Vending_Blue", m, t_blue)
+    # third colour for 1v1v1: the blue design with its blue panels turned green
+    t_green = texture(os.path.join(SRC, "T_VT_Vending_Green_BaseColor.png"), DEST, "T_VT_Vending_Green_BaseColor")
+    instance(DEST + "/MI_VT_Vending_Green", m, t_green)
     sk = unreal.load_asset(DEST + "/SK_VT_Vending")
     mats = sk.get_editor_property("materials")
     for sm in mats:

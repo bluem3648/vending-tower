@@ -97,6 +97,8 @@ private:
     bool bPracticeStack = false;
     bool SpawnLandedItem(const FVTItemType& Type, float Offset, float DropZ, EVTLandingGrade Grade);
     void RefreshOwnerPlayerState();
+    /** The plate under the stack takes the look of the floor it stands on. Cosmetic, every machine. */
+    void MatchBaseToFloor();
     void RecalculateHeight();
 
     UFUNCTION()
