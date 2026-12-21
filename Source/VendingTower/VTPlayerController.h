@@ -9,12 +9,13 @@ class UInputAction;
 class UInputMappingContext;
 class UVTHUDWidget;
 class UVTResultWidget;
+class UVTRoomWidget;
 class UVTPauseMenuWidget;
 class UInputModifierScalar;
 
 /**
  * 매치 중 플레이어 컨트롤러.
- * A: UI 생성·갱신 / B: 단계별 입력 매핑 교체
+ * A: UI 생성·갱신(대기실·HUD·결과·ESC 메뉴) / B: 단계별 입력 매핑 교체
  * 블루프린트 자식: BP_VT_PlayerController
  */
 UCLASS()
@@ -27,10 +28,16 @@ public:
 	TSubclassOf<UVTHUDWidget> HUDWidgetClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|UI")
+	TSubclassOf<UVTRoomWidget> RoomWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|UI")
 	TSubclassOf<UVTResultWidget> ResultWidgetClass;
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT|UI")
 	TObjectPtr<UVTHUDWidget> HUDWidget;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT|UI")
+	TObjectPtr<UVTRoomWidget> RoomWidget;
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT|UI")
 	TObjectPtr<UVTResultWidget> ResultWidget;
@@ -52,6 +59,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "VT|UI")
 	bool IsPauseMenuOpen() const { return PauseMenu != nullptr && bPauseMenuOpen; }
 
+	/** 대기실 준비 상태 토글 요청 (서버) */
+	UFUNCTION(Server, Reliable)
+	void ServerSetReady(bool bReady);
+
+	/** 방장이 대기실에서 매치 시작 요청 (서버) */
+	UFUNCTION(Server, Reliable)
+	void ServerRequestStartMatch();
+
+	/** 방장이 결과 화면에서 즉시 방 복귀 요청 (서버) */
+	UFUNCTION(Server, Reliable)
+	void ServerRequestReturnToRoom();
+
 	/** 설정에 저장된 마우스 감도를 마우스 시점 입력에 적용 */
 	void ApplyMouseSensitivity();
 
@@ -69,7 +88,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "VT|UI")
 	void ShowLandingGrade(EVTLandingGrade Grade);
 
-	/** 결과가 끝나면 서버가 부른다. 세션을 지우고 메인 메뉴로 */
+	/** 세션을 지우고 메인 메뉴로 보낸다 */
 	UFUNCTION(Client, Reliable)
 	void ClientLeaveMatch();
 
@@ -80,54 +99,55 @@ public:
 	/** GameState 가 부른다 */
 	void HandlePhaseChanged(EVTMatchPhase NewPhase);
 
-    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT")
-    void SetGameplayPhase(EVTMatchPhase NewPhase);
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "VT")
+	void SetGameplayPhase(EVTMatchPhase NewPhase);
 
-    UFUNCTION(BlueprintPure, Category="VT")
-    EVTMatchPhase GetGameplayPhase() const { return GameplayPhase; }
+	UFUNCTION(BlueprintPure, Category = "VT")
+	EVTMatchPhase GetGameplayPhase() const { return GameplayPhase; }
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> MoveAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> MoveAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> LookAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> LookAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> MouseLookAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> MouseLookAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> JumpAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> JumpAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> FlyUpDownAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> FlyUpDownAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> ConfirmAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> ConfirmAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> DropAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> DropAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> PunchAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> PunchAction;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
-    TObjectPtr<UInputAction> KickAction;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> KickAction;
 
 protected:
-    virtual void PostInitializeComponents() override;
-    UPROPERTY(EditDefaultsOnly, Category="VT|Input")
-    TMap<EVTMatchPhase, TObjectPtr<UInputMappingContext>> PhaseMappings;
+	virtual void PostInitializeComponents() override;
+	UPROPERTY(EditDefaultsOnly, Category = "VT|Input")
+	TMap<EVTMatchPhase, TObjectPtr<UInputMappingContext>> PhaseMappings;
 
-    EVTMatchPhase GameplayPhase = EVTMatchPhase::WaitingForPlayers;
-    void RefreshPhase();
+	EVTMatchPhase GameplayPhase = EVTMatchPhase::WaitingForPlayers;
+	void RefreshPhase();
+	void UpdateInputMode();
 
-    virtual void SetupInputComponent() override;
+	virtual void SetupInputComponent() override;
 
-    /** 마우스 X/Y 매핑에 붙는 감도 배율 (코드로 만든 기본 매핑에만) */
-    UPROPERTY(Transient)
-    TObjectPtr<UInputModifierScalar> MouseLookScale;
+	/** 마우스 X/Y 매핑에 붙는 감도 배율 (코드로 만든 기본 매핑에만) */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputModifierScalar> MouseLookScale;
 
-    bool bPauseMenuOpen = false;
+	bool bPauseMenuOpen = false;
 
 	virtual void BeginPlay() override;
 

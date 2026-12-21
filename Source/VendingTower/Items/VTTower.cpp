@@ -3,6 +3,7 @@
 #include "VTItemRules.h"
 #include "VTItemVisuals.h"
 #include "VTStackItem.h"
+#include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
@@ -248,7 +249,11 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
 
 void AVTTower::MulticastShowBreak_Implementation(EVTItemKind Kind, FVector Location)
 {
-    if (GetNetMode() != NM_DedicatedServer) ReceiveItemBroken(Kind, Location);
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        VTAudio::PlayAt(this, VTAudio::ItemBreakSound(Kind), Location, 0.95f, FMath::FRandRange(0.94f, 1.06f));
+        ReceiveItemBroken(Kind, Location);
+    }
 }
 
 void AVTTower::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

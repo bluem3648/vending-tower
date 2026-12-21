@@ -1,0 +1,411 @@
+#include "VTCreateRoomWidget.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/EditableTextBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Overlay.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/GameInstance.h"
+#include "VTAudio.h"
+#include "VTWidgetUtils.h"
+
+#define LOCTEXT_NAMESPACE "VTCreateRoom"
+
+using namespace VTCartoon;
+
+bool UVTCreateRoomWidget::Initialize()
+{
+	if (!Super::Initialize())
+	{
+		return false;
+	}
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		BuildDefaultLayout();
+	}
+	SetIsFocusable(true);
+	return true;
+}
+
+void UVTCreateRoomWidget::BuildDefaultLayout()
+{
+	FModalShell Shell = BuildModalShell(
+		WidgetTree, TEXT("CreateModal"), 610.f,
+		LOCTEXT("Sub", "CREATE ROOM"),
+		LOCTEXT("Title", "방 만들기"),
+		Coral, 0.f, true, 0.62f);
+
+	WidgetTree->RootWidget = Shell.Root;
+	CloseButton = Shell.CloseButton;
+	UVerticalBox* Body = Shell.Body;
+
+	// ---- 설정 카드
+	UBorder* FormCard = MakeCard(WidgetTree, TEXT("CreateFormCard"), Paper, 24.f, 3.5f, FMargin(24.f, 20.f));
+	UVerticalBox* Form = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CreateForm"));
+	FormCard->SetContent(Form);
+	AddRow(Body, FormCard, 0.f);
+
+	// 방 이름 헤더 + 글자 수
+	UHorizontalBox* NameHeader = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("NameHeader"));
+	UTextBlock* NameLabel = MakeCartoonText(WidgetTree, TEXT("NameLabel"), LOCTEXT("RoomName", "방 이름"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	NameLabel->SetJustification(ETextJustify::Left);
+	UHorizontalBoxSlot* NameLabelSlot = NameHeader->AddChildToHorizontalBox(NameLabel);
+	NameLabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	NameLabelSlot->SetVerticalAlignment(VAlign_Center);
+
+	CharCountText = MakeCartoonText(WidgetTree, TEXT("CharCountText"), FText::FromString(TEXT("0 / 24")), 14, Muted, Navy, 0, TEXT("Regular"), 0.f);
+	CharCountText->SetJustification(ETextJustify::Right);
+	UHorizontalBoxSlot* CountSlot = NameHeader->AddChildToHorizontalBox(CharCountText);
+	CountSlot->SetVerticalAlignment(VAlign_Center);
+	AddRow(Form, NameHeader, 0.f);
+
+	RoomNameInput = MakeInputBox(WidgetTree, TEXT("RoomNameInput"), LOCTEXT("RoomNameHint", "예: 한 판 붙자!"), 20, FMargin(16.f, 12.f));
+	AddRow(Form, RoomNameInput, 8.f);
+
+	// 플레이 모드
+	UTextBlock* ModeLabel = MakeCartoonText(WidgetTree, TEXT("ModeLabel"), LOCTEXT("Mode", "플레이 인원"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	ModeLabel->SetJustification(ETextJustify::Left);
+	AddRow(Form, ModeLabel, 20.f, HAlign_Left);
+
+	UHorizontalBox* ModeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ModeRow"));
+	UButton* Tmp = nullptr;
+	UHorizontalBoxSlot* DuoSlot = ModeRow->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("DuoButton"), LOCTEXT("Duo", "1 : 1 대전 (2명)"), Coral, FLinearColor::White, 18, 52.f, 0.f, Tmp, TEXT("Bold"), 18.f, 18.f, 4.f));
+	DuoButton = Tmp;
+	DuoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	UHorizontalBoxSlot* SoloSlot = ModeRow->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("SoloButton"), LOCTEXT("Solo", "혼자 연습 (1명)"), Paper, Navy, 18, 52.f, 0.f, Tmp, TEXT("Bold"), 18.f, 18.f, 4.f));
+	SoloButton = Tmp;
+	SoloSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	SoloSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
+	AddRow(Form, ModeRow, 8.f);
+
+	// 경기 시간
+	UTextBlock* SpeedLabel = MakeCartoonText(WidgetTree, TEXT("SpeedLabel"), LOCTEXT("Speed", "경기 속도"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	SpeedLabel->SetJustification(ETextJustify::Left);
+	AddRow(Form, SpeedLabel, 20.f, HAlign_Left);
+
+	UHorizontalBox* SpeedRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SpeedRow"));
+	UHorizontalBoxSlot* NormalSlot = SpeedRow->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("NormalSpeedButton"), LOCTEXT("Normal", "기본 한 판"), Honey, Navy, 18, 52.f, 0.f, Tmp, TEXT("Bold"), 18.f, 18.f, 4.f));
+	NormalSpeedButton = Tmp;
+	NormalSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	UHorizontalBoxSlot* QuickSlot = SpeedRow->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("QuickSpeedButton"), LOCTEXT("Quick", "빠른 한 판"), Paper, Navy, 18, 52.f, 0.f, Tmp, TEXT("Bold"), 18.f, 18.f, 4.f));
+	QuickSpeedButton = Tmp;
+	QuickSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	QuickSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
+	AddRow(Form, SpeedRow, 8.f);
+
+	// 요약 칩 바
+	UBorder* SummaryCard = MakeCard(WidgetTree, TEXT("CreateSummaryCard"), Cream, 18.f, 2.5f, FMargin(16.f, 10.f));
+	UHorizontalBox* SummaryRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SummaryRow"));
+	SummaryCard->SetContent(SummaryRow);
+
+	UTextBlock* NetTxt = nullptr;
+	NetworkBadge = MakeBadge(WidgetTree, TEXT("CreateNetBadge"), LOCTEXT("LAN", "LAN"), Paper, Navy, 13, NetTxt, FMargin(11.f, 4.f), 2.f);
+	NetworkBadgeText = NetTxt;
+	UHorizontalBoxSlot* NetSlot = SummaryRow->AddChildToHorizontalBox(NetworkBadge);
+	NetSlot->SetVerticalAlignment(VAlign_Center);
+
+	UTextBlock* PlayersTxt = nullptr;
+	UBorder* PlayersBadge = MakeBadge(WidgetTree, TEXT("SummaryPlayersBadge"), FText::GetEmpty(), Paper, Navy, 13, PlayersTxt, FMargin(11.f, 4.f), 2.f);
+	SummaryPlayersText = PlayersTxt;
+	UHorizontalBoxSlot* PlayersSlot = SummaryRow->AddChildToHorizontalBox(PlayersBadge);
+	PlayersSlot->SetVerticalAlignment(VAlign_Center);
+	PlayersSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+
+	SummaryTimeText = MakeCartoonText(WidgetTree, TEXT("SummaryTimeText"), FText::GetEmpty(), 14, Navy, Navy, 0, TEXT("Regular"), 0.f);
+	SummaryTimeText->SetJustification(ETextJustify::Right);
+	UHorizontalBoxSlot* TimeSlot = SummaryRow->AddChildToHorizontalBox(SummaryTimeText);
+	TimeSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TimeSlot->SetVerticalAlignment(VAlign_Center);
+	TimeSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
+
+	AddRow(Form, SummaryCard, 20.f);
+
+	// 상태 메시지 배너
+	StatusBanner = MakeCard(WidgetTree, TEXT("CreateStatusBanner"), SkySoft, 16.f, 2.5f, FMargin(16.f, 10.f));
+	StatusText = MakeCartoonText(WidgetTree, TEXT("CreateStatusText"), FText::GetEmpty(), 15, Navy, Navy, 0, TEXT("Bold"), 0.f);
+	StatusBanner->SetContent(StatusText);
+	StatusBanner->SetVisibility(ESlateVisibility::Collapsed);
+	AddRow(Body, StatusBanner, 14.f);
+
+	// 하단 버튼
+	UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CreateFooter"));
+	USizeBox* CancelSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CancelWrap"));
+	CancelSize->SetWidthOverride(160.f);
+	CancelSize->SetContent(MakePillButton(WidgetTree, TEXT("CreateCancelButton"), LOCTEXT("Cancel", "취소"), Paper, Navy, 20, 56.f, 0.f, Tmp, TEXT("Bold"), 18.f, 24.f, 5.f));
+	CancelButton = Tmp;
+	Footer->AddChildToHorizontalBox(CancelSize);
+
+	UHorizontalBoxSlot* ConfirmSlot = Footer->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("CreateConfirmButton"), LOCTEXT("Confirm", "방 만들고 들어가기"), Coral, FLinearColor::White, 22, 56.f, 0.f, Tmp, TEXT("ExtraBold"), 22.f, 24.f, 5.f));
+	ConfirmButton = Tmp;
+	ConfirmSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	ConfirmSlot->SetPadding(FMargin(14.f, 0.f, 0.f, 0.f));
+
+	AddRow(Body, Footer, 18.f);
+}
+
+void UVTCreateRoomWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (CloseButton)       { CloseButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCloseClicked); CloseButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (CancelButton)      { CancelButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCloseClicked); CancelButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (ConfirmButton)     { ConfirmButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCreateClicked); ConfirmButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (DuoButton)         { DuoButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleDuoClicked); DuoButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (SoloButton)        { SoloButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSoloClicked); SoloButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (NormalSpeedButton) { NormalSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleNormalSpeedClicked); NormalSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (QuickSpeedButton)  { QuickSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuickSpeedClicked); QuickSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (RoomNameInput)
+	{
+		RoomNameInput->OnTextChanged.AddUniqueDynamic(this, &ThisClass::HandleRoomNameChanged);
+		RoomNameInput->OnTextCommitted.AddUniqueDynamic(this, &ThisClass::HandleRoomNameCommitted);
+	}
+
+	if (UVTSessionSubsystem* Sessions = GetSessions())
+	{
+		Sessions->OnMatchCreated.AddUniqueDynamic(this, &ThisClass::HandleMatchCreated);
+		Sessions->OnSessionFailed.AddUniqueDynamic(this, &ThisClass::HandleSessionFailed);
+	}
+
+	PrepareForOpen();
+}
+
+void UVTCreateRoomWidget::NativeDestruct()
+{
+	if (UVTSessionSubsystem* Sessions = GetSessions())
+	{
+		Sessions->OnMatchCreated.RemoveAll(this);
+		Sessions->OnSessionFailed.RemoveAll(this);
+	}
+	Super::NativeDestruct();
+}
+
+UVTSessionSubsystem* UVTCreateRoomWidget::GetSessions() const
+{
+	const UGameInstance* GI = GetGameInstance();
+	return GI ? GI->GetSubsystem<UVTSessionSubsystem>() : nullptr;
+}
+
+void UVTCreateRoomWidget::PrepareForOpen()
+{
+	SetBusy(false);
+	SetStatus(FText::GetEmpty(), false);
+
+	if (RoomNameInput)
+	{
+		const FString DefaultName = GetSessions() ? GetSessions()->GetDefaultRoomName() : TEXT("자판기 타워 대결");
+		RoomNameInput->SetText(FText::FromString(DefaultName));
+		HandleRoomNameChanged(FText::FromString(DefaultName));
+		RoomNameInput->SetKeyboardFocus();
+	}
+
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::RefreshOptionVisuals()
+{
+	ApplyButtonColors(DuoButton, !bSoloPractice ? Coral : Paper, !bSoloPractice ? FLinearColor::White : Navy, 18.f, 3.5f);
+	ApplyButtonColors(SoloButton, bSoloPractice ? Sky : Paper, bSoloPractice ? FLinearColor::White : Navy, 18.f, 3.5f);
+
+	ApplyButtonColors(NormalSpeedButton, !bQuickMatch ? Honey : Paper, Navy, 18.f, 3.5f);
+	ApplyButtonColors(QuickSpeedButton, bQuickMatch ? Mint : Paper, Navy, 18.f, 3.5f);
+
+	const bool bSteam = GetSessions() && GetSessions()->IsUsingSteam();
+	if (NetworkBadge)
+	{
+		NetworkBadge->SetBrush(PillBox(bSteam ? MintSoft : Paper, Navy, 2.f));
+	}
+	if (NetworkBadgeText)
+	{
+		NetworkBadgeText->SetText(bSteam ? LOCTEXT("Steam", "Steam") : LOCTEXT("LAN", "LAN"));
+	}
+	if (SummaryPlayersText)
+	{
+		SummaryPlayersText->SetText(bSoloPractice ? LOCTEXT("SumSolo", "1명 연습") : LOCTEXT("SumDuo", "최대 2명"));
+	}
+	if (SummaryTimeText)
+	{
+		SummaryTimeText->SetText(bQuickMatch
+			? LOCTEXT("SumQuick", "탐색 5초 · 쌓기 8초 · 싸움 1분")
+			: LOCTEXT("SumNormal", "탐색 10초 · 쌓기 10초 · 싸움 3분"));
+	}
+}
+
+void UVTCreateRoomWidget::SetStatus(const FText& Text, bool bIsError)
+{
+	if (!StatusBanner || !StatusText)
+	{
+		return;
+	}
+	if (Text.IsEmpty())
+	{
+		StatusBanner->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	StatusBanner->SetBrush(RoundedBox(
+		bIsError ? FLinearColor::FromSRGBColor(FColor(0xFF, 0xE7, 0xE5)) : SkySoft,
+		16.f,
+		bIsError ? CoralDark : Navy,
+		2.5f));
+	StatusText->SetColorAndOpacity(FSlateColor(bIsError ? CoralDark : Navy));
+	StatusText->SetText(Text);
+	StatusBanner->SetVisibility(ESlateVisibility::Visible);
+}
+
+void UVTCreateRoomWidget::SetBusy(bool bInBusy)
+{
+	bBusy = bInBusy;
+	if (CloseButton)       CloseButton->SetIsEnabled(!bBusy);
+	if (CancelButton)      CancelButton->SetIsEnabled(!bBusy);
+	if (ConfirmButton)     ConfirmButton->SetIsEnabled(!bBusy);
+	if (DuoButton)         DuoButton->SetIsEnabled(!bBusy);
+	if (SoloButton)        SoloButton->SetIsEnabled(!bBusy);
+	if (NormalSpeedButton) NormalSpeedButton->SetIsEnabled(!bBusy);
+	if (QuickSpeedButton)  QuickSpeedButton->SetIsEnabled(!bBusy);
+	if (RoomNameInput)     RoomNameInput->SetIsEnabled(!bBusy);
+
+	if (ConfirmButton)
+	{
+		if (UTextBlock* Label = Cast<UTextBlock>(ConfirmButton->GetContent()))
+		{
+			Label->SetText(bBusy ? LOCTEXT("CreatingBtn", "방을 만드는 중...") : LOCTEXT("Confirm", "방 만들고 들어가기"));
+		}
+	}
+}
+
+void UVTCreateRoomWidget::CloseWindow()
+{
+	if (bBusy)
+	{
+		return;
+	}
+	VTAudio::Play2D(this, TEXT("SFX_VT_PauseClose"), 0.70f);
+	RemoveFromParent();
+	OnClosed.Broadcast();
+}
+
+void UVTCreateRoomWidget::HandleButtonHovered()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Hover"), 0.45f, FMath::FRandRange(0.96f, 1.04f));
+}
+
+FReply UVTCreateRoomWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	if (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right)
+	{
+		CloseWindow();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+void UVTCreateRoomWidget::HandleCloseClicked()
+{
+	CloseWindow();
+}
+
+void UVTCreateRoomWidget::HandleDuoClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	bSoloPractice = false;
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::HandleSoloClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	bSoloPractice = true;
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::HandleNormalSpeedClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	bQuickMatch = false;
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::HandleQuickSpeedClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	bQuickMatch = true;
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::HandleRoomNameChanged(const FText& NewText)
+{
+	FString Str = NewText.ToString();
+	if (Str.Len() > MaxRoomNameLength)
+	{
+		Str = Str.Left(MaxRoomNameLength);
+		if (RoomNameInput)
+		{
+			RoomNameInput->SetText(FText::FromString(Str));
+		}
+	}
+	if (CharCountText)
+	{
+		CharCountText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Str.Len(), MaxRoomNameLength)));
+	}
+}
+
+void UVTCreateRoomWidget::HandleRoomNameCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod == ETextCommit::OnEnter && !bBusy)
+	{
+		HandleCreateClicked();
+	}
+}
+
+void UVTCreateRoomWidget::HandleCreateClicked()
+{
+	if (bBusy)
+	{
+		return;
+	}
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.78f);
+	UVTSessionSubsystem* Sessions = GetSessions();
+	if (!Sessions)
+	{
+		VTAudio::Play2D(this, TEXT("SFX_VT_AnchorInvalid"), 0.60f);
+		SetStatus(LOCTEXT("NoSubsystem", "세션 시스템을 찾을 수 없습니다"), true);
+		return;
+	}
+
+	FVTRoomCreateOptions Options;
+	Options.RoomName = RoomNameInput ? RoomNameInput->GetText().ToString() : FString();
+	Options.bSoloPractice = bSoloPractice;
+	Options.bQuickMatch = bQuickMatch;
+
+	SetBusy(true);
+	SetStatus(LOCTEXT("Creating", "방을 열고 대기실로 이동하는 중..."), false);
+	Sessions->CreateMatchWithOptions(Options);
+}
+
+void UVTCreateRoomWidget::HandleMatchCreated()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_MatchFound"), 0.70f);
+	SetStatus(LOCTEXT("Created", "방 생성 완료! 대기실로 들어갑니다"), false);
+}
+
+void UVTCreateRoomWidget::HandleSessionFailed(const FString& Reason)
+{
+	SetBusy(false);
+	VTAudio::Play2D(this, TEXT("SFX_VT_AnchorInvalid"), 0.60f);
+	SetStatus(FText::FromString(Reason), true);
+}
+
+#undef LOCTEXT_NAMESPACE

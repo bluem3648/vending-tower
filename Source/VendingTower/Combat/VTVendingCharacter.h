@@ -63,6 +63,7 @@ public:
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void Tick(float DeltaSeconds) override;
+    virtual void OnJumped_Implementation() override;
     virtual void Landed(const FHitResult& Hit) override;
     virtual void UnPossessed() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -158,4 +159,5 @@ private:
     FTimerHandle FallbackHitTimer;
     double NextPunchTime = 0.0;
     double NextKickTime = 0.0;
+    double NextFootstepTime = 0.0;
 };

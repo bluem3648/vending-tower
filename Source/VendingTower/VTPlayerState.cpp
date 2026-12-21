@@ -8,6 +8,8 @@ void AVTPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AVTPlayerState, TowerHeight);
 	DOREPLIFETIME(AVTPlayerState, Tower);
 	DOREPLIFETIME(AVTPlayerState, TowerAnchor);
+	DOREPLIFETIME(AVTPlayerState, bIsReady);
+	DOREPLIFETIME(AVTPlayerState, bIsHost);
 }
 
 void AVTPlayerState::SetTowerHeight(float NewHeight)
@@ -21,6 +23,28 @@ void AVTPlayerState::SetTowerHeight(float NewHeight)
 	OnRep_TowerHeight();
 }
 
+void AVTPlayerState::SetReady(bool bInReady)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	bIsReady = bInReady;
+	ForceNetUpdate();
+	OnRep_RoomState();
+}
+
+void AVTPlayerState::SetHost(bool bInHost)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	bIsHost = bInHost;
+	ForceNetUpdate();
+	OnRep_RoomState();
+}
+
 void AVTPlayerState::ResetTower()
 {
 	Tower = nullptr;
@@ -31,4 +55,9 @@ void AVTPlayerState::ResetTower()
 void AVTPlayerState::OnRep_TowerHeight()
 {
 	OnTowerHeightChanged.Broadcast(TowerHeight);
+}
+
+void AVTPlayerState::OnRep_RoomState()
+{
+	OnRoomPlayerChanged.Broadcast();
 }

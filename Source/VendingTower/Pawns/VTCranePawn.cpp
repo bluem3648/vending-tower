@@ -1,6 +1,7 @@
 #include "VTCranePawn.h"
 
 #include "../Items/VTTower.h"
+#include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -201,6 +202,18 @@ void AVTCranePawn::OnRep_NextItemKind()
 
 void AVTCranePawn::OnRep_CanDrop()
 {
+    if (bCanDrop && !bWasCanDrop && IsStacking() && GetNetMode() != NM_DedicatedServer)
+    {
+        if (IsLocallyControlled())
+        {
+            VTAudio::Play2D(this, TEXT("SFX_VT_VendingDispense"), 0.80f, FMath::FRandRange(0.95f, 1.05f));
+        }
+        else
+        {
+            VTAudio::PlayAt(this, TEXT("SFX_VT_VendingDispense"), GetActorLocation(), 0.70f, FMath::FRandRange(0.95f, 1.05f));
+        }
+    }
+    bWasCanDrop = bCanDrop;
     UpdatePreviewVisibility();
 }
 
@@ -208,6 +221,7 @@ void AVTCranePawn::Drop()
 {
     if (IsStacking() && IsValid(Tower) && bCanDrop)
     {
+        VTAudio::Play2D(this, TEXT("SFX_VT_CraneDrop"), 0.82f, FMath::FRandRange(0.96f, 1.06f));
         Server_Drop(SwingOffset);
     }
 }

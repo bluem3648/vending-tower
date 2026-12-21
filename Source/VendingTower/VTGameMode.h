@@ -6,14 +6,15 @@
 #include "VTGameMode.generated.h"
 
 class AVTGameState;
+class AVTPlayerController;
 class AVTPlayerState;
 
 /**
  * 단계 진행과 승패 판정. 서버에만 있다.
- * 탐색(고스트) → 쌓기(크레인) → 싸움(캐릭터) → 결과 → 메인 메뉴
+ * 대기실(방) → 탐색(고스트) → 쌓기(크레인) → 싸움(캐릭터) → 결과 → 대기실(방 복귀)
  *
  * 블루프린트 자식: BP_VT_GameMode. 시간·폰 클래스는 거기 Class Defaults 에서 바꾼다.
- * 테스트용으로 맵 URL 옵션으로 시간을 줄일 수 있다: ?Explore=3?Stack=3?Fight=10?Result=3
+ * 테스트용으로 맵 URL 옵션으로 시간을 줄일 수 있다: ?Explore=3?Stack=3?Fight=10?Result=3?AutoStart=1
  */
 UCLASS()
 class VENDINGTOWER_API AVTGameMode : public AGameModeBase
@@ -36,9 +37,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
 	float ResultDuration = 8.f;
 
-	/** 이 인원이 모이면 시작한다 */
+	/** 이 인원이 모이면 시작 가능 (기본 2명) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
 	int32 PlayersToStart = 2;
+
+	/** true 면 인원이 차면 대기실을 건너뛰고 바로 시작 (?AutoStart=1 로 켤 수 있음) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
+	bool bAutoStartWhenFull = false;
 
 	// ---- 단계별 폰 (팀원 B) ----
 	/** 탐색 단계 폰. 비어 있으면 충돌 없이 나는 SpectatorPawn 을 쓴다 */
@@ -65,9 +70,26 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Classes")
 	float CharacterOffsetFromTower = 300.f;
 
-	// ---- 블루프린트에서 쓸 수 있는 함수 ----
+	// ---- 블루프린트/컨트롤러에서 쓸 수 있는 함수 ----
 	UFUNCTION(BlueprintPure, Category = "VT")
 	EVTMatchPhase GetCurrentPhase() const;
+
+	/** 지금 방에서 매치를 시작할 수 있는지 */
+	UFUNCTION(BlueprintPure, Category = "VT|Room")
+	bool CanStartMatch() const;
+
+	/** 플레이어의 준비 상태를 변경 (서버) */
+	void SetPlayerReady(AVTPlayerController* PC, bool bReady);
+
+	/** 방장이 매치 시작을 요청 (서버) */
+	void RequestStartMatch(AVTPlayerController* Requester);
+
+	/** 방장이 결과 화면에서 즉시 방으로 복귀 요청 (서버) */
+	void RequestReturnToRoom(AVTPlayerController* Requester);
+
+	/** 게임 종료 후 같은 방(대기실)으로 초기화하고 복귀 (서버) */
+	UFUNCTION(BlueprintCallable, Category = "VT|Room")
+	void ReturnToRoom();
 
 	/** 지금 단계를 바로 끝내고 다음 단계로 (테스트용, 서버) */
 	UFUNCTION(BlueprintCallable, Exec, Category = "VT")
@@ -75,6 +97,7 @@ public:
 
 	// AGameModeBase
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void InitGameState() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
@@ -82,17 +105,21 @@ public:
 protected:
 	void SetPhase(EVTMatchPhase Phase, float Duration, void (AVTGameMode::*Next)());
 
+	void StartMatchInternal();
 	void StartExplore();
 	void StartStack();
 	void StartFight();
 	void StartResult();
 	void FinishMatch();
+	void ClearMatchActors();
+	void NotifySessionInProgress(bool bInProgress);
 
 	/** 승자를 정하고 결과 단계로. ForcedWinner 가 있으면 그 사람이 이긴다 (상대가 나간 경우) */
 	void EnterResult(APlayerState* ForcedWinner);
 
 	AVTGameState* GetVTGameState() const;
 	TArray<APlayerController*> GetMatchPlayers() const;
+	bool IsHostController(const APlayerController* PC) const;
 
 	/** 기존 폰을 지우고 Class 를 Location 에 만들어 빙의시킨다 */
 	APawn* SwapPawn(APlayerController* PC, TSubclassOf<APawn> Class, const FVector& Location, const FRotator& Rotation);
@@ -104,4 +131,6 @@ protected:
 	FTimerHandle PhaseTimer;
 	void (AVTGameMode::*PendingNext)() = nullptr;
 	bool bMatchStarted = false;
+	FString RoomName = TEXT("자판기 타워 대결");
+	bool bQuickMatch = false;
 };

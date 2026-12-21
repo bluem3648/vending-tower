@@ -20,6 +20,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
+#include "VTAudio.h"
 #include "VTPlayerController.h"
 #include "VTSessionSubsystem.h"
 #include "VTWidgetUtils.h"
@@ -89,18 +90,23 @@ namespace
 	{
 		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), Name);
 		USizeBox* LabelBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name.ToString() + TEXT("_LabelBox")));
-		LabelBox->SetWidthOverride(150.f);
-		UTextBlock* Text = MakeCartoonText(Tree, *(Name.ToString() + TEXT("_Label")), Label, 22, Navy, Navy, 0);
+		LabelBox->SetWidthOverride(132.f);
+		UTextBlock* Text = MakeCartoonText(Tree, *(Name.ToString() + TEXT("_Label")), Label, 18, Navy, Navy, 0, TEXT("Bold"), 0.f);
 		Text->SetJustification(ETextJustify::Left);
 		LabelBox->SetContent(Text);
 		UHorizontalBoxSlot* LabelSlot = Row->AddChildToHorizontalBox(LabelBox);
 		LabelSlot->SetVerticalAlignment(VAlign_Center);
+
 		UHorizontalBoxSlot* ControlSlot = Row->AddChildToHorizontalBox(Control);
 		ControlSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		ControlSlot->SetVerticalAlignment(VAlign_Center);
+
 		if (Extra)
 		{
-			UHorizontalBoxSlot* ExtraSlot = Row->AddChildToHorizontalBox(Extra);
+			USizeBox* ExtraWrap = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name.ToString() + TEXT("_ExtraWrap")));
+			ExtraWrap->SetMinDesiredWidth(54.f);
+			ExtraWrap->SetContent(Extra);
+			UHorizontalBoxSlot* ExtraSlot = Row->AddChildToHorizontalBox(ExtraWrap);
 			ExtraSlot->SetVerticalAlignment(VAlign_Center);
 			ExtraSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
 		}
@@ -136,76 +142,67 @@ bool UVTPauseMenuWidget::Initialize()
 
 void UVTPauseMenuWidget::BuildDefaultLayout()
 {
-	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("Root"));
-	WidgetTree->RootWidget = Root;
+	FModalShell Shell = BuildModalShell(
+		WidgetTree, TEXT("PauseModal"), 560.f,
+		LOCTEXT("PauseSub", "MENU"),
+		LOCTEXT("PauseTitle", "잠깐!"),
+		Coral, 0.f, true, 0.58f);
 
-	// 뒤를 살짝 어둡게
-	UBorder* Dim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Dim"));
-	Dim->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.08f, 0.55f));
-	UOverlaySlot* DimSlot = Root->AddChildToOverlay(Dim);
-	DimSlot->SetHorizontalAlignment(HAlign_Fill);
-	DimSlot->SetVerticalAlignment(VAlign_Fill);
-
-	// 가운데 크림색 카드
-	USizeBox* CardSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CardSize"));
-	CardSize->SetWidthOverride(560.f);
-	UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Card"));
-	Card->SetBrush(FSlateRoundedBoxBrush(Cream, 32.f, Navy, 6.f));
-	Card->SetPadding(FMargin(44.f, 34.f, 44.f, 40.f));
-	CardSize->SetContent(Card);
-	CardSize->SetRenderTransformAngle(-1.f);
-	UOverlaySlot* CardSlot = Root->AddChildToOverlay(CardSize);
-	CardSlot->SetHorizontalAlignment(HAlign_Center);
-	CardSlot->SetVerticalAlignment(VAlign_Center);
+	WidgetTree->RootWidget = Shell.Root;
+	if (Shell.CloseButton)
+	{
+		Shell.CloseButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBack);
+	}
 
 	Pages = WidgetTree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(), TEXT("Pages"));
-	Card->SetContent(Pages);
+	AddRow(Shell.Body, Pages, 0.f);
 
 	UButton* Tmp = nullptr;
 
 	// ---- 0: 일시 정지 화면
 	UVerticalBox* Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MainPage"));
 	Pages->AddChild(Main);
-	UTextBlock* Title = MakeCartoonText(WidgetTree, TEXT("PauseTitle"), LOCTEXT("PauseTitle", "잠깐!"), 72, Coral, FLinearColor::White, 7);
-	Title->SetRenderTransformAngle(-4.f);
-	AddRow(Main, Title, 0.f, HAlign_Center);
-	AddRow(Main, MakeCartoonText(WidgetTree, TEXT("PauseHint"), LOCTEXT("PauseHint", "경기는 멈추지 않아요"), 20, Navy, Navy, 0), 0.f, HAlign_Center);
 
-	AddRow(Main, MakePillButton(WidgetTree, TEXT("ResumeButton"), LOCTEXT("Resume", "계속하기"), Mint, Navy, 30, 70.f, -1.5f, Tmp), 24.f);
+	AddRow(Main, MakeCartoonText(WidgetTree, TEXT("PauseHint"), LOCTEXT("PauseHint", "온라인 경기는 멈추지 않아요"), 16, Muted, Navy, 0, TEXT("Regular"), 0.f), 0.f, HAlign_Left);
+	AddRow(Main, MakePillButton(WidgetTree, TEXT("ResumeButton"), LOCTEXT("Resume", "계속하기"), Mint, Navy, 24, 60.f, 0.f, Tmp, TEXT("ExtraBold"), 24.f, 26.f, 6.f), 18.f);
 	ResumeButton = Tmp;
-	AddRow(Main, MakePillButton(WidgetTree, TEXT("SettingsButton"), LOCTEXT("Settings", "설정"), Sky, FLinearColor::White, 26, 62.f, 1.f, Tmp));
+	AddRow(Main, MakePillButton(WidgetTree, TEXT("SettingsButton"), LOCTEXT("Settings", "설정"), Sky, FLinearColor::White, 22, 54.f, 0.f, Tmp, TEXT("Bold"), 24.f, 24.f, 5.f), 12.f);
 	SettingsButton = Tmp;
-	AddRow(Main, MakePillButton(WidgetTree, TEXT("LeaveButton"), LOCTEXT("Leave", "메인 메뉴로 나가기"), Coral, FLinearColor::White, 24, 60.f, -1.f, Tmp));
+	AddRow(Main, MakePillButton(WidgetTree, TEXT("LeaveButton"), LOCTEXT("Leave", "메인 메뉴로 나가기"), Coral, FLinearColor::White, 20, 52.f, 0.f, Tmp, TEXT("Bold"), 24.f, 24.f, 5.f), 12.f);
 	LeaveButton = Tmp;
-	AddRow(Main, MakePillButton(WidgetTree, TEXT("QuitButton"), LOCTEXT("Quit", "게임 종료"), FLinearColor::White, Navy, 22, 54.f, 1.f, Tmp));
+	AddRow(Main, MakePillButton(WidgetTree, TEXT("QuitButton"), LOCTEXT("Quit", "게임 종료"), Paper, Navy, 19, 50.f, 0.f, Tmp, TEXT("Bold"), 24.f, 24.f, 5.f), 12.f);
 	QuitButton = Tmp;
 
 	// ---- 1: 설정 화면
 	UVerticalBox* Settings = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsPage"));
 	Pages->AddChild(Settings);
-	UTextBlock* SetTitle = MakeCartoonText(WidgetTree, TEXT("SettingsTitle"), LOCTEXT("SettingsTitle", "설정"), 64, Sky, FLinearColor::White, 7);
-	SetTitle->SetRenderTransformAngle(3.f);
-	AddRow(Settings, SetTitle, 0.f, HAlign_Center);
 
-	AddRow(Settings, SettingRow(WidgetTree, TEXT("WindowRow"), LOCTEXT("WindowMode", "화면 모드"),
-		MakePillButton(WidgetTree, TEXT("WindowModeButton"), FText::GetEmpty(), FLinearColor::White, Navy, 20, 50.f, 0.f, Tmp)), 22.f);
+	UBorder* SettingsCard = MakeCard(WidgetTree, TEXT("SettingsCard"), Paper, 22.f, 3.5f, FMargin(22.f, 18.f));
+	UVerticalBox* SettingsList = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsList"));
+	SettingsCard->SetContent(SettingsList);
+
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("WindowRow"), LOCTEXT("WindowMode", "화면 모드"),
+		MakePillButton(WidgetTree, TEXT("WindowModeButton"), FText::GetEmpty(), CreamSoft, Navy, 17, 46.f, 0.f, Tmp, TEXT("Bold"), 14.f, 16.f, 4.f)), 0.f);
 	WindowModeButton = Tmp;
 	WindowModeText = LabelOf(Tmp);
 
-	AddRow(Settings, SettingRow(WidgetTree, TEXT("QualityRow"), LOCTEXT("Quality", "그래픽 품질"),
-		MakePillButton(WidgetTree, TEXT("QualityButton"), FText::GetEmpty(), FLinearColor::White, Navy, 20, 50.f, 0.f, Tmp)), 12.f);
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("QualityRow"), LOCTEXT("Quality", "그래픽 품질"),
+		MakePillButton(WidgetTree, TEXT("QualityButton"), FText::GetEmpty(), CreamSoft, Navy, 17, 46.f, 0.f, Tmp, TEXT("Bold"), 14.f, 16.f, 4.f)), 12.f);
 	QualityButton = Tmp;
 	QualityText = LabelOf(Tmp);
 
 	SensitivitySlider = MakeSlider(WidgetTree, TEXT("SensitivitySlider"), SensMin, SensMax, 0.1f);
-	SensitivityText = MakeCartoonText(WidgetTree, TEXT("SensitivityValue"), FText::GetEmpty(), 20, Navy, Navy, 0);
-	AddRow(Settings, SettingRow(WidgetTree, TEXT("SensRow"), LOCTEXT("Sensitivity", "마우스 감도"), SensitivitySlider, SensitivityText), 18.f);
+	SensitivityText = MakeCartoonText(WidgetTree, TEXT("SensitivityValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	SensitivityText->SetJustification(ETextJustify::Right);
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("SensRow"), LOCTEXT("Sensitivity", "마우스 감도"), SensitivitySlider, SensitivityText), 18.f);
 
 	VolumeSlider = MakeSlider(WidgetTree, TEXT("VolumeSlider"), 0.f, 1.f, 0.05f);
-	VolumeText = MakeCartoonText(WidgetTree, TEXT("VolumeValue"), FText::GetEmpty(), 20, Navy, Navy, 0);
-	AddRow(Settings, SettingRow(WidgetTree, TEXT("VolumeRow"), LOCTEXT("Volume", "소리 크기"), VolumeSlider, VolumeText), 18.f);
+	VolumeText = MakeCartoonText(WidgetTree, TEXT("VolumeValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	VolumeText->SetJustification(ETextJustify::Right);
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("VolumeRow"), LOCTEXT("Volume", "소리 크기"), VolumeSlider, VolumeText), 16.f);
 
-	AddRow(Settings, MakePillButton(WidgetTree, TEXT("BackButton"), LOCTEXT("Back", "뒤로"), Navy, FLinearColor::White, 26, 60.f, -1.f, Tmp), 28.f);
+	AddRow(Settings, SettingsCard, 0.f);
+	AddRow(Settings, MakePillButton(WidgetTree, TEXT("BackButton"), LOCTEXT("Back", "뒤로"), Navy, FLinearColor::White, 22, 54.f, 0.f, Tmp, TEXT("ExtraBold"), 24.f, 24.f, 5.f), 18.f);
 	BackButton = Tmp;
 }
 
@@ -213,13 +210,13 @@ void UVTPauseMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	if (ResumeButton)     ResumeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleResume);
-	if (SettingsButton)   SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleOpenSettings);
-	if (LeaveButton)      LeaveButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleLeave);
-	if (QuitButton)       QuitButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuit);
-	if (BackButton)       BackButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBack);
-	if (WindowModeButton) WindowModeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleWindowMode);
-	if (QualityButton)    QualityButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuality);
+	if (ResumeButton)     { ResumeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleResume); ResumeButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (SettingsButton)   { SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleOpenSettings); SettingsButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (LeaveButton)      { LeaveButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleLeave); LeaveButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (QuitButton)       { QuitButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuit); QuitButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (BackButton)       { BackButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBack); BackButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (WindowModeButton) { WindowModeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleWindowMode); WindowModeButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (QualityButton)    { QualityButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuality); QualityButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (SensitivitySlider)
 	{
 		SensitivitySlider->SetValue(VTUserSettings::GetMouseSensitivity());
@@ -247,7 +244,21 @@ void UVTPauseMenuWidget::ShowPage(int32 Page)
 	{
 		Pages->SetActiveWidgetIndex(Page);
 	}
-	// 키보드·패드로 바로 고를 수 있게 첫 버튼에 포커스
+	if (WidgetTree)
+	{
+		if (UTextBlock* Title = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("PauseModal_Title"))))
+		{
+			Title->SetText(Page == 0 ? LOCTEXT("PauseTitle", "잠깐!") : LOCTEXT("SettingsTitle", "설정"));
+		}
+		if (UTextBlock* Sub = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("PauseModal_SubBadge_Text"))))
+		{
+			Sub->SetText(Page == 0 ? LOCTEXT("PauseSub", "MENU") : LOCTEXT("SettingsSub", "SETTINGS"));
+		}
+		if (UBorder* SubBadge = Cast<UBorder>(WidgetTree->FindWidget(TEXT("PauseModal_SubBadge"))))
+		{
+			SubBadge->SetBrush(PillBox(Page == 0 ? Coral : Sky, Navy, 2.5f));
+		}
+	}
 	if (UButton* First = Page == 0 ? ResumeButton.Get() : WindowModeButton.Get())
 	{
 		First->SetKeyboardFocus();
@@ -272,8 +283,14 @@ void UVTPauseMenuWidget::CloseMenu()
 		PC->ClosePauseMenu();
 		return;
 	}
+	VTAudio::Play2D(this, TEXT("SFX_VT_PauseClose"), 0.70f);
 	RemoveFromParent();
 	OnClosed.Broadcast();
+}
+
+void UVTPauseMenuWidget::HandleButtonHovered()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Hover"), 0.45f, FMath::FRandRange(0.96f, 1.04f));
 }
 
 void UVTPauseMenuWidget::HandleResume()
@@ -283,6 +300,7 @@ void UVTPauseMenuWidget::HandleResume()
 
 void UVTPauseMenuWidget::HandleOpenSettings()
 {
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
 	RefreshSettingTexts();
 	ShowPage(1);
 }
@@ -291,6 +309,7 @@ void UVTPauseMenuWidget::HandleBack()
 {
 	if (!bSettingsOnly && Pages && Pages->GetActiveWidgetIndex() == 1)
 	{
+		VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
 		ShowPage(0);
 		return;
 	}
@@ -299,6 +318,7 @@ void UVTPauseMenuWidget::HandleBack()
 
 void UVTPauseMenuWidget::HandleLeave()
 {
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
 	if (LeaveButton) LeaveButton->SetIsEnabled(false);
 	if (UGameInstance* GI = GetGameInstance())
 	{
@@ -311,11 +331,13 @@ void UVTPauseMenuWidget::HandleLeave()
 
 void UVTPauseMenuWidget::HandleQuit()
 {
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
 
 void UVTPauseMenuWidget::HandleWindowMode()
 {
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings)
 	{
@@ -338,6 +360,7 @@ void UVTPauseMenuWidget::HandleWindowMode()
 
 void UVTPauseMenuWidget::HandleQuality()
 {
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings)
 	{
@@ -365,6 +388,15 @@ void UVTPauseMenuWidget::HandleVolume(float Value)
 	VTUserSettings::SetMasterVolume(Value);
 	VTUserSettings::ApplyAudio(this);
 	RefreshSettingTexts();
+	if (const UWorld* World = GetWorld())
+	{
+		const double Now = World->GetRealTimeSeconds();
+		if (Now - LastVolumeTickTime >= 0.08)
+		{
+			LastVolumeTickTime = Now;
+			VTAudio::Play2D(this, TEXT("SFX_VT_UI_Hover"), 0.55f, 0.9f + 0.3f * FMath::Clamp(Value, 0.f, 1.f));
+		}
+	}
 }
 
 void UVTPauseMenuWidget::RefreshSettingTexts()
@@ -376,7 +408,7 @@ void UVTPauseMenuWidget::RefreshSettingTexts()
 			switch (Settings->GetFullscreenMode())
 			{
 			case EWindowMode::Fullscreen:         WindowModeText->SetText(LOCTEXT("Full", "전체 화면")); break;
-			case EWindowMode::WindowedFullscreen: WindowModeText->SetText(LOCTEXT("Borderless", "테두리 없는 전체 화면")); break;
+			case EWindowMode::WindowedFullscreen: WindowModeText->SetText(LOCTEXT("Borderless", "테두리 없는 전체")); break;
 			default:                              WindowModeText->SetText(LOCTEXT("Windowed", "창 모드")); break;
 			}
 		}

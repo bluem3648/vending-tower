@@ -5,6 +5,8 @@
 #include "VTTypes.h"
 #include "VTHUDWidget.generated.h"
 
+class UBorder;
+class UProgressBar;
 class UTextBlock;
 
 /**
@@ -38,7 +40,7 @@ public:
 	float BannerSeconds = 2.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT|UI")
-	float LandingGradeSeconds = 0.8f;
+	float LandingGradeSeconds = 0.85f;
 
 protected:
 	virtual void NativeConstruct() override;
@@ -48,6 +50,7 @@ protected:
 	void Refresh();
 	void HideBanner();
 	void HideGrade();
+	FText GetControlsHint(EVTMatchPhase Phase) const;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
 	TObjectPtr<UTextBlock> PhaseText;
@@ -67,7 +70,16 @@ protected:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
 	TObjectPtr<UTextBlock> GradeText;
 
+	UPROPERTY(Transient) TObjectPtr<UBorder> PhaseBadge;
+	UPROPERTY(Transient) TObjectPtr<UBorder> TowerCard;
+	UPROPERTY(Transient) TObjectPtr<UProgressBar> TopHPBar;
+	UPROPERTY(Transient) TObjectPtr<UBorder> BannerCard;
+	UPROPERTY(Transient) TObjectPtr<UBorder> HintCard;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> HintText;
+
 	FTimerHandle RefreshTimer;
 	FTimerHandle BannerTimer;
 	FTimerHandle GradeTimer;
+	int32 LastCountdownSecond = -1;
+	EVTMatchPhase LastCountdownPhase = EVTMatchPhase::WaitingForPlayers;
 };

@@ -1,5 +1,6 @@
 #include "VTGhostPawn.h"
 
+#include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SphereComponent.h"
@@ -88,6 +89,15 @@ void AVTGhostPawn::BeginPlay()
     }
 }
 
+void AVTGhostPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (IsLocallyControlled())
+    {
+        VTAudio::SetGhostLoop(this, false);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
 void AVTGhostPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -166,8 +176,13 @@ void AVTGhostPawn::Tick(float DeltaSeconds)
     if (!IsLocallyControlled() || !IsExploring())
     {
         AnchorPreview->SetVisibility(false);
+        if (IsLocallyControlled())
+        {
+            VTAudio::SetGhostLoop(this, false);
+        }
         return;
     }
+    VTAudio::SetGhostLoop(this, true, 0.14f);
 
     const FVector Location = GetActorLocation();
     const FVector ClampedLocation = GetExploreBounds().GetClosestPointTo(Location);
@@ -259,10 +274,19 @@ bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLoc
 
 void AVTGhostPawn::ConfirmAnchor()
 {
-    FHitResult Hit;
-    if (IsExploring() && TraceBelowPawn(Hit) && IsBuildableHit(Hit))
+    if (!IsExploring())
     {
+        return;
+    }
+    FHitResult Hit;
+    if (TraceBelowPawn(Hit) && IsBuildableHit(Hit))
+    {
+        VTAudio::Play2D(this, TEXT("SFX_VT_AnchorConfirm"), 0.85f);
         Server_ConfirmAnchor(FVector_NetQuantize10(Hit.ImpactPoint));
+    }
+    else
+    {
+        VTAudio::Play2D(this, TEXT("SFX_VT_AnchorInvalid"), 0.72f);
     }
 }
 

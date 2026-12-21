@@ -1,5 +1,6 @@
 #include "VTVendingCharacter.h"
 #include "VTAnimNotify_Hit.h"
+#include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "../Items/VTStackItem.h"
 #include "../Items/VTTower.h"
@@ -284,6 +285,23 @@ void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
 
 void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType AttackType, uint8 Stage)
 {
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        FName SwingSound = TEXT("SFX_VT_Swing_Kick");
+        float Pitch = 0.96f;
+        if (AttackType == EVTAttackType::Punch)
+        {
+            switch (Stage)
+            {
+            case 0:  SwingSound = TEXT("SFX_VT_Swing_Punch");    Pitch = 1.00f; break;
+            case 1:  SwingSound = TEXT("SFX_VT_Swing_Punch");    Pitch = 1.12f; break;
+            case 2:  SwingSound = TEXT("SFX_VT_Swing_Kick");     Pitch = 1.06f; break;
+            default: SwingSound = TEXT("SFX_VT_Swing_SpinKick"); Pitch = 1.00f; break;
+            }
+        }
+        VTAudio::PlayAt(this, SwingSound, GetActorLocation(), 0.78f, Pitch * FMath::FRandRange(0.95f, 1.05f));
+    }
+
     // 아트 시퀀스 (모든 기기). 몽타주가 지정돼 있으면 몽타주가 우선
     const FVTAttackSettings* Settings = GetAttackSettings(AttackType);
     if (!Settings || !Settings->Montage)
@@ -442,6 +460,10 @@ void AVTVendingCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AVTVendingCharacter::MulticastHitReact_Implementation()
 {
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        VTAudio::PlayAt(this, TEXT("SFX_VT_Hit_Character"), GetActorLocation(), 0.95f, FMath::FRandRange(0.93f, 1.07f));
+    }
     if (HitReactAnim)
     {
         CurrentArtAnim = nullptr;
@@ -450,9 +472,22 @@ void AVTVendingCharacter::MulticastHitReact_Implementation()
     }
 }
 
+void AVTVendingCharacter::OnJumped_Implementation()
+{
+    Super::OnJumped_Implementation();
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        VTAudio::PlayAt(this, TEXT("SFX_VT_Jump"), GetActorLocation(), 0.72f, FMath::FRandRange(0.95f, 1.07f));
+    }
+}
+
 void AVTVendingCharacter::Landed(const FHitResult& Hit)
 {
     Super::Landed(Hit);
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        VTAudio::PlayAt(this, TEXT("SFX_VT_Land"), GetActorLocation(), 0.85f, FMath::FRandRange(0.93f, 1.06f));
+    }
     if (JumpLandAnim && GetWorld()->GetTimeSeconds() >= OneShotUntil)
     {
         PlayArtAnim(JumpLandAnim, false);
@@ -504,7 +539,13 @@ void AVTVendingCharacter::UpdateArtAnim()
         PlayArtAnim(GetVelocity().Z > 50.f && JumpStartAnim ? JumpStartAnim.Get() : JumpLoopAnim.Get(), GetVelocity().Z <= 50.f);
         return;
     }
-    PlayArtAnim(GetVelocity().Size2D() > 30.f ? WalkAnim.Get() : IdleAnim.Get(), true);
+    const bool bMoving = GetVelocity().Size2D() > 30.f;
+    if (bMoving && GetNetMode() != NM_DedicatedServer && Now >= NextFootstepTime)
+    {
+        NextFootstepTime = Now + 0.38;
+        VTAudio::PlayAt(this, TEXT("SFX_VT_Footstep"), GetActorLocation(), 0.32f, FMath::FRandRange(0.90f, 1.10f));
+    }
+    PlayArtAnim(bMoving ? WalkAnim.Get() : IdleAnim.Get(), true);
 }
 
 void AVTVendingCharacter::UpdateTeamMaterial()

@@ -2,83 +2,85 @@
 
 #include "Blueprint/UserWidget.h"
 #include "Engine/GameInstance.h"
-#include "VTGameState.h"
-#include "VTHUDWidget.h"
-#include "VTResultWidget.h"
-#include "VTSessionSubsystem.h"
-#include "VTPauseMenuWidget.h"
-
-#include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EnhancedInputSubsystems.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputAction.h"
+#include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
-#include "InputCoreTypes.h"
-
+#include "VTAudio.h"
+#include "VTGameMode.h"
+#include "VTGameState.h"
+#include "VTHUDWidget.h"
+#include "VTPauseMenuWidget.h"
+#include "VTResultWidget.h"
+#include "VTRoomWidget.h"
+#include "VTSessionSubsystem.h"
 
 void AVTPlayerController::PostInitializeComponents()
 {
-    Super::PostInitializeComponents();
-    // Pawn bindings can be installed before BeginPlay. Keep designer assets when present.
-    auto EnsureAction = [this](TObjectPtr<UInputAction>& Action, EInputActionValueType Type)
-    {
-        if (!Action)
-        {
-            Action = NewObject<UInputAction>(this);
-            Action->ValueType = Type;
-        }
-    };
-    EnsureAction(MoveAction, EInputActionValueType::Axis2D);
-    EnsureAction(MouseLookAction, EInputActionValueType::Axis2D);
-    EnsureAction(FlyUpDownAction, EInputActionValueType::Axis1D);
-    for (auto* Action : { &ConfirmAction, &DropAction, &JumpAction, &PunchAction, &KickAction })
-    {
-        EnsureAction(*Action, EInputActionValueType::Boolean);
-    }
+	Super::PostInitializeComponents();
+	// Pawn bindings can be installed before BeginPlay. Keep designer assets when present.
+	auto EnsureAction = [this](TObjectPtr<UInputAction>& Action, EInputActionValueType Type)
+	{
+		if (!Action)
+		{
+			Action = NewObject<UInputAction>(this);
+			Action->ValueType = Type;
+		}
+	};
+	EnsureAction(MoveAction, EInputActionValueType::Axis2D);
+	EnsureAction(MouseLookAction, EInputActionValueType::Axis2D);
+	EnsureAction(FlyUpDownAction, EInputActionValueType::Axis1D);
+	for (auto* Action : { &ConfirmAction, &DropAction, &JumpAction, &PunchAction, &KickAction })
+	{
+		EnsureAction(*Action, EInputActionValueType::Boolean);
+	}
 
-    MouseLookScale = NewObject<UInputModifierScalar>(this);
-    MouseLookScale->Scalar = FVector(VTUserSettings::GetMouseSensitivity());
+	MouseLookScale = NewObject<UInputModifierScalar>(this);
+	MouseLookScale->Scalar = FVector(VTUserSettings::GetMouseSensitivity());
 
-    for (EVTMatchPhase Phase : { EVTMatchPhase::Explore, EVTMatchPhase::Stack, EVTMatchPhase::Fight })
-    {
-        if (PhaseMappings.FindRef(Phase)) continue;
-        UInputMappingContext* Context = NewObject<UInputMappingContext>(this);
-        PhaseMappings.Add(Phase, Context);
-        if (Phase == EVTMatchPhase::Stack)
-        {
-            Context->MapKey(DropAction, EKeys::LeftMouseButton);
-            Context->MapKey(DropAction, EKeys::SpaceBar);
-            continue;
-        }
+	for (EVTMatchPhase Phase : { EVTMatchPhase::Explore, EVTMatchPhase::Stack, EVTMatchPhase::Fight })
+	{
+		if (PhaseMappings.FindRef(Phase)) continue;
+		UInputMappingContext* Context = NewObject<UInputMappingContext>(this);
+		PhaseMappings.Add(Phase, Context);
+		if (Phase == EVTMatchPhase::Stack)
+		{
+			Context->MapKey(DropAction, EKeys::LeftMouseButton);
+			Context->MapKey(DropAction, EKeys::SpaceBar);
+			continue;
+		}
 
-        auto MapAxis = [this, Context](UInputAction* Action, FKey Key, bool bVertical, bool bNegative)
-        {
-            auto& Mapping = Context->MapKey(Action, Key);
-            if (bNegative) Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
-            if (bVertical) Mapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Context));
-            if (Key == EKeys::MouseX || Key == EKeys::MouseY) Mapping.Modifiers.Add(MouseLookScale);
-        };
-        MapAxis(MoveAction, EKeys::W, true, false);
-        MapAxis(MoveAction, EKeys::S, true, true);
-        MapAxis(MoveAction, EKeys::D, false, false);
-        MapAxis(MoveAction, EKeys::A, false, true);
-        MapAxis(MouseLookAction, EKeys::MouseX, false, false);
-        MapAxis(MouseLookAction, EKeys::MouseY, true, true);
-        if (Phase == EVTMatchPhase::Explore)
-        {
-            Context->MapKey(ConfirmAction, EKeys::LeftMouseButton);
-            MapAxis(FlyUpDownAction, EKeys::SpaceBar, false, false);
-            MapAxis(FlyUpDownAction, EKeys::LeftControl, false, true);
-        }
-        else
-        {
-            Context->MapKey(JumpAction, EKeys::SpaceBar);
-            Context->MapKey(PunchAction, EKeys::LeftMouseButton);
-            Context->MapKey(KickAction, EKeys::RightMouseButton);
-        }
-    }
+		auto MapAxis = [this, Context](UInputAction* Action, FKey Key, bool bVertical, bool bNegative)
+		{
+			auto& Mapping = Context->MapKey(Action, Key);
+			if (bNegative) Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
+			if (bVertical) Mapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Context));
+			if (Key == EKeys::MouseX || Key == EKeys::MouseY) Mapping.Modifiers.Add(MouseLookScale);
+		};
+		MapAxis(MoveAction, EKeys::W, true, false);
+		MapAxis(MoveAction, EKeys::S, true, true);
+		MapAxis(MoveAction, EKeys::D, false, false);
+		MapAxis(MoveAction, EKeys::A, false, true);
+		MapAxis(MouseLookAction, EKeys::MouseX, false, false);
+		MapAxis(MouseLookAction, EKeys::MouseY, true, true);
+		if (Phase == EVTMatchPhase::Explore)
+		{
+			Context->MapKey(ConfirmAction, EKeys::LeftMouseButton);
+			MapAxis(FlyUpDownAction, EKeys::SpaceBar, false, false);
+			MapAxis(FlyUpDownAction, EKeys::LeftControl, false, true);
+		}
+		else
+		{
+			Context->MapKey(JumpAction, EKeys::SpaceBar);
+			Context->MapKey(PunchAction, EKeys::LeftMouseButton);
+			Context->MapKey(KickAction, EKeys::RightMouseButton);
+		}
+	}
 }
 
 void AVTPlayerController::BeginPlay()
@@ -88,18 +90,16 @@ void AVTPlayerController::BeginPlay()
 
 	if (IsLocalController())
 	{
-		SetInputMode(FInputModeGameOnly());
-		SetShowMouseCursor(false);
 		EnsureWidgets();
 		VTUserSettings::ApplyAudio(this);
+		VTAudio::PlayAmbience(this, TEXT("AMB_VT_Arena"), 0.18f);
 
-		// 늦게 접속해 이미 단계가 진행 중이면 현재 단계로 맞춘다
-		if (const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>())
+		const AVTGameState* GS = GetWorld() ? GetWorld()->GetGameState<AVTGameState>() : nullptr;
+		const EVTMatchPhase InitialPhase = GS ? GS->CurrentPhase : EVTMatchPhase::WaitingForPlayers;
+		HandlePhaseChanged(InitialPhase);
+		if (InitialPhase == EVTMatchPhase::WaitingForPlayers)
 		{
-			if (GS->CurrentPhase != EVTMatchPhase::WaitingForPlayers)
-			{
-				HandlePhaseChanged(GS->CurrentPhase);
-			}
+			VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.20f);
 		}
 	}
 }
@@ -118,6 +118,18 @@ void AVTPlayerController::EnsureWidgets()
 		if (HUDWidget)
 		{
 			HUDWidget->AddToViewport(0);
+			HUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	if (!RoomWidget)
+	{
+		const TSubclassOf<UVTRoomWidget> Class = RoomWidgetClass ? RoomWidgetClass : TSubclassOf<UVTRoomWidget>(UVTRoomWidget::StaticClass());
+		RoomWidget = CreateWidget<UVTRoomWidget>(this, Class);
+		if (RoomWidget)
+		{
+			RoomWidget->AddToViewport(5);
+			RoomWidget->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
@@ -127,7 +139,7 @@ void AVTPlayerController::EnsureWidgets()
 		ResultWidget = CreateWidget<UVTResultWidget>(this, Class);
 		if (ResultWidget)
 		{
-			ResultWidget->AddToViewport(10);
+			ResultWidget->AddToViewport(15);
 			ResultWidget->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
@@ -135,20 +147,81 @@ void AVTPlayerController::EnsureWidgets()
 
 void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 {
+	const EVTMatchPhase PrevPhase = GameplayPhase;
 	GameplayPhase = NewPhase;
-	RefreshPhase();
 	EnsureWidgets();
+
+	if (IsLocalController())
+	{
+		if (NewPhase != EVTMatchPhase::Explore)
+		{
+			VTAudio::SetGhostLoop(this, false);
+		}
+		if (PrevPhase != NewPhase)
+		{
+			switch (NewPhase)
+			{
+			case EVTMatchPhase::Explore:
+				VTAudio::Play2D(this, PrevPhase == EVTMatchPhase::WaitingForPlayers ? TEXT("SFX_VT_MatchFound") : TEXT("SFX_VT_PhaseChange"), 0.85f);
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Explore"), 0.24f);
+				break;
+			case EVTMatchPhase::Stack:
+				VTAudio::Play2D(this, TEXT("SFX_VT_PhaseChange"), 0.85f);
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Stack"), 0.26f);
+				break;
+			case EVTMatchPhase::Fight:
+				VTAudio::Play2D(this, TEXT("SFX_VT_PhaseChange"), 0.90f);
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Fight"), 0.24f);
+				break;
+			case EVTMatchPhase::WaitingForPlayers:
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.20f);
+				break;
+			case EVTMatchPhase::Result:
+			default:
+				VTAudio::StopBGM(this, 0.35f);
+				break;
+			}
+		}
+	}
+
+	if (NewPhase == EVTMatchPhase::WaitingForPlayers && bPauseMenuOpen)
+	{
+		if (PauseMenu)
+		{
+			PauseMenu->RemoveFromParent();
+		}
+		bPauseMenuOpen = false;
+	}
+
+	if (RoomWidget)
+	{
+		if (NewPhase == EVTMatchPhase::WaitingForPlayers)
+		{
+			RoomWidget->RefreshRoom();
+			RoomWidget->SetVisibility(ESlateVisibility::Visible);
+		}
+		else
+		{
+			RoomWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
 
 	if (HUDWidget)
 	{
-		HUDWidget->HandlePhaseChanged(NewPhase);
+		const bool bShowHUD = (NewPhase == EVTMatchPhase::Explore || NewPhase == EVTMatchPhase::Stack || NewPhase == EVTMatchPhase::Fight);
+		HUDWidget->SetVisibility(bShowHUD ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (bShowHUD)
+		{
+			HUDWidget->HandlePhaseChanged(NewPhase);
+		}
 	}
+
 	if (ResultWidget)
 	{
 		if (NewPhase == EVTMatchPhase::Result)
 		{
 			ResultWidget->ShowResult();
-			ResultWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
+			ResultWidget->SetVisibility(ESlateVisibility::Visible);
 		}
 		else
 		{
@@ -156,7 +229,69 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 		}
 	}
 
+	RefreshPhase();
+	UpdateInputMode();
 	OnPhaseChanged(NewPhase);
+}
+
+void AVTPlayerController::UpdateInputMode()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	UUserWidget* FocusTarget = nullptr;
+	if (bPauseMenuOpen && PauseMenu)
+	{
+		FocusTarget = PauseMenu;
+	}
+	else if (GameplayPhase == EVTMatchPhase::WaitingForPlayers && RoomWidget)
+	{
+		FocusTarget = RoomWidget;
+	}
+	else if (GameplayPhase == EVTMatchPhase::Result && ResultWidget)
+	{
+		FocusTarget = ResultWidget;
+	}
+
+	if (FocusTarget)
+	{
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(FocusTarget->TakeWidget());
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(Mode);
+		SetShowMouseCursor(true);
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+		SetShowMouseCursor(false);
+	}
+}
+
+void AVTPlayerController::ServerSetReady_Implementation(bool bReady)
+{
+	if (AVTGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AVTGameMode>() : nullptr)
+	{
+		GM->SetPlayerReady(this, bReady);
+	}
+}
+
+void AVTPlayerController::ServerRequestStartMatch_Implementation()
+{
+	if (AVTGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AVTGameMode>() : nullptr)
+	{
+		GM->RequestStartMatch(this);
+	}
+}
+
+void AVTPlayerController::ServerRequestReturnToRoom_Implementation()
+{
+	if (AVTGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AVTGameMode>() : nullptr)
+	{
+		GM->RequestReturnToRoom(this);
+	}
 }
 
 void AVTPlayerController::ShowLandingGrade(EVTLandingGrade Grade)
@@ -184,6 +319,7 @@ void AVTPlayerController::ShowLandingGradeLocal(EVTLandingGrade Grade)
 	{
 		HUDWidget->ShowLandingGrade(Grade);
 	}
+	VTAudio::Play2D(this, VTAudio::LandingGradeSound(Grade), 0.9f);
 }
 
 void AVTPlayerController::ClientLeaveMatch_Implementation()
@@ -199,30 +335,30 @@ void AVTPlayerController::ClientLeaveMatch_Implementation()
 
 void AVTPlayerController::SetGameplayPhase(EVTMatchPhase NewPhase)
 {
-    if (!HasAuthority()) return;
-    GameplayPhase = NewPhase;
-    RefreshPhase();
+	if (!HasAuthority()) return;
+	GameplayPhase = NewPhase;
+	RefreshPhase();
 }
 
 void AVTPlayerController::RefreshPhase()
 {
-    if (GameplayPhase == EVTMatchPhase::Result)
-    {
-        if (ACharacter* CharacterPawn = Cast<ACharacter>(GetPawn()))
-        {
-            CharacterPawn->GetCharacterMovement()->DisableMovement();
-        }
-    }
-    if (!IsLocalController() || !GetLocalPlayer()) return;
-    auto* Input = GetLocalPlayer()->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
-    if (!Input) return;
-    Input->ClearAllMappings();
-    if (bPauseMenuOpen) return; // ESC 메뉴가 열려 있으면 캐릭터 입력을 막는다
-    if (GameplayPhase == EVTMatchPhase::Result || GameplayPhase == EVTMatchPhase::WaitingForPlayers) return;
-    if (UInputMappingContext* Context = PhaseMappings.FindRef(GameplayPhase).Get())
-    {
-        Input->AddMappingContext(Context, 0);
-    }
+	if (GameplayPhase == EVTMatchPhase::Result)
+	{
+		if (ACharacter* CharacterPawn = Cast<ACharacter>(GetPawn()))
+		{
+			CharacterPawn->GetCharacterMovement()->DisableMovement();
+		}
+	}
+	if (!IsLocalController() || !GetLocalPlayer()) return;
+	auto* Input = GetLocalPlayer()->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
+	if (!Input) return;
+	Input->ClearAllMappings();
+	if (bPauseMenuOpen) return; // ESC 메뉴가 열려 있으면 캐릭터 입력을 막는다
+	if (GameplayPhase == EVTMatchPhase::Result || GameplayPhase == EVTMatchPhase::WaitingForPlayers) return;
+	if (UInputMappingContext* Context = PhaseMappings.FindRef(GameplayPhase).Get())
+	{
+		Input->AddMappingContext(Context, 0);
+	}
 }
 
 // ------------------------------------------------------------------ ESC 메뉴
@@ -250,6 +386,11 @@ void AVTPlayerController::TogglePauseMenu()
 		ClosePauseMenu();
 		return;
 	}
+	// 대기실과 결과 화면에는 자체 설정/나가기 버튼이 있으므로 일시정지 창을 겹치지 않는다
+	if (GameplayPhase == EVTMatchPhase::WaitingForPlayers || GameplayPhase == EVTMatchPhase::Result)
+	{
+		return;
+	}
 
 	if (!PauseMenu)
 	{
@@ -263,16 +404,14 @@ void AVTPlayerController::TogglePauseMenu()
 	bPauseMenuOpen = true;
 	PauseMenu->SetSettingsOnly(false);
 	PauseMenu->AddToViewport(50);
-	FInputModeUIOnly Mode;
-	Mode.SetWidgetToFocus(PauseMenu->TakeWidget());
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	SetInputMode(Mode);
-	SetShowMouseCursor(true);
 	RefreshPhase();
+	UpdateInputMode();
+	VTAudio::Play2D(this, TEXT("SFX_VT_PauseOpen"), 0.7f);
 }
 
 void AVTPlayerController::ClosePauseMenu()
 {
+	const bool bWasOpen = bPauseMenuOpen;
 	if (PauseMenu)
 	{
 		PauseMenu->RemoveFromParent();
@@ -280,9 +419,12 @@ void AVTPlayerController::ClosePauseMenu()
 	bPauseMenuOpen = false;
 	if (IsLocalController())
 	{
-		SetInputMode(FInputModeGameOnly());
-		SetShowMouseCursor(false);
 		RefreshPhase();
+		UpdateInputMode();
+		if (bWasOpen)
+		{
+			VTAudio::Play2D(this, TEXT("SFX_VT_PauseClose"), 0.7f);
+		}
 	}
 }
 

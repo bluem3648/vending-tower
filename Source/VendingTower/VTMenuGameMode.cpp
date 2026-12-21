@@ -1,6 +1,7 @@
 #include "VTMenuGameMode.h"
 
 #include "Blueprint/UserWidget.h"
+#include "VTAudio.h"
 #include "VTMainMenuWidget.h"
 
 AVTMenuGameMode::AVTMenuGameMode()
@@ -37,4 +38,5 @@ void AVTMenuPlayerController::BeginPlay()
 		SetInputMode(Mode);
 		SetShowMouseCursor(true);
 	}
+	VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.28f);
 }

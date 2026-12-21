@@ -2,15 +2,17 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "VTSessionSubsystem.h"
 #include "VTMainMenuWidget.generated.h"
 
+class UBorder;
 class UButton;
-class UComboBoxString;
 class UTextBlock;
+class UVTCreateRoomWidget;
+class UVTFindRoomWidget;
+class UVTPauseMenuWidget;
 
 /**
- * 메인 메뉴: 방 만들기 / 방 찾기 / 참가 / 나가기.
+ * 메인 메뉴: 방 만들기 창 / 방 찾기 창 / 설정 / 게임 종료.
  * 블루프린트 자식: WBP_VT_MainMenu. 꾸미는 방법은 WBP_VT_HUD 와 같다.
  */
 UCLASS()
@@ -27,18 +29,16 @@ protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	void BuildDefaultLayout();
-	UVTSessionSubsystem* GetSessions() const;
-	void SetStatus(const FText& Text);
-	void SetBusy(bool bBusy);
+	class UVTSessionSubsystem* GetSessions() const;
+	void SetStatus(const FText& Text, bool bOnline);
 
 	UFUNCTION() void HandleCreateClicked();
 	UFUNCTION() void HandleFindClicked();
-	UFUNCTION() void HandleJoinClicked();
-	UFUNCTION() void HandleQuitClicked();
 	UFUNCTION() void HandleSettingsClicked();
-	void HandleSettingsClosed();
-	UFUNCTION() void HandleMatchesFound(const TArray<FVTMatchInfo>& Matches);
-	UFUNCTION() void HandleSessionFailed(const FString& Reason);
+	UFUNCTION() void HandleQuitClicked();
+	UFUNCTION() void HandleButtonHovered();
+
+	void HandleModalClosed();
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
 	TObjectPtr<UButton> CreateButton;
@@ -47,27 +47,28 @@ protected:
 	TObjectPtr<UButton> FindButton;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
-	TObjectPtr<UButton> JoinButton;
+	TObjectPtr<UButton> SettingsButton;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
 	TObjectPtr<UButton> QuitButton;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
-	TObjectPtr<UButton> SettingsButton;
+	TObjectPtr<UTextBlock> StatusText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> StatusDot;
+
+	/** 방 만들기 팝업 창 */
+	UPROPERTY(Transient)
+	TObjectPtr<UVTCreateRoomWidget> CreateRoomWindow;
+
+	/** 방 찾기 팝업 창 */
+	UPROPERTY(Transient)
+	TObjectPtr<UVTFindRoomWidget> FindRoomWindow;
 
 	/** 설정 창 (ESC 메뉴의 설정 화면을 재사용) */
 	UPROPERTY(Transient)
-	TObjectPtr<class UVTPauseMenuWidget> SettingsMenu;
-
-	/** 찾은 방 목록 */
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
-	TObjectPtr<UComboBoxString> MatchList;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
-	TObjectPtr<UTextBlock> StatusText;
-
-	/** MatchList 줄 번호 → JoinMatch Index */
-	TArray<int32> MatchIndices;
+	TObjectPtr<UVTPauseMenuWidget> SettingsMenu;
 
 	/** 출렁이는 제목 글자 */
 	UPROPERTY(Transient)

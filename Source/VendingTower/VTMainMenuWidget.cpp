@@ -2,24 +2,23 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
-#include "Components/Overlay.h"
-#include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
-#include "Styling/SlateTypes.h"
-#include "Components/Button.h"
-#include "Components/ComboBoxString.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "VTWidgetUtils.h"
+#include "VTAudio.h"
+#include "VTCreateRoomWidget.h"
+#include "VTFindRoomWidget.h"
 #include "VTPauseMenuWidget.h"
+#include "VTSessionSubsystem.h"
+#include "VTWidgetUtils.h"
 
 #define LOCTEXT_NAMESPACE "VTMainMenu"
 
@@ -35,7 +34,6 @@ bool UVTMainMenuWidget::Initialize()
 	{
 		BuildDefaultLayout();
 	}
-	// 메뉴는 키보드·게임패드 포커스를 받는다
 	SetIsFocusable(true);
 	return true;
 }
@@ -46,21 +44,24 @@ void UVTMainMenuWidget::BuildDefaultLayout()
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
 	WidgetTree->RootWidget = Root;
 
-	// ---- 왼쪽: 제목 + 버튼
+	// ---- 왼쪽: 타이틀 + 깔끔한 버튼 그룹
 	UVerticalBox* Left = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Menu"));
 	UCanvasPanelSlot* LeftSlot = Root->AddChildToCanvas(Left);
-	LeftSlot->SetAnchors(FAnchors(0.f, 0.f));
-	LeftSlot->SetPosition(FVector2D(110.f, 70.f));
+	LeftSlot->SetAnchors(FAnchors(0.f, 0.5f));
+	LeftSlot->SetAlignment(FVector2D(0.f, 0.5f));
+	LeftSlot->SetPosition(FVector2D(92.f, 12.f));
 	LeftSlot->SetAutoSize(true);
 
-	UTextBlock* Sub = MakeCartoonText(WidgetTree, TEXT("SubTitle"), LOCTEXT("Sub", "VENDING TOWER"), 30, Coral, FLinearColor::White, 3);
-	Sub->SetRenderTransformAngle(-2.f);
-	AddRow(Left, Sub, 0.f, HAlign_Left);
+	// 영문 아이브로우 뱃지
+	UTextBlock* EyebrowText = nullptr;
+	UBorder* EyebrowBadge = MakeBadge(WidgetTree, TEXT("SubTitleBadge"), LOCTEXT("Sub", "1 : 1  VENDING TOWER"), Coral, FLinearColor::White, 15, EyebrowText, FMargin(16.f, 6.f), 3.f);
+	EyebrowBadge->SetRenderTransformAngle(-2.f);
+	AddRow(Left, EyebrowBadge, 0.f, HAlign_Left);
 
-	// 글자마다 기울이고 색을 달리한 출렁이는 제목
+	// 글자마다 기울이고 색을 달리한 출렁이는 NanumSquare ExtraBold 제목
 	const TCHAR* Lines[] = { TEXT("자판기"), TEXT("타워") };
 	const FLinearColor Colors[] = { Coral, Navy, Sky, Navy, Honey };
-	const float Angles[] = { -6.f, 4.f, -3.f, 3.f, -5.f };
+	const float Angles[] = { -5.f, 3.5f, -2.5f, 2.5f, -4.f };
 	int32 LetterIndex = 0;
 	for (int32 LineIndex = 0; LineIndex < 2; ++LineIndex)
 	{
@@ -69,82 +70,88 @@ void UVTMainMenuWidget::BuildDefaultLayout()
 		for (int32 c = 0; c < Word.Len(); ++c, ++LetterIndex)
 		{
 			UTextBlock* Letter = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("TitleLetter%d"), LetterIndex),
-				FText::FromString(Word.Mid(c, 1)), 120, Colors[LetterIndex % 5], FLinearColor::White, 9);
+				FText::FromString(Word.Mid(c, 1)), 112, Colors[LetterIndex % 5], FLinearColor::White, 8, TEXT("ExtraBold"), 6.f);
 			Letter->SetRenderTransformPivot(FVector2D(0.5f, 0.7f));
 			Letter->SetRenderTransformAngle(Angles[LetterIndex % 5]);
 			UHorizontalBoxSlot* LetterSlot = Line->AddChildToHorizontalBox(Letter);
-			LetterSlot->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
+			LetterSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 			TitleLetters.Add(Letter);
 			TitleBaseAngles.Add(Angles[LetterIndex % 5]);
 		}
-		AddRow(Left, Line, LineIndex == 0 ? 0.f : -26.f, HAlign_Left);
+		AddRow(Left, Line, LineIndex == 0 ? 10.f : -18.f, HAlign_Left);
 	}
 
-	UVerticalBox* Buttons = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Buttons"));
+	// 한 줄 소개 카드
+	UBorder* TagCard = MakeCard(WidgetTree, TEXT("TaglineCard"), FLinearColor(Paper.R, Paper.G, Paper.B, 0.92f), 16.f, 3.f, FMargin(16.f, 9.f));
+	UTextBlock* TagText = MakeCartoonText(WidgetTree, TEXT("TaglineText"),
+		LOCTEXT("Tagline", "몸에서 나온 캔으로 탑을 쌓고, 상대 탑을 부숴라!"),
+		16, NavySoft, Navy, 0, TEXT("Regular"), 0.f);
+	TagText->SetJustification(ETextJustify::Left);
+	TagCard->SetContent(TagText);
+	AddRow(Left, TagCard, 18.f, HAlign_Left);
+
+	// 버튼 묶음 (충분한 너비로 글자 잘림/넘침 방지)
 	USizeBox* ButtonsSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ButtonsSize"));
-	ButtonsSize->SetWidthOverride(380.f);
+	ButtonsSize->SetWidthOverride(360.f);
+	UVerticalBox* Buttons = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Buttons"));
 	ButtonsSize->SetContent(Buttons);
-	AddRow(Left, ButtonsSize, 36.f, HAlign_Left);
+	AddRow(Left, ButtonsSize, 28.f, HAlign_Left);
 
 	UButton* Tmp = nullptr;
-	AddRow(Buttons, MakePillButton(WidgetTree, TEXT("CreateButton"), LOCTEXT("Create", "방 만들기"), Coral, FLinearColor::White, 34, 76.f, -2.f, Tmp), 0.f);
+	AddRow(Buttons, MakePillButton(WidgetTree, TEXT("CreateButton"), LOCTEXT("Create", "방 만들기"), Coral, FLinearColor::White, 28, 66.f, -1.5f, Tmp, TEXT("ExtraBold"), 28.f, 30.f, 7.f), 0.f);
 	CreateButton = Tmp;
-	AddRow(Buttons, MakePillButton(WidgetTree, TEXT("FindButton"), LOCTEXT("Find", "방 찾기"), FLinearColor::White, Navy, 28, 64.f, 1.5f, Tmp));
+
+	AddRow(Buttons, MakePillButton(WidgetTree, TEXT("FindButton"), LOCTEXT("Find", "방 찾기"), Paper, Navy, 25, 60.f, 1.f, Tmp, TEXT("Bold"), 28.f, 28.f, 6.f), 16.f);
 	FindButton = Tmp;
 
-	// 찾은 방 목록 (흰 카드)
-	UBorder* ListCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MatchListCard"));
-	ListCard->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White, 18.f, Navy, 4.f));
-	ListCard->SetPadding(FMargin(10.f));
-	MatchList = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(), TEXT("MatchList"));
-	ListCard->SetContent(MatchList);
-	AddRow(Buttons, ListCard, 18.f);
-
-	UHorizontalBox* Bottom = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("BottomRow"));
-	UHorizontalBoxSlot* JoinSlot = Bottom->AddChildToHorizontalBox(
-		MakePillButton(WidgetTree, TEXT("JoinButton"), LOCTEXT("Join", "참가"), Mint, Navy, 26, 58.f, -1.f, Tmp));
-	JoinButton = Tmp;
-	JoinSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	AddRow(Buttons, Bottom, 18.f);
-
-	// 설정 / 게임 종료
 	UHorizontalBox* Extras = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ExtraRow"));
 	UHorizontalBoxSlot* SettingsSlot = Extras->AddChildToHorizontalBox(
-		MakePillButton(WidgetTree, TEXT("SettingsButton"), LOCTEXT("Settings", "설정"), Sky, FLinearColor::White, 20, 50.f, -1.f, Tmp));
+		MakePillButton(WidgetTree, TEXT("SettingsButton"), LOCTEXT("Settings", "설정"), Sky, FLinearColor::White, 19, 50.f, 0.f, Tmp, TEXT("Bold"), 20.f, 24.f, 5.f));
 	SettingsButton = Tmp;
 	SettingsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
 	UHorizontalBoxSlot* QuitSlot = Extras->AddChildToHorizontalBox(
-		MakePillButton(WidgetTree, TEXT("QuitButton"), LOCTEXT("Quit", "게임 종료"), Cream, Navy, 20, 50.f, 1.f, Tmp));
+		MakePillButton(WidgetTree, TEXT("QuitButton"), LOCTEXT("Quit", "게임 종료"), Cream, Navy, 19, 50.f, 0.f, Tmp, TEXT("Bold"), 20.f, 24.f, 5.f));
 	QuitButton = Tmp;
 	QuitSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	QuitSlot->SetPadding(FMargin(14.f, 0.f, 0.f, 0.f));
-	AddRow(Buttons, Extras, 14.f);
 
-	// ---- 오른쪽 아래: 상태 알약
+	AddRow(Buttons, Extras, 16.f);
+
+	// ---- 오른쪽 아래: 연결 상태 알약
 	UBorder* StatusPill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatusPill"));
-	StatusPill->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White, 20.f, Navy, 3.f));
-	StatusPill->SetPadding(FMargin(18.f, 8.f));
-	StatusText = MakeCartoonText(WidgetTree, TEXT("StatusText"), FText::GetEmpty(), 18, Navy, Navy, 0);
-	StatusPill->SetContent(StatusText);
+	StatusPill->SetBrush(PillBox(FLinearColor(Paper.R, Paper.G, Paper.B, 0.96f), Navy, 3.f));
+	StatusPill->SetPadding(FMargin(18.f, 10.f));
+	UHorizontalBox* StatusRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("StatusRow"));
+	StatusPill->SetContent(StatusRow);
+
+	UWidget* DotWrap = MakeDot(WidgetTree, TEXT("StatusDot"), Honey, 12.f);
+	StatusDot = Cast<UBorder>(Cast<USizeBox>(DotWrap)->GetContent());
+	UHorizontalBoxSlot* DotSlot = StatusRow->AddChildToHorizontalBox(DotWrap);
+	DotSlot->SetVerticalAlignment(VAlign_Center);
+	DotSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+
+	StatusText = MakeCartoonText(WidgetTree, TEXT("StatusText"), FText::GetEmpty(), 16, Navy, Navy, 0, TEXT("Bold"), 0.f);
+	StatusRow->AddChildToHorizontalBox(StatusText)->SetVerticalAlignment(VAlign_Center);
+
 	UCanvasPanelSlot* StatusSlot = Root->AddChildToCanvas(StatusPill);
 	StatusSlot->SetAnchors(FAnchors(1.f, 1.f));
 	StatusSlot->SetAlignment(FVector2D(1.f, 1.f));
-	StatusSlot->SetPosition(FVector2D(-32.f, -28.f));
+	StatusSlot->SetPosition(FVector2D(-28.f, -24.f));
 	StatusSlot->SetAutoSize(true);
 }
 
 void UVTMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	// 제목 글자가 말랑하게 출렁인다
 	WobbleTime += InDeltaTime;
 	for (int32 Index = 0; Index < TitleLetters.Num(); ++Index)
 	{
 		if (UTextBlock* Letter = TitleLetters[Index])
 		{
-			const float Phase = WobbleTime * 2.2f + Index * 0.9f;
-			Letter->SetRenderTransformAngle(TitleBaseAngles[Index] + 3.f * FMath::Sin(Phase));
-			Letter->SetRenderTranslation(FVector2D(0.f, 5.f * FMath::Sin(Phase * 0.8f)));
+			const float Phase = WobbleTime * 2.1f + Index * 0.85f;
+			Letter->SetRenderTransformAngle(TitleBaseAngles[Index] + 2.4f * FMath::Sin(Phase));
+			Letter->SetRenderTranslation(FVector2D(0.f, 4.f * FMath::Sin(Phase * 0.8f)));
 		}
 	}
 }
@@ -159,94 +166,91 @@ void UVTMainMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	if (CreateButton) CreateButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCreateClicked);
-	if (FindButton)   FindButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleFindClicked);
-	if (JoinButton)   JoinButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleJoinClicked);
-	if (QuitButton)   QuitButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuitClicked);
-	if (SettingsButton) SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSettingsClicked);
-	VTUserSettings::ApplyAudio(this);
-	if (JoinButton)   JoinButton->SetIsEnabled(false);
+	if (CreateButton)   { CreateButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCreateClicked); CreateButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (FindButton)     { FindButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleFindClicked); FindButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (SettingsButton) { SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSettingsClicked); SettingsButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (QuitButton)     { QuitButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuitClicked); QuitButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 
-	if (UVTSessionSubsystem* Sessions = GetSessions())
+	VTUserSettings::ApplyAudio(this);
+
+	if (const UVTSessionSubsystem* Sessions = GetSessions())
 	{
-		Sessions->OnMatchesFound.AddUniqueDynamic(this, &ThisClass::HandleMatchesFound);
-		Sessions->OnSessionFailed.AddUniqueDynamic(this, &ThisClass::HandleSessionFailed);
-		SetStatus(Sessions->IsUsingSteam()
+		const bool bSteam = Sessions->IsUsingSteam();
+		SetStatus(bSteam
 			? LOCTEXT("Steam", "Steam 연결됨")
-			: LOCTEXT("NoSteam", "Steam 없음 — 같은 네트워크(LAN)로만 찾습니다"));
+			: LOCTEXT("NoSteam", "LAN 모드 — 같은 네트워크에서 방을 찾습니다"), bSteam);
 	}
 }
 
 void UVTMainMenuWidget::NativeDestruct()
 {
-	if (UVTSessionSubsystem* Sessions = GetSessions())
-	{
-		Sessions->OnMatchesFound.RemoveAll(this);
-		Sessions->OnSessionFailed.RemoveAll(this);
-	}
+	if (CreateRoomWindow) CreateRoomWindow->RemoveFromParent();
+	if (FindRoomWindow)   FindRoomWindow->RemoveFromParent();
+	if (SettingsMenu)     SettingsMenu->RemoveFromParent();
 	Super::NativeDestruct();
 }
 
-void UVTMainMenuWidget::SetStatus(const FText& Text)
+void UVTMainMenuWidget::SetStatus(const FText& Text, bool bOnline)
 {
 	if (StatusText)
 	{
 		StatusText->SetText(Text);
 	}
+	if (StatusDot)
+	{
+		StatusDot->SetBrush(RoundedBox(bOnline ? Mint : Honey, 6.f, Navy, 2.f));
+	}
 }
 
-void UVTMainMenuWidget::SetBusy(bool bBusy)
+void UVTMainMenuWidget::HandleButtonHovered()
 {
-	if (CreateButton) CreateButton->SetIsEnabled(!bBusy);
-	if (FindButton)   FindButton->SetIsEnabled(!bBusy);
-	if (JoinButton)   JoinButton->SetIsEnabled(!bBusy && MatchIndices.Num() > 0);
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Hover"), 0.45f, FMath::FRandRange(0.96f, 1.04f));
 }
 
 void UVTMainMenuWidget::HandleCreateClicked()
 {
-	if (UVTSessionSubsystem* Sessions = GetSessions())
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.78f);
+	if (FindRoomWindow && FindRoomWindow->IsInViewport())
 	{
-		SetBusy(true);
-		SetStatus(LOCTEXT("Creating", "방을 만드는 중..."));
-		Sessions->CreateMatch();
+		FindRoomWindow->RemoveFromParent();
 	}
+	if (!CreateRoomWindow)
+	{
+		CreateRoomWindow = CreateWidget<UVTCreateRoomWidget>(GetOwningPlayer(), UVTCreateRoomWidget::StaticClass());
+		if (!CreateRoomWindow)
+		{
+			return;
+		}
+		CreateRoomWindow->OnClosed.AddUObject(this, &ThisClass::HandleModalClosed);
+	}
+	CreateRoomWindow->AddToViewport(30);
+	CreateRoomWindow->PrepareForOpen();
 }
 
 void UVTMainMenuWidget::HandleFindClicked()
 {
-	if (UVTSessionSubsystem* Sessions = GetSessions())
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.78f);
+	if (CreateRoomWindow && CreateRoomWindow->IsInViewport())
 	{
-		SetBusy(true);
-		SetStatus(LOCTEXT("Finding", "방을 찾는 중..."));
-		Sessions->FindMatches();
+		CreateRoomWindow->RemoveFromParent();
 	}
-}
-
-void UVTMainMenuWidget::HandleJoinClicked()
-{
-	UVTSessionSubsystem* Sessions = GetSessions();
-	if (!Sessions || !MatchList)
+	if (!FindRoomWindow)
 	{
-		return;
+		FindRoomWindow = CreateWidget<UVTFindRoomWidget>(GetOwningPlayer(), UVTFindRoomWidget::StaticClass());
+		if (!FindRoomWindow)
+		{
+			return;
+		}
+		FindRoomWindow->OnClosed.AddUObject(this, &ThisClass::HandleModalClosed);
 	}
-	const int32 Row = MatchList->GetSelectedIndex();
-	if (!MatchIndices.IsValidIndex(Row))
-	{
-		SetStatus(LOCTEXT("PickRoom", "참가할 방을 고르세요"));
-		return;
-	}
-	SetBusy(true);
-	SetStatus(LOCTEXT("Joining", "참가하는 중..."));
-	Sessions->JoinMatch(MatchIndices[Row]);
-}
-
-void UVTMainMenuWidget::HandleQuitClicked()
-{
-	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+	FindRoomWindow->AddToViewport(30);
+	FindRoomWindow->PrepareForOpen();
+	FindRoomWindow->SetKeyboardFocus();
 }
 
 void UVTMainMenuWidget::HandleSettingsClicked()
 {
+	VTAudio::Play2D(this, TEXT("SFX_VT_PauseOpen"), 0.72f);
 	if (!SettingsMenu)
 	{
 		SettingsMenu = CreateWidget<UVTPauseMenuWidget>(GetOwningPlayer(), UVTPauseMenuWidget::StaticClass());
@@ -254,45 +258,22 @@ void UVTMainMenuWidget::HandleSettingsClicked()
 		{
 			return;
 		}
-		SettingsMenu->OnClosed.AddUObject(this, &ThisClass::HandleSettingsClosed);
+		SettingsMenu->OnClosed.AddUObject(this, &ThisClass::HandleModalClosed);
 	}
 	SettingsMenu->SetSettingsOnly(true);
-	SettingsMenu->AddToViewport(20);
+	SettingsMenu->AddToViewport(40);
 	SettingsMenu->SetKeyboardFocus();
 }
 
-void UVTMainMenuWidget::HandleSettingsClosed()
+void UVTMainMenuWidget::HandleQuitClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.78f);
+	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void UVTMainMenuWidget::HandleModalClosed()
 {
 	SetKeyboardFocus();
-}
-
-void UVTMainMenuWidget::HandleMatchesFound(const TArray<FVTMatchInfo>& Matches)
-{
-	MatchIndices.Reset();
-	if (MatchList)
-	{
-		MatchList->ClearOptions();
-		for (const FVTMatchInfo& Match : Matches)
-		{
-			MatchList->AddOption(FString::Printf(TEXT("%s  (%d/%d, %dms)"), *Match.HostName, Match.CurrentPlayers, Match.MaxPlayers, Match.PingMs));
-			MatchIndices.Add(Match.Index);
-		}
-		if (MatchIndices.Num() > 0)
-		{
-			MatchList->SetSelectedIndex(0);
-		}
-	}
-
-	SetBusy(false);
-	SetStatus(Matches.Num() > 0
-		? FText::Format(LOCTEXT("Found", "방 {0}개를 찾았습니다"), FText::AsNumber(Matches.Num()))
-		: LOCTEXT("NoneFound", "열린 방이 없습니다"));
-}
-
-void UVTMainMenuWidget::HandleSessionFailed(const FString& Reason)
-{
-	SetBusy(false);
-	SetStatus(FText::FromString(Reason));
 }
 
 #undef LOCTEXT_NAMESPACE
