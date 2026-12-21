@@ -1,4 +1,5 @@
 #include "VTStackItem.h"
+#include "VTItemRules.h"
 #include "../VTAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -60,6 +61,7 @@ void AVTStackItem::BeginPlay()
     {
         ItemMesh->SetStaticMesh(SelectedMesh);
         ItemMesh->SetRelativeTransform(FTransform::Identity);
+        ItemMesh->SetRelativeScale3D(FVector(VTItemRules::ItemScale));
         if (SelectedMaterial)
         {
             ItemMesh->SetMaterial(0, SelectedMaterial);

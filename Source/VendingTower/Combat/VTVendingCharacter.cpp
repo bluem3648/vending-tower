@@ -26,6 +26,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/UnrealNetwork.h"
 #include "../VTGameState.h"
 
 AVTVendingCharacter::AVTVendingCharacter()
@@ -41,6 +42,7 @@ AVTVendingCharacter::AVTVendingCharacter()
     Movement->bOrientRotationToMovement = true;
     Movement->RotationRate = FRotator(0.f, 500.f, 0.f);
     Movement->MaxWalkSpeed = 500.f;
+    BaseWalkSpeed = Movement->MaxWalkSpeed;
     Movement->JumpZVelocity = 315.f;
     Movement->AirControl = 0.35f;
 
@@ -92,6 +94,7 @@ AVTVendingCharacter::AVTVendingCharacter()
     JumpLoopAnim = LoadAnim(TEXT("A_VT_JumpLoop"));
     JumpLandAnim = LoadAnim(TEXT("A_VT_JumpLand"));
     KickAnim = LoadAnim(TEXT("A_VT_Kick"));
+    GuardAnim = LoadAnim(TEXT("A_VT_Guard"));
     HitReactAnim = LoadAnim(TEXT("A_VT_HitReact"));
     VictoryAnim = LoadAnim(TEXT("A_VT_Victory"));
     for (const TCHAR* Name : { TEXT("A_VT_Combo1"), TEXT("A_VT_Combo2"), TEXT("A_VT_Combo3"), TEXT("A_VT_Combo4") })
@@ -146,10 +149,18 @@ void AVTVendingCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     {
         Input->BindAction(PC->PunchAction, ETriggerEvent::Started, this, &AVTVendingCharacter::PunchPressed);
     }
-    if (PC->KickAction)
+    if (PC->GuardAction)
     {
-        Input->BindAction(PC->KickAction, ETriggerEvent::Started, this, &AVTVendingCharacter::KickPressed);
+        Input->BindAction(PC->GuardAction, ETriggerEvent::Started, this, &AVTVendingCharacter::GuardPressed);
+        Input->BindAction(PC->GuardAction, ETriggerEvent::Completed, this, &AVTVendingCharacter::GuardReleased);
+        Input->BindAction(PC->GuardAction, ETriggerEvent::Canceled, this, &AVTVendingCharacter::GuardReleased);
     }
+}
+
+void AVTVendingCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AVTVendingCharacter, bIsGuarding);
 }
 
 void AVTVendingCharacter::Move(const FInputActionValue& Value)
@@ -200,6 +211,77 @@ void AVTVendingCharacter::KickPressed()
     }
 }
 
+void AVTVendingCharacter::GuardPressed()
+{
+    if (GetFightController())
+    {
+        ServerSetGuarding(true);
+    }
+}
+
+void AVTVendingCharacter::GuardReleased()
+{
+    if (bIsGuarding || GetFightController())
+    {
+        ServerSetGuarding(false);
+    }
+}
+
+void AVTVendingCharacter::ServerSetGuarding_Implementation(bool bNewGuarding)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+    const bool bAllowed = bNewGuarding && GetFightController() != nullptr;
+    if (bAllowed)
+    {
+        CancelPendingHit();
+    }
+    SetGuardingInternal(bAllowed);
+}
+
+void AVTVendingCharacter::SetGuardingInternal(bool bNewGuarding)
+{
+    if (bIsGuarding == bNewGuarding)
+    {
+        return;
+    }
+    bIsGuarding = bNewGuarding;
+    ForceNetUpdate();
+    OnRep_IsGuarding();
+}
+
+void AVTVendingCharacter::OnRep_IsGuarding()
+{
+    UpdateGuardMovement();
+    if (bIsGuarding)
+    {
+        OneShotUntil = 0.0;
+        if (GuardAnim)
+        {
+            CurrentArtAnim = nullptr;
+            PlayArtAnim(GuardAnim, true);
+        }
+    }
+    else if (CurrentArtAnim == GuardAnim)
+    {
+        CurrentArtAnim = nullptr;
+    }
+}
+
+void AVTVendingCharacter::UpdateGuardMovement()
+{
+    if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+    {
+        if (!bIsGuarding && Movement->MaxWalkSpeed > 0.f && BaseWalkSpeed <= 0.f)
+        {
+            BaseWalkSpeed = Movement->MaxWalkSpeed;
+        }
+        Movement->MaxWalkSpeed = bIsGuarding ? (BaseWalkSpeed * GuardSpeedScale) : BaseWalkSpeed;
+    }
+}
+
 AVTPlayerController* AVTVendingCharacter::GetFightController() const
 {
     AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
@@ -220,7 +302,7 @@ void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
 {
     AVTPlayerController* Attacker = GetFightController();
     const FVTAttackSettings* Attack = GetAttackSettings(AttackType);
-    if (!HasAuthority() || !Attacker || !Attack || PendingAttacker.IsValid())
+    if (!HasAuthority() || !Attacker || !Attack || PendingAttacker.IsValid() || bIsGuarding)
     {
         return;
     }
@@ -427,9 +509,17 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
             if (OpponentController && OpponentController != Attacker && !AffectedActors.Contains(Opponent))
             {
                 AffectedActors.Add(Opponent);
-                Opponent->LaunchCharacter(Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp,
+                const float Scale = Opponent->bIsGuarding ? Opponent->GuardKnockbackScale : 1.f;
+                Opponent->LaunchCharacter((Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp) * Scale,
                     true, true);
-                Opponent->MulticastHitReact();
+                if (Opponent->bIsGuarding)
+                {
+                    Opponent->MulticastGuardBlock();
+                }
+                else
+                {
+                    Opponent->MulticastHitReact();
+                }
             }
         }
     }
@@ -438,15 +528,26 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
 void AVTVendingCharacter::OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode)
 {
     Super::OnMovementModeChanged(PreviousMovementMode, PreviousCustomMode);
-    if (HasAuthority() && PendingAttacker.IsValid() && !GetFightController())
+    if (HasAuthority() && !GetFightController())
     {
-        CancelPendingHit();
+        if (PendingAttacker.IsValid())
+        {
+            CancelPendingHit();
+        }
+        if (bIsGuarding)
+        {
+            SetGuardingInternal(false);
+        }
     }
 }
 
 void AVTVendingCharacter::UnPossessed()
 {
     CancelPendingHit();
+    if (HasAuthority() && bIsGuarding)
+    {
+        SetGuardingInternal(false);
+    }
     Super::UnPossessed();
 }
 
@@ -457,6 +558,14 @@ void AVTVendingCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 }
 
 // ---------------------------------------------------------------- 아트 애니메이션
+
+void AVTVendingCharacter::MulticastGuardBlock_Implementation()
+{
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        VTAudio::PlayAt(this, TEXT("SFX_VT_Hit_Tower_Can"), GetActorLocation(), 0.90f, FMath::FRandRange(1.18f, 1.32f));
+    }
+}
 
 void AVTVendingCharacter::MulticastHitReact_Implementation()
 {
@@ -526,6 +635,12 @@ void AVTVendingCharacter::UpdateArtAnim()
             PlayArtAnim(bWon && VictoryAnim ? VictoryAnim.Get() : IdleAnim.Get(), true);
             return;
         }
+    }
+
+    if (bIsGuarding && GuardAnim)
+    {
+        PlayArtAnim(GuardAnim.Get(), true);
+        return;
     }
 
     if (Now < OneShotUntil)

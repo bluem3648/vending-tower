@@ -1,5 +1,6 @@
 #include "VTCranePawn.h"
 
+#include "../Items/VTItemRules.h"
 #include "../Items/VTTower.h"
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
@@ -187,7 +188,7 @@ void AVTCranePawn::OnRep_NextItemKind()
     if (UStaticMesh* Visual = Preview.Mesh.LoadSynchronous())
     {
         HangingItem->SetStaticMesh(Visual);
-        HangingItem->SetRelativeScale3D(FVector::OneVector);
+        HangingItem->SetRelativeScale3D(FVector(VTItemRules::ItemScale));
         PreviewHeightOffset = 0.f;
     }
     else

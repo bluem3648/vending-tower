@@ -132,6 +132,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
 	TObjectPtr<UInputAction> KickAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> GuardAction;
+
 protected:
 	virtual void PostInitializeComponents() override;
 	UPROPERTY(EditDefaultsOnly, Category = "VT|Input")

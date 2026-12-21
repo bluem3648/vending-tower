@@ -52,16 +52,10 @@ void UVTMainMenuWidget::BuildDefaultLayout()
 	LeftSlot->SetPosition(FVector2D(92.f, 12.f));
 	LeftSlot->SetAutoSize(true);
 
-	// 영문 아이브로우 뱃지
-	UTextBlock* EyebrowText = nullptr;
-	UBorder* EyebrowBadge = MakeBadge(WidgetTree, TEXT("SubTitleBadge"), LOCTEXT("Sub", "1 : 1  VENDING TOWER"), Coral, FLinearColor::White, 15, EyebrowText, FMargin(16.f, 6.f), 3.f);
-	EyebrowBadge->SetRenderTransformAngle(-2.f);
-	AddRow(Left, EyebrowBadge, 0.f, HAlign_Left);
-
 	// 글자마다 기울이고 색을 달리한 출렁이는 NanumSquare ExtraBold 제목
-	const TCHAR* Lines[] = { TEXT("자판기"), TEXT("타워") };
-	const FLinearColor Colors[] = { Coral, Navy, Sky, Navy, Honey };
-	const float Angles[] = { -5.f, 3.5f, -2.5f, 2.5f, -4.f };
+	const TCHAR* Lines[] = { TEXT("Vending"), TEXT("Tower") };
+	const FLinearColor Colors[] = { Coral, Navy, Sky, Navy, Honey, Coral, Navy, Sky, Navy, Honey, Coral, Navy };
+	const float Angles[] = { -4.f, 2.5f, -2.f, 3.f, -3.f, 2.f, -2.5f, -3.5f, 2.5f, -2.f, 3.f, -3.f };
 	int32 LetterIndex = 0;
 	for (int32 LineIndex = 0; LineIndex < 2; ++LineIndex)
 	{
@@ -70,32 +64,23 @@ void UVTMainMenuWidget::BuildDefaultLayout()
 		for (int32 c = 0; c < Word.Len(); ++c, ++LetterIndex)
 		{
 			UTextBlock* Letter = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("TitleLetter%d"), LetterIndex),
-				FText::FromString(Word.Mid(c, 1)), 112, Colors[LetterIndex % 5], FLinearColor::White, 8, TEXT("ExtraBold"), 6.f);
+				FText::FromString(Word.Mid(c, 1)), 88, Colors[LetterIndex % UE_ARRAY_COUNT(Colors)], FLinearColor::White, 7, TEXT("ExtraBold"), 5.f);
 			Letter->SetRenderTransformPivot(FVector2D(0.5f, 0.7f));
-			Letter->SetRenderTransformAngle(Angles[LetterIndex % 5]);
+			Letter->SetRenderTransformAngle(Angles[LetterIndex % UE_ARRAY_COUNT(Angles)]);
 			UHorizontalBoxSlot* LetterSlot = Line->AddChildToHorizontalBox(Letter);
-			LetterSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+			LetterSlot->SetPadding(FMargin(0.f, 0.f, 1.f, 0.f));
 			TitleLetters.Add(Letter);
-			TitleBaseAngles.Add(Angles[LetterIndex % 5]);
+			TitleBaseAngles.Add(Angles[LetterIndex % UE_ARRAY_COUNT(Angles)]);
 		}
-		AddRow(Left, Line, LineIndex == 0 ? 10.f : -18.f, HAlign_Left);
+		AddRow(Left, Line, LineIndex == 0 ? 0.f : -16.f, HAlign_Left);
 	}
-
-	// 한 줄 소개 카드
-	UBorder* TagCard = MakeCard(WidgetTree, TEXT("TaglineCard"), FLinearColor(Paper.R, Paper.G, Paper.B, 0.92f), 16.f, 3.f, FMargin(16.f, 9.f));
-	UTextBlock* TagText = MakeCartoonText(WidgetTree, TEXT("TaglineText"),
-		LOCTEXT("Tagline", "몸에서 나온 캔으로 탑을 쌓고, 상대 탑을 부숴라!"),
-		16, NavySoft, Navy, 0, TEXT("Regular"), 0.f);
-	TagText->SetJustification(ETextJustify::Left);
-	TagCard->SetContent(TagText);
-	AddRow(Left, TagCard, 18.f, HAlign_Left);
 
 	// 버튼 묶음 (충분한 너비로 글자 잘림/넘침 방지)
 	USizeBox* ButtonsSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ButtonsSize"));
 	ButtonsSize->SetWidthOverride(360.f);
 	UVerticalBox* Buttons = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Buttons"));
 	ButtonsSize->SetContent(Buttons);
-	AddRow(Left, ButtonsSize, 28.f, HAlign_Left);
+	AddRow(Left, ButtonsSize, 34.f, HAlign_Left);
 
 	UButton* Tmp = nullptr;
 	AddRow(Buttons, MakePillButton(WidgetTree, TEXT("CreateButton"), LOCTEXT("Create", "방 만들기"), Coral, FLinearColor::White, 28, 66.f, -1.5f, Tmp, TEXT("ExtraBold"), 28.f, 30.f, 7.f), 0.f);

@@ -111,6 +111,8 @@ bool AVTTower::GetItemType(EVTItemKind Kind, FVTItemType& OutType) const
                 OutType = *Row;
             }
         }
+        OutType.Width *= VTItemRules::ItemScale;
+        OutType.Height *= VTItemRules::ItemScale;
         return true;
     }
     OutType = FVTItemType{};
@@ -233,7 +235,14 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
     Debris->SetRootComponent(Mesh);
     UStaticMesh* Visual = Type.Mesh.LoadSynchronous();
     Mesh->SetStaticMesh(Visual ? Visual : MissPrimitive.Get());
-    if (!Visual) VTItemVisuals::FitPrimitive(*Mesh, Type.Width, Type.Height);
+    if (Visual)
+    {
+        Mesh->SetRelativeScale3D(FVector(VTItemRules::ItemScale));
+    }
+    else
+    {
+        VTItemVisuals::FitPrimitive(*Mesh, Type.Width, Type.Height);
+    }
     Mesh->SetRelativeLocation(Mesh->GetRelativeLocation() + Location);
     Mesh->SetMobility(EComponentMobility::Movable);
     Mesh->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);

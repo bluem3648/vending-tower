@@ -59,6 +59,10 @@ class VENDINGTOWER_API AVTVendingCharacter : public ACharacter
 
 public:
     AVTVendingCharacter();
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    UFUNCTION(BlueprintPure, Category="VT|Combat")
+    bool IsGuarding() const { return bIsGuarding; }
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -90,6 +94,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLoopAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLandAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> KickAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> GuardAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> HitReactAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> VictoryAnim;
 
@@ -114,6 +119,14 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0.01"))
     float FallbackHitDelay = 0.2f;
 
+    /** 가드 중 이동 속도 비율 (문서 03: 평소 50%) */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
+    float GuardSpeedScale = 0.5f;
+
+    /** 가드 중 피격 시 넉백 비율 */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
+    float GuardKnockbackScale = 0.25f;
+
 private:
     friend class UVTAnimNotify_Hit;
     friend class FVTCombatFallbackTest;
@@ -123,15 +136,34 @@ private:
     void StartJump();
     void PunchPressed();
     void KickPressed();
+    void GuardPressed();
+    void GuardReleased();
 
     UFUNCTION(Server, Reliable)
     void ServerAttack(EVTAttackType AttackType);
+
+    UFUNCTION(Server, Reliable)
+    void ServerSetGuarding(bool bNewGuarding);
 
     UFUNCTION(NetMulticast, Reliable)
     void MulticastPlayAttack(EVTAttackType AttackType, uint8 Stage);
 
     UFUNCTION(NetMulticast, Unreliable)
     void MulticastHitReact();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastGuardBlock();
+
+    UFUNCTION()
+    void OnRep_IsGuarding();
+
+    void UpdateGuardMovement();
+    void SetGuardingInternal(bool bNewGuarding);
+
+    UPROPERTY(ReplicatedUsing=OnRep_IsGuarding, BlueprintReadOnly, Category="VT|Combat", meta=(AllowPrivateAccess="true"))
+    bool bIsGuarding = false;
+
+    float BaseWalkSpeed = 500.f;
 
     /** 시퀀스를 바꿔 끼운다 (바뀔 때만) */
     void PlayArtAnim(UAnimSequence* Anim, bool bLoop);

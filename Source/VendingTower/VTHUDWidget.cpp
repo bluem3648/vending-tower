@@ -174,7 +174,7 @@ FText UVTHUDWidget::GetControlsHint(EVTMatchPhase Phase) const
 	{
 	case EVTMatchPhase::Explore: return LOCTEXT("HintExplore", "WASD 이동  ·  Space/Ctrl 상하  ·  클릭 위치 확정  ·  ESC 메뉴");
 	case EVTMatchPhase::Stack:   return LOCTEXT("HintStack", "좌클릭 / Space  떨어뜨리기  ·  ESC 메뉴");
-	case EVTMatchPhase::Fight:   return LOCTEXT("HintFight", "WASD 이동  ·  좌클릭 펀치  ·  우클릭 발차기  ·  ESC 메뉴");
+	case EVTMatchPhase::Fight:   return LOCTEXT("HintFight", "WASD 이동  ·  좌클릭 펀치  ·  우클릭 가드  ·  ESC 메뉴");
 	default:                     return FText::GetEmpty();
 	}
 }

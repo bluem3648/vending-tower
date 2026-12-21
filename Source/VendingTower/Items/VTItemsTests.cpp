@@ -102,16 +102,16 @@ bool FVTTowerStateTest::RunTest(const FString& Parameters)
     {
         TestTrue(TEXT("Item is owned by the tower"), Can->GetOwner() == Tower);
         TestEqual(TEXT("Perfect Can HP"), Can->GetCurrentHP(), 45.f);
-        TestEqual(TEXT("Can height"), Tower->GetTopZ(), 160.f);
-        Tower->AddItem(EVTItemKind::Snack, -10.01f, 400.f);
+        TestEqual(TEXT("Can height"), Tower->GetTopZ(), 135.f);
+        Tower->AddItem(EVTItemKind::Snack, -0.01f, 400.f);
         TestTrue(TEXT("Miss preserves the top item"), Tower->GetTopItem() == Can);
-        TestEqual(TEXT("Miss preserves the height"), Tower->GetTopZ(), 160.f);
+        TestEqual(TEXT("Miss preserves the height"), Tower->GetTopZ(), 135.f);
 
-        Tower->AddItem(EVTItemKind::Snack, -10.f, 400.f);
+        Tower->AddItem(EVTItemKind::Snack, 0.f, 400.f);
         if (AVTStackItem* Snack = Tower->GetTopItem(); TestTrue(TEXT("Snack now on top"), Snack && Snack != Can))
         {
             TestEqual(TEXT("Risky Snack HP"), Snack->GetMaxHP(), 15.f);
-            TestEqual(TEXT("Height with both items"), Tower->GetTopZ(), 185.f);
+            TestEqual(TEXT("Height with both items"), Tower->GetTopZ(), 147.5f);
             Tower->ApplyDamageToTop(15.f, Opponent);
             TestEqual(TEXT("Damage outside Fight phase"), Snack->GetCurrentHP(), 15.f);
             Owner->SetGameplayPhase(EVTMatchPhase::Fight);
@@ -126,7 +126,7 @@ bool FVTTowerStateTest::RunTest(const FString& Parameters)
             TestEqual(TEXT("Lower HP untouched"), Can->GetCurrentHP(), 45.f);
             Tower->ApplyDamageToTop(5.f, Opponent);
             TestTrue(TEXT("Exactly zero HP removes top item"), Tower->GetTopItem() == Can);
-            TestEqual(TEXT("Height after destruction"), Tower->GetTopZ(), 160.f);
+            TestEqual(TEXT("Height after destruction"), Tower->GetTopZ(), 135.f);
             Tower->ApplyDamageToTop(100.f, Opponent);
             TestNull(TEXT("Overkill removes only the item present"), Tower->GetTopItem());
             TestEqual(TEXT("Height after final item"), Tower->GetTopZ(), 110.f);

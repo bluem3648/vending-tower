@@ -4,6 +4,9 @@
 
 namespace VTItemRules
 {
+    /** 탑에 쌓이는 아이템 전체 크기 배율 (원본 아트/테이블 크기 대비 절반) */
+    inline constexpr float ItemScale = 0.5f;
+
     inline const FName RowNames[] = {FName(TEXT("Can")), FName(TEXT("Snack")), FName(TEXT("PetBottle")), FName(TEXT("GlassBottle"))};
     inline constexpr EVTItemKind Kinds[] = {EVTItemKind::Can, EVTItemKind::Snack, EVTItemKind::PetBottle, EVTItemKind::GlassBottle};
 
