@@ -48,7 +48,7 @@ bool FVTFightInputMappingTest::RunTest(const FString& Parameters)
 	};
 
 	TestMapping(TEXT("Combo maps only to left click"), Controller->PunchAction.Get(), EKeys::LeftMouseButton);
-	TestMapping(TEXT("Standalone kick maps only to F"), Controller->KickAction.Get(), EKeys::F);
+	// Kick has no key: left-click combo covers kicks.
 	TestMapping(TEXT("Guard maps only to right click"), Controller->GuardAction.Get(), EKeys::RightMouseButton);
 	return true;
 }

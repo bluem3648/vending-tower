@@ -190,6 +190,7 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
     Attacker->NextPunchTime = 0.0;
+    Defender->AttackMoveUntil = 0.0;   // earlier swings' slow-down is not part of the guard speed check
     Defender->ServerSetGuarding(true);
     TestTrue(TEXT("Guard activates during Fight"), Defender->IsGuarding());
     TestEqual(TEXT("Guard halves walk speed"), DefenderMovement->MaxWalkSpeed, Defender->BaseWalkSpeed * Defender->GuardSpeedScale);

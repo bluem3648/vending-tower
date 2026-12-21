@@ -67,6 +67,8 @@ public:
     bool IsGuarding() const { return bIsGuarding; }
 
     bool IsHitStunned() const;
+    // Rooted while a punch or kick plays: no walking, no turning.
+    bool IsAttackLocked() const;
     void StopForResult();
 
 protected:
@@ -102,6 +104,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLandAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> KickAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> GuardAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> GuardWalkAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> HitReactAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> VictoryAnim;
 
@@ -129,6 +132,18 @@ protected:
     /** 가드 중 이동 속도 비율 (문서 03: 평소 50%) */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
     float GuardSpeedScale = 0.5f;
+
+    // Walk speed while a punch or kick plays.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
+    float AttackSpeedScale = 0.35f;
+
+    // Freeze on a clean hit; the last combo hit and the kick freeze longer. Guarded hits freeze briefly.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float HitStopDuration = 0.11f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float HeavyHitStopDuration = 0.18f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float GuardHitStopDuration = 0.06f;
 
     /** 가드 중 피격 시 넉백 비율 */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
@@ -165,6 +180,12 @@ private:
     UFUNCTION(NetMulticast, Unreliable)
     void MulticastGuardBlock();
 
+    // Hit stop: freeze this character for a moment at the impact (attacker and target both).
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastHitStop(float Duration);
+    void EndHitStop();
+    FTimerHandle HitStopTimer;
+
     UFUNCTION()
     void OnRep_IsGuarding();
 
@@ -188,6 +209,7 @@ private:
     TObjectPtr<UPointLightComponent> HitFlash;
 
     double OneShotUntil = 0.0;
+    double AttackMoveUntil = 0.0;
     double HitStunUntil = 0.0;
     double LastPunchTime = -100.0;
     uint8 ComboStage = 0;

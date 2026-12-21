@@ -358,11 +358,50 @@ if STEPS & {"arena", "arena_art"}:
                 if mesh.get_material(slot) != mi:
                     mesh.set_material(slot, mi)
             eal.save_loaded_asset(mesh, only_if_is_dirty=True)
+            # complex-as-simple: props with open shapes (legs, posts, canopies) collide with their real triangles
+            bs = mesh.get_editor_property("body_setup")
+            if bs:
+                bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+                eal.save_loaded_asset(mesh)
             prop_mesh[key.lower()] = mesh
 
         missing_props = {b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")} - prop_mesh.keys()
         if missing_props:
             raise RuntimeError("Missing Arena prop exports: " + ", ".join(sorted(missing_props)))
+
+if "fx" in STEPS:
+    # Comic hit stickers (Art/Source/FX/HitPopups, used by AVTHitPopup): unlit translucent card, drawn over everything.
+    FX = "/Game/VendingTower/FX"
+    for n in ("Pow", "Bam", "Wham", "Kaboom"):
+        t = texture(os.path.join(ART, "FX", "HitPopups", "T_VT_Hit_%s.png" % n), FX, "T_VT_Hit_" + n)
+        t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+        eal.save_loaded_asset(t)
+    mpath = FX + "/M_VT_HitPopup"
+    if eal.does_asset_exist(mpath):
+        eal.delete_asset(mpath)
+    m = asset(mpath, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("disable_depth_test", True)
+    tx = mel.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, 0)
+    tx.set_editor_property("parameter_name", "Tex")
+    tx.set_editor_property("texture", unreal.load_asset(FX + "/T_VT_Hit_Pow"))
+    fd = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 300)
+    fd.set_editor_property("parameter_name", "Fade")
+    fd.set_editor_property("default_value", 1.0)
+    mul = mel.create_material_expression(m, unreal.MaterialExpressionMultiply, -350, 200)
+    mel.connect_material_expressions(tx, "A", mul, "A")
+    mel.connect_material_expressions(fd, "", mul, "B")
+    mel.connect_material_property(tx, "RGB", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    # which way the engine plane's texture reads: logged so AVTHitPopup faces it right
+    plane = unreal.load_asset("/Engine/BasicShapes/Plane")
+    sec = unreal.ProceduralMeshLibrary.get_section_from_static_mesh(plane, 0, 0)
+    log("fx plane verts/uvs", [(round(v.x), round(v.y), round(v.z)) for v in sec[0][:4]], [(round(u.x, 2), round(u.y, 2)) for u in sec[3][:4]])
+    log("fx done")
 
 if "arena" in STEPS:
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -375,13 +414,13 @@ if "arena" in STEPS:
     else:
         les.new_level(level_path)
 
-    def visual(label, mesh, loc, rot, scale, folder):
+    def visual(label, mesh, loc, rot, scale, folder, collide=False):
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, loc, rot)
         a.set_actor_label(label)
         a.set_actor_scale3d(scale)
         c = a.static_mesh_component
         c.set_static_mesh(mesh)
-        c.set_collision_profile_name("NoCollision")
+        c.set_collision_profile_name("BlockAll" if collide else "NoCollision")
         a.set_folder_path(folder)
         return a
 
@@ -408,6 +447,8 @@ if "arena" in STEPS:
         else:
             c.set_material(0, color_mi[b["color"]])
             covered = key == "-" or key in prop_mesh if key else b["color"] in surface_colors
+            if have_art and b.get("collide") == "mesh":   # the prop model collides instead (gen_arena.py)
+                c.set_collision_profile_name("NoCollision")
             if have_art and covered:    # drawn by the art above; the cube is only collision
                 c.set_visibility(False)
                 c.set_editor_property("cast_shadow", False)
@@ -423,7 +464,7 @@ if "arena" in STEPS:
             if py > px:
                 px, py, yaw = py, px, 90
             visual(b["name"] + "_Art", prop_mesh[key], unreal.Vector(mb["c"][0], mb["c"][1], mb["z"]),
-                   unreal.Rotator(0, 0, yaw), unreal.Vector(px / 100, py / 100, pz / 100), "Art/" + b.get("zone", "Misc"))
+                   unreal.Rotator(0, 0, yaw), unreal.Vector(px / 100, py / 100, pz / 100), "Art/" + b.get("zone", "Misc"), collide=b.get("collide") == "mesh")
 
     for p in L["player_starts"]:
         a = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(p["c"][0], p["c"][1], 100),

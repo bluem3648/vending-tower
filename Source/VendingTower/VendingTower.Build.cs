@@ -9,6 +9,7 @@ public class VendingTower : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core",
 			"CoreUObject",
+			"PhysicsCore",
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
