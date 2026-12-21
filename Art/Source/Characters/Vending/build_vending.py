@@ -3,7 +3,8 @@
 Run (from the repo root):
   blender --background --factory-startup --python Art/Source/Characters/Vending/build_vending.py
 
-Inputs (meshy/):  rigged_red.fbx, rigged_red.glb, blue_static.glb, anims_30fps.fbx
+Inputs (meshy/):  rigged_red.fbx, rigged_red.glb, blue_static.glb, anims_30fps.fbx,
+                   combo_punch_a.fbx, combo_kick.fbx, guard.fbx (Meshy animate, 30fps)
 Outputs (Export/): SK_VT_Vending.fbx, A_VT_*.fbx, T_VT_Vending_Red_BaseColor.png,
                    T_VT_Vending_Blue_BaseColor.png, preview PNGs
 Also saves SK_VT_Vending.blend next to this script.
@@ -37,8 +38,34 @@ CLIP_NAMES = {
     "Boxing_Guard_Right_Straight_Kick": "A_VT_Kick",
     "Hit_Reaction": "A_VT_HitReact",
     "Chest_Pound_Taunt": "A_VT_Victory",
+    # left-click combo sources (rebuilt into A_VT_Combo1..5 below, then dropped)
+    "Left_Jab_from_Guard": "SRC_LeftJab",
+    "Spartan_Kick": "SRC_Spartan",
+    "Lunge_Spin_Kick": "SRC_SpinKick",
 }
+ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx"]
 
+# Left-click combo: (clip, source, source frames or None = trim automatically, striking bone, in place).
+# Every step is cut where the move leaves / returns to the boxing guard, and its first and
+# last frames are blended into one shared guard pose, so any step chains into the next
+# without a pop.
+COMBO = [
+    ("A_VT_Combo1", "SRC_LeftJab", (7, 35), "LeftHand", False),         # left jab
+    ("A_VT_Combo2", "A_VT_Punch", (7, 34), "RightHand", False),         # right jab
+    ("A_VT_Combo3", "SRC_Spartan", (13, 32), "RightToeBase", False),    # front push kick
+    ("A_VT_Combo4", "SRC_SpinKick", None, "LeftToeBase", True),         # spinning back kick, made in place (finisher)
+]
+GUARD_OUT = 0.30         # how far in front of the box front the crossed wrists sit (m)
+# Punches are upper-body clips (layered on the locomotion while moving): the box stays in
+# the guard pose and the arms keep the swing they had in world space, so they still hit
+# straight forward when the legs below are walking.
+UPPER_ONLY = set()       # none for now: the punches are full-body clips
+COMBO_BLEND = 6          # frames blended into the guard pose at each end
+GUARD_POSE = ("A_VT_Punch", 1)   # the boxing guard every combo step starts and ends in
+
+# Right-click guard: upper body only. Arms crossed in an X in front of the box; the
+# AnimBP layers it on the locomotion from LeftShoulder / RightShoulder down.
+ARM_BONES = [s + b for s in ("Left", "Right") for b in ("Shoulder", "Arm", "ForeArm", "Hand")]
 
 def log(*a):
     print("[VT]", *a)
@@ -75,18 +102,19 @@ arm.name = arm.data.name = "Armature"   # UE drops an armature object named "Arm
 mesh.name = mesh.data.name = "SK_VT_Vending"
 import_scale = arm.scale.x
 
-# Animations: take the actions from the Meshy animation file.
-before = set(bpy.data.objects)
-bpy.ops.import_scene.fbx(filepath=os.path.join(SRC, "anims_30fps.fbx"))
-for o in set(bpy.data.objects) - before:
-    bpy.data.objects.remove(o, do_unlink=True)
+# Animations: take the actions from the Meshy animation files (first copy of each clip).
 actions = {}
-for act in list(bpy.data.actions):
-    key = act.name.split("|")[-1]
-    if key in CLIP_NAMES:
-        actions[CLIP_NAMES[key]] = act
-    else:
-        bpy.data.actions.remove(act)
+for fname in ANIM_FILES:
+    before, before_acts = set(bpy.data.objects), set(bpy.data.actions)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(SRC, fname))
+    for o in set(bpy.data.objects) - before:
+        bpy.data.objects.remove(o, do_unlink=True)
+    for act in list(set(bpy.data.actions) - before_acts):
+        key = act.name.split("|")[-1].split(".")[0]
+        if key in CLIP_NAMES and CLIP_NAMES[key] not in actions:
+            actions[CLIP_NAMES[key]] = act
+        else:
+            bpy.data.actions.remove(act)
 log("actions", sorted(actions))
 
 
@@ -292,6 +320,252 @@ else:
     jump_ranges = {"A_VT_JumpStart": (f0, f1)}
 for n in jump_ranges:
     actions[n] = jump
+clip_ranges = dict(jump_ranges)
+
+# ---------------------------------------------------------------- combo + guard
+LIMBS = ["RightHand", "LeftHand", "RightToeBase", "LeftToeBase"]
+KEYED = [b.name for b in arm.data.bones if b.name != "root" and b.name not in FROZEN_BONES
+         and not b.name.startswith("socket_")]
+
+
+def sample(act, f):
+    assign(arm, act)
+    scene.frame_set(f)
+    return {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
+
+
+def limb_rel():
+    h = arm.pose.bones["Hips"].head
+    return [arm.pose.bones[b].head - h for b in LIMBS]
+
+
+def write_action(name, poses):
+    act = bpy.data.actions.new(name)
+    assign(arm, act)
+    for i, p in enumerate(poses, start=1):
+        for bn, (loc, rot) in p.items():
+            pb = arm.pose.bones[bn]
+            pb.rotation_quaternion = rot
+            pb.keyframe_insert("rotation_quaternion", frame=i)
+            if bn == "Hips":
+                pb.location = loc
+                pb.keyframe_insert("location", frame=i)
+    return act
+
+
+G = sample(actions[GUARD_POSE[0]], GUARD_POSE[1])
+assign(arm, actions[GUARD_POSE[0]]); scene.frame_set(GUARD_POSE[1]); G_rel = limb_rel()
+
+
+def smooth(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def aim(bn, direction):
+    pb = arm.pose.bones[bn]
+    M = pb.matrix.copy()
+    cur = (M.to_3x3() @ Vector((0, 1, 0))).normalized()
+    R = cur.rotation_difference(direction.normalized())
+    pb.matrix = Matrix.LocRotScale(M.translation, R @ M.to_quaternion(), None)
+    bpy.context.view_layer.update()
+
+def set_pose(p):
+    for bn, (loc, rot) in p.items():
+        arm.pose.bones[bn].location, arm.pose.bones[bn].rotation_quaternion = loc, rot
+    bpy.context.view_layer.update()
+
+
+def two_bone_chain(names, target):
+    """Point a 2-bone chain (upper, lower, end) so the end bone's head lands on target,
+    keeping the bend in the plane the joint already bends in."""
+    up, mid, end = (arm.pose.bones[n] for n in names)
+    S = up.head.copy()
+    L1, L2 = (mid.head - up.head).length, (end.head - mid.head).length
+    d_vec = target - S
+    d = max(min(d_vec.length, 0.995 * (L1 + L2)), abs(L1 - L2) + 1e-3)
+    dirn = d_vec.normalized()
+    bend = mid.head - S
+    P = bend - dirn * bend.dot(dirn)
+    P = P.normalized() if P.length > 1e-4 else Vector((1, 0, 0))
+    a = (L1 * L1 + d * d - L2 * L2) / (2 * d)
+    h = math.sqrt(max(L1 * L1 - a * a, 0.0))
+    E = S + dirn * a + P * h
+    aim(names[0], E - S)
+    aim(names[1], S + dirn * d - arm.pose.bones[names[1]].head)
+
+
+def make_in_place(poses):
+    """Take the travel out of a clip that steps around: the hips stay over the start
+    spot (only the up/down motion stays), and a foot that is planted on the floor is
+    held on its spot in the starting stance with leg IK, so the feet don't skate along
+    with the removed travel. Feet in the air keep their motion."""
+    hp = arm.pose.bones["Hips"]
+    feet = {s: (s + "UpLeg", s + "Leg", s + "Foot") for s in ("Left", "Right")}
+    assign(arm, None)
+    # Anchor: the shared guard pose every combo step starts and ends in. (The trimmed clip
+    # can start mid-step, already moved off the spot; anchoring to its first frame left
+    # that offset in, and the blend in and out of the guard pose turned it into a slide.)
+    set_pose(G)
+    anchor_xy = hp.matrix.translation.xy.copy()
+    stance = {s: arm.pose.bones[c[2]].head.copy() for s, c in feet.items()}
+    orig, hips_xy = [], []
+    for p in poses:
+        set_pose(p)
+        orig.append({s: arm.pose.bones[c[2]].head.copy() for s, c in feet.items()})
+        hips_xy.append(hp.matrix.translation.xy.copy())
+    floor = {s: min(o[s].z for o in orig) for s in feet}     # each ankle's lowest point in the clip
+    for i, p in enumerate(poses):
+        set_pose(p)
+        foot_rot = {s: arm.pose.bones[c[2]].matrix.to_quaternion() for s, c in feet.items()}
+        M = hp.matrix.copy()
+        M.translation.x, M.translation.y = anchor_xy.x, anchor_xy.y
+        hp.matrix = M
+        bpy.context.view_layer.update()
+        drift = hips_xy[i] - anchor_xy
+        for s, chain in feet.items():
+            free = orig[i][s] - Vector((drift.x, drift.y, 0))
+            lock = Vector((stance[s].x, stance[s].y, orig[i][s].z))
+            # A foot on the floor is held on its stance spot; a raised foot (the kick) keeps
+            # its own motion. The hold fades out between 5 and 20cm above the floor.
+            w = smooth(1 - (orig[i][s].z - floor[s] - 0.05) / 0.15)
+            two_bone_chain(chain, free.lerp(lock, w))
+            fb = arm.pose.bones[chain[2]]
+            fb.matrix = Matrix.LocRotScale(fb.matrix.translation, foot_rot[s], None)
+            bpy.context.view_layer.update()
+        poses[i] = {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
+    log("in place", "ankle floor z", {s: round(v, 3) for s, v in floor.items()})
+
+
+combo_strike = {}
+for name, srcname, rng, bone, in_place in COMBO:
+    src_act = actions[srcname]
+    a0, a1 = (int(x) for x in src_act.frame_range)
+    if rng is None:          # trim the wind-up: start a few frames before the move leaves the guard
+        assign(arm, src_act)
+        dev = {}
+        for f in range(a0, a1 + 1):
+            scene.frame_set(f)
+            dev[f] = sum((a - b).length for a, b in zip(limb_rel(), G_rel)) * 100 / 4
+        base = min(dev[a0], dev[a1])
+        moving = [f for f in dev if dev[f] > base + 8]
+        rng = (max(a0, min(moving) - 3), a1 if in_place else min(a1, max(moving) + 3)) if moving else (a0, a1)
+    r0, r1 = rng
+    poses = [sample(src_act, f) for f in range(r0, r1 + 1)]
+    q0, q1 = poses[0]["Hips"][1], poses[-1]["Hips"][1]
+    turn = math.degrees((q1 @ q0.inverted()).to_euler().y)    # Hips local Y is world up
+    if in_place:
+        make_in_place(poses)
+    if name in UPPER_ONLY:
+        assign(arm, None)
+        for i, p in enumerate(poses):
+            for bn, (loc, rot) in p.items():
+                arm.pose.bones[bn].location, arm.pose.bones[bn].rotation_quaternion = loc, rot
+            bpy.context.view_layer.update()
+            world = {bn: arm.pose.bones[bn].matrix.to_quaternion() for bn in ARM_BONES}
+            for bn, (loc, rot) in G.items():
+                if bn not in ARM_BONES:
+                    arm.pose.bones[bn].location, arm.pose.bones[bn].rotation_quaternion = loc, rot
+            bpy.context.view_layer.update()
+            for bn in ARM_BONES:          # parent first: Shoulder, Arm, ForeArm, Hand
+                pb = arm.pose.bones[bn]
+                pb.matrix = Matrix.LocRotScale(pb.matrix.translation, world[bn], None)
+                bpy.context.view_layer.update()
+            poses[i] = {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
+    n = len(poses)
+    for i, p in enumerate(poses):
+        w = max(1 - smooth(i / COMBO_BLEND), 1 - smooth((n - 1 - i) / COMBO_BLEND))
+        if w <= 0:
+            continue
+        for bn, (loc, rot) in p.items():
+            gl, gr = G[bn]
+            if rot.dot(gr) < 0:
+                gr = -gr
+            p[bn] = (loc.lerp(gl, w), rot.slerp(gr, w))
+    actions[name] = write_action(name, poses)
+    clip_ranges[name] = (1, n)
+    if in_place:
+        set_pose(G)
+        g_h = arm.pose.bones["Hips"].head.xy.copy()
+        g_f = {s: arm.pose.bones[s + "Foot"].head.copy() for s in ("Left", "Right")}
+        hmax, fmax = 0, {"Left": 0, "Right": 0}
+        assign(arm, actions[name])
+        for f in range(1, n + 1):
+            scene.frame_set(f)
+            hmax = max(hmax, (arm.pose.bones["Hips"].head.xy - g_h).length)
+            for s in fmax:
+                p = arm.pose.bones[s + "Foot"].head
+                if p.z < g_f[s].z + 0.05:            # only while the foot is on the floor
+                    fmax[s] = max(fmax[s], (p.xy - g_f[s].xy).length)
+        log("in place check", name, "hips drift max cm", round(hmax * 100),
+            "planted foot drift max cm", {s: round(v * 100) for s, v in fmax.items()})
+    combo_strike[name] = bone
+    log("combo", name, "from", srcname, rng, "frames", n, "hips turn deg %.0f" % turn)
+for k in [k for k in actions if k.startswith("SRC_")]:
+    bpy.data.actions.remove(actions.pop(k))
+
+
+# Guard: the boxing guard with both forearms crossed in an X in front of the box.
+def body_front_x():
+    return max(mesh.data.vertices[i].co.x for i in body_verts)
+
+
+
+def two_bone(side, target, pole_dir):
+    up, fore, hand = arm.pose.bones[side + "Arm"], arm.pose.bones[side + "ForeArm"], arm.pose.bones[side + "Hand"]
+    S = up.head.copy()
+    L1, L2 = (fore.head - up.head).length, (hand.head - fore.head).length
+    d_vec = target - S
+    d = min(d_vec.length, 0.97 * (L1 + L2))
+    dirn = d_vec.normalized()
+    a = (L1 * L1 + d * d - L2 * L2) / (2 * d)
+    h = math.sqrt(max(L1 * L1 - a * a, 0.0))
+    P = (pole_dir - dirn * pole_dir.dot(dirn)).normalized()
+    E = S + dirn * a + P * h
+    aim(side + "Arm", E - S)
+    aim(side + "ForeArm", S + dirn * d - arm.pose.bones[side + "ForeArm"].head)
+
+
+assign(arm, None)
+set_pose(G)
+# Everything is placed in the box's own frame (rest space carried by the posed Hips):
+# in the guard pose the box is turned, so world +X is not the box front.
+BOX = {"x0": min(mesh.data.vertices[i].co.x for i in body_verts), "x1": body_front_x(),
+       "y": max(abs(mesh.data.vertices[i].co.y) for i in body_verts),
+       "z0": min(mesh.data.vertices[i].co.z for i in body_verts), "z1": max(mesh.data.vertices[i].co.z for i in body_verts)}
+T = arm.pose.bones["Hips"].matrix @ arm.data.bones["Hips"].matrix_local.inverted()
+fx = BOX["x1"]
+zc = (arm.data.bones["LeftArm"].head_local.z + arm.data.bones["RightArm"].head_local.z) / 2
+# Elbows forward and out past the box sides; wrists cross in an X in front of the
+# box's upper face, the right forearm a little in front of the left.
+def place_arm(side, elbow_toward, wrist_toward):
+    """Upper arm aimed from the shoulder toward elbow_toward, forearm from the elbow toward
+    wrist_toward (both points in the box frame); bone lengths stay as they are."""
+    aim(side + "Arm", T @ elbow_toward - arm.pose.bones[side + "Arm"].head)
+    aim(side + "ForeArm", T @ wrist_toward - arm.pose.bones[side + "ForeArm"].head)
+
+
+sy = BOX["y"] + GUARD_OUT * 0.5          # elbows sit out past the box sides
+# right arm (box side -Y): elbow out on the right, wrist crosses to the left, a bit higher
+place_arm("Right", Vector((fx + 0.05, -sy, zc - 0.02)), Vector((fx + GUARD_OUT, 0.14, zc + 0.14)))
+# left arm (box side +Y): elbow out on the left, wrist crosses to the right, just behind
+place_arm("Left", Vector((fx + 0.02, sy, zc - 0.06)), Vector((fx + GUARD_OUT - 0.05, -0.14, zc + 0.08)))
+
+
+def inside_box_report():
+    """How much of each arm bone runs inside the box (sampled along the bone)."""
+    Ti = T.inverted()
+    out = {}
+    for bn in ("LeftArm", "LeftForeArm", "RightArm", "RightForeArm"):
+        pb = arm.pose.bones[bn]
+        pts = [Ti @ pb.head.lerp(pb.tail, k / 10) for k in range(11)]
+        out[bn] = sum(1 for p in pts if BOX["x0"] < p.x < BOX["x1"] and abs(p.y) < BOX["y"] and BOX["z0"] < p.z < BOX["z1"]) * 10
+    return out
+log("guard inside box %", inside_box_report(), "box", {k: round(v, 2) for k, v in BOX.items()})
+guard_pose = {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
+actions["A_VT_Guard"] = write_action("A_VT_Guard", [guard_pose] * 30)
+clip_ranges["A_VT_Guard"] = (1, 30)
+
 
 # ---------------------------------------------------------------- hit frames
 scene = bpy.context.scene
@@ -302,10 +576,10 @@ def world_head(bone):
     return arm.matrix_world @ pb.head
 
 
-def reach_report(act, bone):
+def reach_report(act, bone, rng=None):
     assign(arm, act)
     best = None
-    a0, a1 = (int(x) for x in act.frame_range)
+    a0, a1 = rng or (int(x) for x in act.frame_range)
     for f in range(a0, a1 + 1):
         scene.frame_set(f)
         p = world_head(bone)
@@ -320,6 +594,12 @@ for clip, bone in (("A_VT_Punch", "RightHand"), ("A_VT_Kick", "RightToeBase")):
     f, fwd, z = reach_report(actions[clip], bone)
     hit[clip] = f
     log("hit", clip, "frame", f, "(start 1)", "forward reach cm", round(fwd * 100), "height cm", round(z * 100))
+for clip, bone in combo_strike.items():
+    f, fwd, z = reach_report(actions[clip], bone, clip_ranges[clip])
+    hit[clip] = f
+    r0 = clip_ranges[clip][0]
+    log("hit", clip, bone, "clip frame", f - r0, "sec %.2f" % ((f - r0) / 30), "len sec %.2f" % ((clip_ranges[clip][1] - r0) / 30),
+        "forward reach cm", round(fwd * 100), "height cm", round(z * 100))
 
 # ---------------------------------------------------------------- export
 def export(path, with_mesh, act=None, frange=None):
@@ -348,7 +628,7 @@ for pb in arm.pose.bones:
 export(os.path.join(OUT, "SK_VT_Vending.fbx"), True)
 
 for name, act in sorted(actions.items()):
-    rng = jump_ranges.get(name) or tuple(int(x) for x in act.frame_range)
+    rng = clip_ranges.get(name) or tuple(int(x) for x in act.frame_range)
     export(os.path.join(OUT, name + ".fbx"), False, act, rng)
 
 # ---------------------------------------------------------------- previews
@@ -439,6 +719,92 @@ if os.environ.get("VT_VIDEO") == "1":
         video_output(os.path.join(vids, name.replace("Start", "") + ".mp4"))
         bpy.ops.render.render(animation=True)
         log("video", name, a0, a1)
+
+    # Chained previews: the clips played back to back, the way the montage will.
+    def sequence_video(out_name, segments, img, arms=None):
+        seq = bpy.data.actions.new("PREVIEW_" + out_name)
+        marks, t = [], 1
+        poses = []
+        for clip, reps in segments:
+            r0, r1 = clip_ranges.get(clip) or tuple(int(x) for x in actions[clip].frame_range)
+            assign(arm, actions[clip])
+            for _ in range(reps):
+                marks.append((t, clip))
+                for f in range(r0, r1 + 1):
+                    scene.frame_set(f)
+                    p = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy()) for pb in arm.pose.bones}
+                    if arms:     # upper/lower split, as the AnimBP layers it (local space)
+                        p.update({bn: arms[bn] for bn in ARM_BONES})
+                    poses.append(p)
+                    t += 1
+        assign(arm, seq)
+        for i, p in enumerate(poses, start=1):
+            for bn, (loc, rot) in p.items():
+                pb = arm.pose.bones[bn]
+                pb.location, pb.rotation_quaternion = loc, rot
+                pb.keyframe_insert("rotation_quaternion", frame=i)
+                if bn == "Hips":
+                    pb.keyframe_insert("location", frame=i)
+
+        def set_label(sc, *_):
+            cur = [c for s, c in marks if s <= sc.frame_current]
+            if cur:
+                txt_curve.body = "%s  %s" % (out_name, cur[-1])
+        bpy.app.handlers.frame_change_pre.append(set_label)
+        if tex:
+            tex.image = img
+        scene.frame_start, scene.frame_end = 1, len(poses)
+        video_output(os.path.join(vids, out_name + ".mp4"))
+        bpy.ops.render.render(animation=True)
+        bpy.app.handlers.frame_change_pre.remove(set_label)
+        bpy.data.actions.remove(seq)
+        log("video", out_name, len(poses))
+
+    sequence_video("LeftClick_Combo", [("A_VT_Combo%d" % i, 1) for i in range(1, 5)], img_red)
+    def layered_video(out_name, lower, uppers, img):
+        """Upper clips on the arms (LeftShoulder / RightShoulder down), lower clip on the rest."""
+        l0, l1 = tuple(int(x) for x in actions[lower].frame_range)
+        poses, marks, t = [], [], 1
+        for clip in uppers:
+            r0, r1 = clip_ranges.get(clip) or tuple(int(x) for x in actions[clip].frame_range)
+            marks.append((t, clip))
+            for f in range(r0, r1 + 1):
+                up = sample(actions[clip], f)
+                lf = l0 + (t - 1) % (l1 - l0 + 1)
+                p = sample(actions[lower], lf)
+                p.update({bn: up[bn] for bn in ARM_BONES})
+                poses.append(p)
+                t += 1
+        seq = write_action("PREVIEW_" + out_name, poses)
+
+        def set_label(sc, *_):
+            cur = [c for s, c in marks if s <= sc.frame_current]
+            if cur:
+                txt_curve.body = "%s  %s + %s legs" % (out_name, cur[-1], lower)
+        bpy.app.handlers.frame_change_pre.append(set_label)
+        if tex:
+            tex.image = img
+        assign(arm, seq)
+        scene.frame_start, scene.frame_end = 1, len(poses)
+        video_output(os.path.join(vids, out_name + ".mp4"))
+        bpy.ops.render.render(animation=True)
+        bpy.app.handlers.frame_change_pre.remove(set_label)
+        bpy.data.actions.remove(seq)
+        log("video", out_name, len(poses))
+
+    sequence_video("LeftClick_Combo_x2", [("A_VT_Combo%d" % i, 1) for i in range(1, 5)] * 2, img_blue)
+    sequence_video("RightClick_Guard_Idle_Walk", [("A_VT_Idle", 1), ("A_VT_Walk", 1)], img_blue, arms=guard_pose)
+    # Guard close-ups from three sides (are the arms clear of the box?)
+    scene.render.image_settings.media_type = "IMAGE" if hasattr(scene.render.image_settings, "media_type") else None
+    scene.render.image_settings.file_format = "PNG"
+    tex.image = img_blue
+    assign(arm, actions["A_VT_Guard"]); scene.frame_set(1)
+    for tag, loc in (("front", (2.6, -0.6, 1.5)), ("side", (0.4, -2.8, 1.4)), ("top", (1.6, -1.0, 2.9))):
+        cam.location = loc
+        cam.rotation_euler = (Vector((0.15, 0, 1.3)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        txt_curve.body = "A_VT_Guard  " + tag
+        scene.render.filepath = os.path.join(vids, "guard_%s.png" % tag)
+        bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(floor, do_unlink=True)
     bpy.data.objects.remove(label, do_unlink=True)
 
