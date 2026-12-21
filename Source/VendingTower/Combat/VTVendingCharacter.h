@@ -67,6 +67,7 @@ public:
     bool IsGuarding() const { return bIsGuarding; }
 
     bool IsHitStunned() const;
+    void StopForResult();
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -137,6 +138,9 @@ private:
     friend class UVTAnimNotify_Hit;
     friend class FVTCombatFallbackTest;
     friend class FVTCharacterMotionTest;
+    friend class UVTVendingMovementComponent;
+
+    bool IsInResultPhase() const;
 
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);

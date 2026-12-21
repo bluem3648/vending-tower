@@ -1,6 +1,7 @@
 #include "VTPlayerController.h"
 
 #include "Blueprint/UserWidget.h"
+#include "Combat/VTVendingCharacter.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -357,9 +358,13 @@ void AVTPlayerController::RefreshPhase()
 {
 	if (GameplayPhase == EVTMatchPhase::Result)
 	{
-		if (ACharacter* CharacterPawn = Cast<ACharacter>(GetPawn()))
+		if (AVTVendingCharacter* CharacterPawn = Cast<AVTVendingCharacter>(GetPawn()))
 		{
-			CharacterPawn->GetCharacterMovement()->DisableMovement();
+			CharacterPawn->StopForResult();
+		}
+		else if (ACharacter* OtherCharacter = Cast<ACharacter>(GetPawn()))
+		{
+			OtherCharacter->GetCharacterMovement()->DisableMovement();
 		}
 	}
 	if (!IsLocalController() || !GetLocalPlayer()) return;

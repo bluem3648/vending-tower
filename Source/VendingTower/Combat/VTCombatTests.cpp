@@ -6,6 +6,8 @@
 #include "../Items/VTStackItem.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -126,14 +128,70 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Punch cooldown blocks repeat"), Attacker->PendingAttacker.IsValid());
     Attacker->ServerAttack(EVTAttackType::Kick);
     TestTrue(TEXT("Kick has an independent cooldown"), Attacker->PendingAttacker.IsValid());
+
+    // Isolate the landing from the tower and the other fighter.
+    AActor* Floor = World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("Result landing floor"), Floor)) return false;
+    UBoxComponent* Surface = NewObject<UBoxComponent>(Floor);
+    Floor->SetRootComponent(Surface);
+    Surface->InitBoxExtent(FVector(300.f, 300.f, 10.f));
+    Surface->SetCollisionProfileName(TEXT("BlockAll"));
+    Surface->RegisterComponent();
+    Surface->SetWorldLocation(FVector(-1000.f, 0.f, -10.f));
+
+    const double CapsuleHalfHeight = Attacker->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const FVector AirborneLocation(-1000.f, 0.f, CapsuleHalfHeight + 50.f);
+    UVTVendingMovementComponent* AttackerMovement = CastChecked<UVTVendingMovementComponent>(Attacker->GetCharacterMovement());
+    AttackerMovement->SetMovementMode(MOVE_Falling);
+    const FVector AirborneVelocity(100.f, 0.f, 75.f);
+    AttackerMovement->Velocity = AirborneVelocity;
+    Attacker->AddMovementInput(FVector::RightVector, 1.f, true);
+    Attacker->Jump();
+    Attacker->LaunchCharacter(FVector(300.f, 0.f, 100.f), true, true);
+
     AttackerPC->SetGameplayPhase(EVTMatchPhase::Result);
-    TestTrue(TEXT("Result disables movement"), Attacker->GetCharacterMovement()->MovementMode == MOVE_None);
+    TestTrue(TEXT("Airborne Result keeps falling physics"), AttackerMovement->IsFalling());
+    TestTrue(TEXT("Airborne Result preserves current momentum"), AttackerMovement->Velocity.Equals(AirborneVelocity));
+    TestFalse(TEXT("Result releases held jump"), Attacker->bPressedJump);
+    TestFalse(TEXT("Result discards a queued launch"), AttackerMovement->HandlePendingLaunch());
+    Attacker->Move(MoveSideways);
+    TestTrue(TEXT("Result clears queued input and rejects new movement"), Attacker->GetPendingMovementInputVector().IsNearlyZero());
+    TestTrue(TEXT("Result rejects movement acceleration from network moves"),
+        AttackerMovement->ConstrainInputAcceleration(FVector::RightVector).IsNearlyZero());
     TestFalse(TEXT("Result clears the queued fallback"), Attacker->FallbackHitTimer.IsValid());
+    TestFalse(TEXT("Result clears the pending attack"), Attacker->PendingAttacker.IsValid());
     Attacker->ResolvePendingHit();
     TestEqual(TEXT("Late kick cannot damage tower"), Upper->GetCurrentHP(), 35.f);
     TestFalse(TEXT("Late callback after Result cannot launch"), DefenderMovement->HandlePendingLaunch());
+    Attacker->NextKickTime = 0.0;
+    Attacker->ServerAttack(EVTAttackType::Kick);
+    TestFalse(TEXT("Airborne Result rejects new attacks"), Attacker->PendingAttacker.IsValid());
 
-    // 가드: 에셋 로드, 이동속도 50%, 공격 차단, 넉백 25% 경감, 결과 단계에서 해제
+    constexpr float SimulationStep = 1.f / 60.f;
+    const FVector CombatLocation = Attacker->GetActorLocation();
+    Attacker->SetActorLocation(AirborneLocation, false, nullptr, ETeleportType::TeleportPhysics);
+    AttackerMovement->PerformMovement(SimulationStep);
+    TestTrue(TEXT("The in-progress jump can finish rising"), Attacker->GetActorLocation().Z > AirborneLocation.Z);
+    for (int32 Step = 0; Step < 60 && AttackerMovement->IsFalling(); ++Step)
+    {
+        AttackerMovement->PerformMovement(SimulationStep);
+    }
+    const FVector LandedLocation = Attacker->GetActorLocation();
+    TestTrue(TEXT("The character reaches the floor"), FMath::IsNearlyEqual(LandedLocation.Z, CapsuleHalfHeight, 5.0));
+    TestTrue(TEXT("Landing in Result disables movement"), AttackerMovement->MovementMode == MOVE_None);
+    TestTrue(TEXT("Landing in Result clears velocity"), AttackerMovement->Velocity.IsNearlyZero());
+    AttackerMovement->PerformMovement(SimulationStep);
+    TestTrue(TEXT("The character stays in place after landing"), Attacker->GetActorLocation().Equals(LandedLocation));
+    Attacker->SetActorLocation(CombatLocation, false, nullptr, ETeleportType::TeleportPhysics);
+
+    DefenderMovement->SetMovementMode(MOVE_Walking);
+    Defender->ServerSetGuarding(true);
+    TestTrue(TEXT("Defender is guarding before Result"), Defender->IsGuarding());
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Result);
+    TestTrue(TEXT("Grounded Result disables movement immediately"), DefenderMovement->MovementMode == MOVE_None);
+    TestFalse(TEXT("Result clears guarding"), Defender->IsGuarding());
+
+    // 가드: 에셋 로드, 이동속도 50%, 공격 차단, 넉백 25% 경감
     TestNotNull(TEXT("Guard animation A_VT_Guard loaded"), Defender->GuardAnim.Get());
     AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);

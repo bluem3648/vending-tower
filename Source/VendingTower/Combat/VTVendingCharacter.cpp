@@ -219,7 +219,7 @@ void AVTVendingCharacter::StartJump()
 
 bool AVTVendingCharacter::CanJumpInternal_Implementation() const
 {
-    return !IsHitStunned() && Super::CanJumpInternal_Implementation();
+    return !IsInResultPhase() && !IsHitStunned() && Super::CanJumpInternal_Implementation();
 }
 
 bool AVTVendingCharacter::IsHitStunned() const
@@ -230,14 +230,14 @@ bool AVTVendingCharacter::IsHitStunned() const
 FVector UVTVendingMovementComponent::ConstrainInputAcceleration(const FVector& InputAcceleration) const
 {
     const AVTVendingCharacter* Vending = Cast<AVTVendingCharacter>(CharacterOwner);
-    return Vending && Vending->IsHitStunned()
+    return Vending && (Vending->IsHitStunned() || Vending->IsInResultPhase())
         ? FVector::ZeroVector : Super::ConstrainInputAcceleration(InputAcceleration);
 }
 
 void UVTVendingMovementComponent::PhysicsRotation(float DeltaSeconds)
 {
     const AVTVendingCharacter* Vending = Cast<AVTVendingCharacter>(CharacterOwner);
-    if (!Vending || !Vending->IsHitStunned())
+    if (!Vending || (!Vending->IsHitStunned() && !Vending->IsInResultPhase()))
     {
         Super::PhysicsRotation(DeltaSeconds);
     }
@@ -334,6 +334,37 @@ AVTPlayerController* AVTVendingCharacter::GetFightController() const
 {
     AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
     return IsValid(PC) && PC->GetPawn() == this && PC->GetGameplayPhase() == EVTMatchPhase::Fight ? PC : nullptr;
+}
+
+bool AVTVendingCharacter::IsInResultPhase() const
+{
+    const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
+    return PC && PC->GetGameplayPhase() == EVTMatchPhase::Result;
+}
+
+void AVTVendingCharacter::StopForResult()
+{
+    StopJumping();
+    ConsumeMovementInputVector();
+    UCharacterMovementComponent* Movement = GetCharacterMovement();
+    Movement->StopActiveMovement();
+    Movement->ClearAccumulatedForces();
+
+    if (HasAuthority())
+    {
+        CancelPendingHit();
+        SetGuardingInternal(false);
+    }
+    if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+    {
+        AnimInstance->Montage_Stop(0.f);
+    }
+
+    // Keep falling physics and the current velocity until ground contact.
+    if (!Movement->IsFalling())
+    {
+        Movement->DisableMovement();
+    }
 }
 
 const FVTAttackSettings* AVTVendingCharacter::GetAttackSettings(EVTAttackType AttackType) const
@@ -588,6 +619,10 @@ void AVTVendingCharacter::OnMovementModeChanged(EMovementMode PreviousMovementMo
             SetGuardingInternal(false);
         }
     }
+    if (GetCharacterMovement()->IsMovingOnGround() && IsInResultPhase())
+    {
+        GetCharacterMovement()->DisableMovement();
+    }
 }
 
 void AVTVendingCharacter::UnPossessed()
@@ -704,24 +739,23 @@ void AVTVendingCharacter::UpdateArtAnim()
     const bool bJustLanded = bWasFalling && Movement->IsMovingOnGround();
     bWasFalling = bFalling;
 
-    // 결과 단계: 이긴 쪽은 승리 춤
-    if (const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>())
+    const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>();
+    const bool bResult = GS && GS->CurrentPhase == EVTMatchPhase::Result;
+    // Finish the fall before switching to the result pose.
+    if (bResult && !bFalling)
     {
-        if (GS->CurrentPhase == EVTMatchPhase::Result)
-        {
-            const bool bWon = GS->WinnerPlayerState && GS->WinnerPlayerState == GetPlayerState();
-            PlayArtAnim(bWon && VictoryAnim ? VictoryAnim.Get() : IdleAnim.Get(), true);
-            return;
-        }
+        const bool bWon = GS->WinnerPlayerState && GS->WinnerPlayerState == GetPlayerState();
+        PlayArtAnim(bWon && VictoryAnim ? VictoryAnim.Get() : IdleAnim.Get(), true);
+        return;
     }
 
-    if (bIsGuarding && GuardAnim)
+    if (!bResult && bIsGuarding && GuardAnim)
     {
         PlayArtAnim(GuardAnim.Get(), true);
         return;
     }
 
-    if (Now < OneShotUntil)
+    if (!bResult && Now < OneShotUntil)
     {
         return;
     }
