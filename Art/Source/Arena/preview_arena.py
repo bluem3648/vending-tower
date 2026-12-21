@@ -34,9 +34,10 @@ scene.render.engine = "BLENDER_WORKBENCH"
 scene.display.shading.light = "STUDIO"
 scene.display.shading.color_type = "MATERIAL"
 scene.display.shading.show_shadows = True
-scene.render.resolution_x = scene.render.resolution_y = 900
+scene.render.resolution_x = scene.render.resolution_y = 1100
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scene.collection.objects.link(cam); scene.camera = cam
-for label, loc, target, ortho in (("top", (0, 0, 60), (0, 0, 0), 46), ("persp", (-34, -30, 30), (0, 0, 0), None)):
+for label, loc, target, ortho in (("top", (0, 0, 80), (0, 0, 0), L.get("size_cm", 4000) / 100 + 4), ("persp", (-52, -44, 40), (0, 0, 0), None),
+                                     ("persp2", (46, 40, 22), (-2, -2, 0), None)):
     cam.location = loc
     cam.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "X" if label == "top" else "Y").to_euler()
     cam.data.type = "ORTHO" if ortho else "PERSP"

@@ -249,7 +249,7 @@ if "arena" in STEPS:
             a.set_folder_path("Bounds")
         else:
             c.set_material(0, color_mi[b["color"]])
-            a.set_folder_path("Blockout")
+            a.set_folder_path("Blockout/" + b.get("zone", "Misc"))
         if b.get("tags"):
             a.set_editor_property("tags", [unreal.Name(t) for t in b["tags"]])
 
