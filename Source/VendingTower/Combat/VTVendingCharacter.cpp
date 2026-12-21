@@ -195,7 +195,7 @@ void AVTVendingCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 void AVTVendingCharacter::Move(const FInputActionValue& Value)
 {
     const AVTPlayerController* PC = GetFightController();
-    if (!PC || IsHitStunned())
+    if (!PC || IsHitStunned() || IsAttackLocked())
     {
         return;
     }
@@ -234,17 +234,22 @@ bool AVTVendingCharacter::IsHitStunned() const
     return GetWorld() && GetWorld()->GetTimeSeconds() < HitStunUntil;
 }
 
+bool AVTVendingCharacter::IsAttackLocked() const
+{
+    return GetWorld() && GetWorld()->GetTimeSeconds() < AttackMoveUntil;
+}
+
 FVector UVTVendingMovementComponent::ConstrainInputAcceleration(const FVector& InputAcceleration) const
 {
     const AVTVendingCharacter* Vending = Cast<AVTVendingCharacter>(CharacterOwner);
-    return Vending && (Vending->IsHitStunned() || Vending->IsInResultPhase())
+    return Vending && (Vending->IsHitStunned() || Vending->IsAttackLocked() || Vending->IsInResultPhase())
         ? FVector::ZeroVector : Super::ConstrainInputAcceleration(InputAcceleration);
 }
 
 void UVTVendingMovementComponent::PhysicsRotation(float DeltaSeconds)
 {
     const AVTVendingCharacter* Vending = Cast<AVTVendingCharacter>(CharacterOwner);
-    if (!Vending || (!Vending->IsHitStunned() && !Vending->IsInResultPhase()))
+    if (!Vending || (!Vending->IsHitStunned() && !Vending->IsAttackLocked() && !Vending->IsInResultPhase()))
     {
         Super::PhysicsRotation(DeltaSeconds);
     }
@@ -669,6 +674,7 @@ void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize I
     const double Now = GetWorld()->GetTimeSeconds();
     HitStunUntil = Now + HitStunDuration;
     OneShotUntil = HitStunUntil;
+    AttackMoveUntil = 0.0;   // getting hit cancels the swing and its root
     ConsumeMovementInputVector();
     StopJumping();
     if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())

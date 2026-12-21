@@ -67,6 +67,8 @@ public:
     bool IsGuarding() const { return bIsGuarding; }
 
     bool IsHitStunned() const;
+    // Rooted while a punch or kick plays: no walking, no turning.
+    bool IsAttackLocked() const;
     void StopForResult();
 
 protected:
