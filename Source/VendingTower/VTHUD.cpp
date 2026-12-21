@@ -110,28 +110,124 @@ void AVTHUD::DrawHUD()
     }
     DrawRect(White, CX - 1.f, CY - 1.f, 2.f, 2.f);
 
-    // skill cooldowns, bottom centre
-    UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-    const TCHAR* Keys[] = { TEXT("SHIFT"), TEXT("E"), TEXT("Q") };
-    const float BoxW = 92.f, BoxH = 40.f, Gap = 10.f;
-    const float Left = CX - (3.f * BoxW + 2.f * Gap) * 0.5f;
-    const float Top = Canvas->ClipY - 150.f;
+    // skill slots, bottom right: dash, throw, hook
+    const float Size = 68.f, Gap = 14.f, Margin = 26.f, KeyH = 22.f;
+    const float Top = Canvas->ClipY - Margin - KeyH - 6.f - Size;
+    const float Left = Canvas->ClipX - Margin - (3.f * Size + 2.f * Gap);
     for (int32 Skill = 0; Skill < 3; ++Skill)
     {
-        const float Left_i = Left + Skill * (BoxW + Gap);
-        const float Wait = Me->GetSkillCooldownLeft(Skill);
-        DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Left_i, Top, BoxW, BoxH);
-        if (Wait > 0.f)
-        {
-            DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), Left_i, Top, BoxW, BoxH);
-        }
-        else
-        {
-            DrawRect(FLinearColor(1.f, 0.78f, 0.2f, 0.9f), Left_i, Top + BoxH - 4.f, BoxW, 4.f);
-        }
-        const FString Label = Wait > 0.f ? FString::Printf(TEXT("%s  %.1f"), Keys[Skill], Wait) : FString(Keys[Skill]);
+        DrawSkillSlot(Skill, Left + Skill * (Size + Gap), Top, Size, Me->GetSkillCooldownLeft(Skill), Me->GetSkillCooldown(Skill));
+    }
+}
+
+namespace
+{
+    const FLinearColor SkillCream(0.91f, 0.89f, 0.81f);
+    const FLinearColor SkillSlotBack(0.12f, 0.137f, 0.15f, 0.92f);
+    const FLinearColor SkillRims[3] = { FLinearColor(0.94f, 0.58f, 0.58f), FLinearColor(0.98f, 0.78f, 0.46f), FLinearColor(0.52f, 0.72f, 0.92f) };
+    const TCHAR* SkillKeys[3] = { TEXT("SHIFT"), TEXT("E"), TEXT("Q") };
+}
+
+void AVTHUD::DrawSkillSlot(int32 Skill, float X, float Y, float Size, float Wait, float Total)
+{
+    const bool bReady = Wait <= 0.f;
+    const FLinearColor Rim = bReady ? SkillRims[Skill] : FLinearColor(0.45f, 0.45f, 0.45f);
+    const float B = 3.f;
+    DrawRect(Rim, X - B, Y - B, Size + 2.f * B, Size + 2.f * B);
+    DrawRect(SkillSlotBack, X, Y, Size, Size);
+    DrawSkillIcon(Skill, X + Size * 0.5f, Y + Size * 0.5f, Size / 52.f * 0.78f);
+
+    UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+    if (!bReady)
+    {
+        // the shade drains from the top as the skill recharges
+        const float Fill = Size * FMath::Clamp(Wait / FMath::Max(Total, 0.01f), 0.f, 1.f);
+        DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.62f), X, Y + Size - Fill, Size, Fill);
+        UFont* Big = GEngine ? GEngine->GetLargeFont() : nullptr;
+        const FString Secs = FString::FromInt(FMath::CeilToInt(Wait));
         float TW = 0.f, TH = 0.f;
-        GetTextSize(Label, TW, TH, Font);
-        DrawText(Label, Wait > 0.f ? FLinearColor(0.7f, 0.7f, 0.7f) : White, Left_i + (BoxW - TW) * 0.5f, Top + (BoxH - TH) * 0.5f - 2.f, Font);
+        GetTextSize(Secs, TW, TH, Big, 1.4f);
+        DrawText(Secs, FLinearColor(0.f, 0.f, 0.f, 0.8f), X + (Size - TW) * 0.5f + 2.f, Y + (Size - TH) * 0.5f + 2.f, Big, 1.4f);
+        DrawText(Secs, FLinearColor::White, X + (Size - TW) * 0.5f, Y + (Size - TH) * 0.5f, Big, 1.4f);
+    }
+
+    // key name on a cream tag under the slot
+    const FString Key = SkillKeys[Skill];
+    float KW = 0.f, KH = 0.f;
+    GetTextSize(Key, KW, KH, Font);
+    const float TagW = FMath::Max(46.f, KW + 16.f), TagH = 22.f;
+    const float TagX = X + (Size - TagW) * 0.5f, TagY = Y + Size + B + 5.f;
+    DrawRect(bReady ? SkillCream : FLinearColor(0.6f, 0.6f, 0.58f), TagX, TagY, TagW, TagH);
+    DrawText(Key, FLinearColor(0.12f, 0.137f, 0.15f), TagX + (TagW - KW) * 0.5f, TagY + (TagH - KH) * 0.5f, Font);
+}
+
+void AVTHUD::DrawSkillIcon(int32 Skill, float CX, float CY, float S)
+{
+    // icons are laid out on a 52x52 grid centred on (26, 26), like the approved mock-up
+    auto P = [&](float GX, float GY) { return FVector2D(CX + (GX - 26.f) * S, CY + (GY - 26.f) * S); };
+    auto Line = [&](float AX, float AY, float BX, float BY, const FLinearColor& C, float W)
+    {
+        const FVector2D A = P(AX, AY), Bv = P(BX, BY);
+        DrawLine(A.X, A.Y, Bv.X, Bv.Y, C, W * S);
+    };
+    auto Box = [&](float GX, float GY, float W, float H, const FLinearColor& C)
+    {
+        const FVector2D A = P(GX, GY);
+        DrawRect(C, A.X, A.Y, W * S, H * S);
+    };
+    const FLinearColor White(1.f, 1.f, 1.f);
+
+    if (Skill == 0)
+    {
+        // dash: a running vending machine with speed lines behind it
+        Box(25.f, 9.f, 20.f, 32.f, White);
+        Box(26.f, 10.f, 18.f, 30.f, FLinearColor(0.89f, 0.29f, 0.29f));
+        Box(30.f, 15.f, 10.f, 9.f, FLinearColor(0.62f, 0.83f, 0.94f));
+        Box(30.f, 30.f, 10.f, 3.f, FLinearColor(0.2f, 0.2f, 0.2f));
+        Line(4.f, 16.f, 20.f, 16.f, White, 3.f);
+        Line(8.f, 25.f, 22.f, 25.f, FLinearColor(0.94f, 0.58f, 0.58f), 3.f);
+        Line(4.f, 34.f, 20.f, 34.f, White, 3.f);
+    }
+    else if (Skill == 1)
+    {
+        // throw: a can flying off along a dashed arc
+        FVector2D Prev(6.f, 42.f);
+        for (int32 i = 1; i <= 10; ++i)
+        {
+            const float T = i / 10.f;
+            const FVector2D Q = (1 - T) * (1 - T) * FVector2D(6.f, 42.f) + 2 * (1 - T) * T * FVector2D(16.f, 8.f) + T * T * FVector2D(36.f, 16.f);
+            if (i % 2) Line(Prev.X, Prev.Y, Q.X, Q.Y, FLinearColor(0.98f, 0.78f, 0.46f), 3.f);
+            Prev = Q;
+        }
+        // tilted can: a thick red stroke with a white band and a grey lid
+        const FVector2D Axis = FVector2D(0.5f, 0.866f);       // 30 degrees off vertical
+        const FVector2D Mid(40.f, 17.f);
+        const FVector2D A = Mid - Axis * 11.f, Bc = Mid + Axis * 11.f;
+        Line(A.X, A.Y, Bc.X, Bc.Y, White, 17.f);
+        Line(A.X + Axis.X, A.Y + Axis.Y, Bc.X - Axis.X, Bc.Y - Axis.Y, FLinearColor(0.89f, 0.29f, 0.29f), 14.f);
+        Line(Mid.X - Axis.X * 2.f, Mid.Y - Axis.Y * 2.f, Mid.X + Axis.X * 2.f, Mid.Y + Axis.Y * 2.f, White, 14.f);
+        Line(A.X - Axis.X * 2.f, A.Y - Axis.Y * 2.f, A.X, A.Y, FLinearColor(0.8f, 0.8f, 0.8f), 9.f);
+    }
+    else
+    {
+        // hook: chain links ending in an arrow tip, aimed up-right
+        const FVector2D Dir = FVector2D(1.f, -1.f).GetSafeNormal();
+        const FVector2D Side(-Dir.Y, Dir.X);
+        const FVector2D Links[3] = { FVector2D(14.f, 40.f), FVector2D(22.f, 32.f), FVector2D(30.f, 24.f) };
+        for (int32 L = 0; L < 3; ++L)
+        {
+            const FLinearColor C = L % 2 ? FLinearColor(0.87f, 0.87f, 0.87f) : FLinearColor(0.73f, 0.73f, 0.73f);
+            FVector2D Prev;
+            for (int32 i = 0; i <= 12; ++i)
+            {
+                const float Ang = i / 12.f * 2.f * PI;
+                const FVector2D Q = Links[L] + Dir * (6.f * FMath::Cos(Ang)) + Side * (4.f * FMath::Sin(Ang));
+                if (i) Line(Prev.X, Prev.Y, Q.X, Q.Y, C, 3.f);
+                Prev = Q;
+            }
+        }
+        Line(36.f, 18.f, 46.f, 8.f, White, 4.f);
+        Line(46.f, 8.f, 37.f, 8.f, White, 4.f);
+        Line(46.f, 8.f, 46.f, 17.f, White, 4.f);
     }
 }

@@ -85,6 +85,8 @@ public:
     void ApplyFighterDamage(float Amount, AVTVendingCharacter* Source, bool bKnockDown, const FVector& Push);
     /** Seconds until skill 0 dash, 1 throw, 2 hook is ready (0 = ready). */
     float GetSkillCooldownLeft(int32 Skill) const;
+    /** Full cooldown of a skill (0 dash, 1 throw, 2 hook), for the HUD's cooldown fill. */
+    float GetSkillCooldown(int32 Skill) const { return Skill == 0 ? DashCooldown : Skill == 1 ? ThrowCooldown : HookCooldown; }
     float GetRespawnLeft() const;
     /** Server, from the grappling hook. */
     void OnHookHit(const FVector& Point, AActor* Target);
