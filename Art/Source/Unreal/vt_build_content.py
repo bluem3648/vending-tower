@@ -8,8 +8,9 @@ Or in an open editor with Python enabled: Tools > Execute Python Script.
 
 Safe to run again: existing assets are reimported in place; the map is rebuilt.
 Set VT_STEPS (env var) to a comma list to run only some steps: character,items,crane,arena
+Use VT_STEPS=arena_art to refresh Arena assets in place without opening or saving a map.
 """
-import os, json
+import os, json, runpy
 import unreal
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -197,11 +198,12 @@ if "crane" in STEPS:
     for name in ("SM_VT_Crane_Arm", "SM_VT_Crane_Hook", "SM_VT_Crane"):
         import_file(os.path.join(SRC, name + ".fbx"), DEST, name, o)
 
-# ------------------------------------------------------------------ arena
-if "arena" in STEPS:
+# ------------------------------------------------------------------ arena assets
+if STEPS & {"arena", "arena_art"}:
     L = json.load(open(os.path.join(ART, "Arena", "arena_layout.json"), encoding="utf-8"))
     MAPS = "/Game/VendingTower/Maps"
     BLK = MAPS + "/Blockout"
+    refresh_only = "arena" not in STEPS
     # blockout material with a Color parameter
     mpath = BLK + "/M_VT_Blockout"
     existed = eal.does_asset_exist(mpath)
@@ -217,13 +219,152 @@ if "arena" in STEPS:
         eal.save_loaded_asset(bm)
     color_mi = {}
     for k, rgb in L["colors"].items():
-        mi = asset(BLK + "/MI_VT_Blockout_" + k.capitalize(), unreal.MaterialInstanceConstant,
+        path = BLK + "/MI_VT_Blockout_" + k.capitalize()
+        if refresh_only and eal.does_asset_exist(path):
+            color_mi[k] = unreal.load_asset(path)
+            continue
+        mi = asset(path, unreal.MaterialInstanceConstant,
                    unreal.MaterialInstanceConstantFactoryNew())
         mel.set_material_instance_parent(mi, bm)
         mel.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(*rgb, 1))
         eal.save_loaded_asset(mi)
         color_mi[k] = mi
 
+    # ---- art (Art/Source/Arena/build_arena_art.py): textured surfaces and prop models.
+    # The blockout cubes below stay as the collision (and carry the Buildable tags) but are not drawn.
+    ASRC = os.path.join(ART, "Arena")
+    AEXP = os.path.join(ASRC, "Export")
+    ADST = MAPS + "/Art"
+    have_art = os.path.isdir(AEXP)
+    if refresh_only and not have_art:
+        raise RuntimeError("Arena exports are required for the arena_art step")
+    surf_mesh, prop_mesh = {}, {}
+    surface_colors = set()
+    if have_art:
+        ent = json.load(open(os.path.join(ASRC, "Textures", "textures.json"), encoding="utf-8-sig"))
+        tex_of = {e["color"]: e["id"] for e in ent}
+        tex_of.setdefault("grass_hill", tex_of.get("grass"))
+        tex_of.setdefault("container_open", tex_of.get("container"))
+        tint = {"hedge": (0.25, 0.55, 0.18), "container": (0.35, 0.7, 0.8), "container_open": (0.35, 0.7, 0.8), "grass": (0.8, 1.0, 0.7), "grass_hill": (0.8, 1.0, 0.7)}
+        loaded = {}
+
+        def import_arena_asset(src, dest, name, cls, options=None, reuse=False):
+            path = dest + "/" + name
+            existing = unreal.load_asset(path) if eal.does_asset_exist(path) else None
+            if reuse and isinstance(existing, cls):
+                return existing
+            if not os.path.isfile(src):
+                raise FileNotFoundError(src)
+            for imported in import_file(src, dest, name, options):
+                if isinstance(imported, cls) and imported.get_path_name() == path + "." + name:
+                    return imported
+            raise RuntimeError("Arena import failed for " + path)
+
+        def arena_tex(tid, suffix, kind):
+            name = "T_VT_Arena_%s_%s" % ("".join(p.capitalize() for p in tid.split("_")), kind)
+            if name not in loaded:
+                src = os.path.join(ASRC, "Textures", tid, "%s_%s.jpg" % (tid, suffix))
+                t = import_arena_asset(src, ADST + "/Textures", name, unreal.Texture2D, reuse=refresh_only)
+                t.set_editor_property("srgb", kind == "D")
+                t.set_editor_property("virtual_texture_streaming", False)
+                if kind == "N":
+                    t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+                    # Poly Haven exports OpenGL normals. Unreal uses the opposite Y convention.
+                    t.set_editor_property("flip_green_channel", True)
+                eal.save_loaded_asset(t, only_if_is_dirty=True)
+                loaded[name] = t
+            return loaded[name]
+
+        spath = ADST + "/M_VT_ArenaSurface"
+        default_color = arena_tex(ent[0]["id"], "diff", "D")
+        default_roughness = arena_tex(ent[0]["id"], "rough", "R")
+        default_normal = arena_tex(ent[0]["id"], "nor_gl", "N")
+        sm = asset(spath, unreal.Material, unreal.MaterialFactoryNew())
+        # This graph is generated here. Rebuild it so stale sampler defaults are repaired too.
+        mel.delete_all_material_expressions(sm)
+        d = mel.create_material_expression(sm, unreal.MaterialExpressionTextureSampleParameter2D, -800, -200)
+        d.set_editor_property("texture", default_color)
+        d.set_editor_property("parameter_name", "BaseColor")
+        tn = mel.create_material_expression(sm, unreal.MaterialExpressionVectorParameter, -800, 50)
+        tn.set_editor_property("parameter_name", "Tint")
+        tn.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+        mul = mel.create_material_expression(sm, unreal.MaterialExpressionMultiply, -400, -150)
+        mel.connect_material_expressions(d, "RGB", mul, "A")
+        mel.connect_material_expressions(tn, "", mul, "B")
+        mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        r = mel.create_material_expression(sm, unreal.MaterialExpressionTextureSampleParameter2D, -800, 250)
+        r.set_editor_property("texture", default_roughness)
+        r.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        r.set_editor_property("parameter_name", "RoughnessMap")
+        mel.connect_material_property(r, "R", unreal.MaterialProperty.MP_ROUGHNESS)
+        n = mel.create_material_expression(sm, unreal.MaterialExpressionTextureSampleParameter2D, -800, 550)
+        n.set_editor_property("texture", default_normal)
+        n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        n.set_editor_property("parameter_name", "Normal")
+        mel.connect_material_property(n, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        mel.recompile_material(sm)
+        eal.save_loaded_asset(sm)
+        for f in sorted(os.listdir(AEXP)):
+            if not (f.startswith("SM_VT_Arena_") and f.endswith(".fbx")):
+                continue
+            name = f[:-4]
+            mesh = import_arena_asset(os.path.join(AEXP, f), ADST + "/Surfaces", name,
+                                      unreal.StaticMesh, fbx_options("static"))
+            color = next(k for k in L["colors"]
+                         if "".join(p.capitalize() for p in k.split("_")) == name[len("SM_VT_Arena_"):])
+            tid = tex_of.get(color)
+            if tid:
+                mi = asset(ADST + "/Surfaces/MI_VT_Arena_" + name[12:], unreal.MaterialInstanceConstant,
+                           unreal.MaterialInstanceConstantFactoryNew())
+                mel.set_material_instance_parent(mi, sm)
+                mel.set_material_instance_texture_parameter_value(mi, "BaseColor", arena_tex(tid, "diff", "D"))
+                mel.set_material_instance_texture_parameter_value(mi, "RoughnessMap", arena_tex(tid, "rough", "R"))
+                mel.set_material_instance_texture_parameter_value(mi, "Normal", arena_tex(tid, "nor_gl", "N"))
+                mel.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(*tint.get(color, (1, 1, 1)), 1))
+                eal.save_loaded_asset(mi)
+            else:
+                mi = color_mi[color]
+            mesh.set_material(0, mi)
+            eal.save_loaded_asset(mesh)
+            surf_mesh[name] = mesh
+            surface_colors.add(color)
+        prop_dir = ADST + "/Props"
+        pm = master_material(prop_dir + "/M_VT_Prop")
+        for f in sorted(os.listdir(AEXP)):
+            if not (f.startswith("SM_VT_Prop_") and f.endswith(".fbx")):
+                continue
+            name = f[:-4]
+            key = name[len("SM_VT_Prop_"):]
+            mesh = import_arena_asset(os.path.join(AEXP, f), prop_dir, name, unreal.StaticMesh,
+                                      fbx_options("static"), reuse=refresh_only)
+            texture_name = "T_VT_Prop_%s_BaseColor" % key
+            t = import_arena_asset(os.path.join(AEXP, texture_name + ".png"), prop_dir,
+                                   texture_name, unreal.Texture2D, reuse=refresh_only)
+            mi = asset(prop_dir + "/MI_VT_Prop_" + key, unreal.MaterialInstanceConstant,
+                       unreal.MaterialInstanceConstantFactoryNew())
+            if mi.get_editor_property("parent") != pm:
+                mel.set_material_instance_parent(mi, pm)
+            if mel.get_material_instance_texture_parameter_value(mi, "BaseColor") != t:
+                mel.set_material_instance_texture_parameter_value(mi, "BaseColor", t)
+            if key == "Container":
+                # The dent exposes the inside of the single-wall scan.
+                overrides = mi.get_editor_property("base_property_overrides")
+                overrides.set_editor_property("override_two_sided", True)
+                overrides.set_editor_property("two_sided", True)
+                mi.set_editor_property("base_property_overrides", overrides)
+                mel.update_material_instance(mi)
+            eal.save_loaded_asset(mi, only_if_is_dirty=True)
+            for slot in range(len(mesh.get_editor_property("static_materials"))):
+                if mesh.get_material(slot) != mi:
+                    mesh.set_material(slot, mi)
+            eal.save_loaded_asset(mesh, only_if_is_dirty=True)
+            prop_mesh[key.lower()] = mesh
+
+        missing_props = {b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")} - prop_mesh.keys()
+        if missing_props:
+            raise RuntimeError("Missing Arena prop exports: " + ", ".join(sorted(missing_props)))
+
+if "arena" in STEPS:
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     level_path = MAPS + "/L_Arena"
@@ -233,95 +374,6 @@ if "arena" in STEPS:
             eas.destroy_actor(a)
     else:
         les.new_level(level_path)
-
-    # ---- art (Art/Source/Arena/build_arena_art.py): textured surfaces and prop models.
-    # The blockout cubes below stay as the collision (and carry the Buildable tags) but are not drawn.
-    ASRC = os.path.join(ART, "Arena")
-    AEXP = os.path.join(ASRC, "Export")
-    ADST = MAPS + "/Art"
-    have_art = os.path.isdir(AEXP)
-    surf_mat, prop_mesh = {}, {}
-    if have_art:
-        ent = json.load(open(os.path.join(ASRC, "Textures", "textures.json"), encoding="utf-8-sig"))
-        tex_of = {e["color"]: e["id"] for e in ent}
-        tex_of.setdefault("grass_hill", tex_of.get("grass"))
-        tex_of.setdefault("container_open", tex_of.get("container"))
-        tint = {"hedge": (0.25, 0.55, 0.18), "container": (0.35, 0.7, 0.8), "container_open": (0.35, 0.7, 0.8), "grass": (0.8, 1.0, 0.7), "grass_hill": (0.8, 1.0, 0.7)}
-        loaded = {}
-
-        def arena_tex(tid, suffix, kind):
-            name = "T_VT_Arena_%s_%s" % ("".join(p.capitalize() for p in tid.split("_")), kind)
-            if name not in loaded:
-                t = texture(os.path.join(ASRC, "Textures", tid, "%s_%s.jpg" % (tid, suffix)), ADST + "/Textures", name)
-                if kind != "D":
-                    t.set_editor_property("srgb", False)
-                if kind == "N":
-                    t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
-                eal.save_loaded_asset(t)
-                loaded[name] = t
-            return loaded[name]
-
-        spath = ADST + "/M_VT_ArenaSurface"
-        n0 = arena_tex(ent[0]["id"], "nor_gl", "N")
-        if not eal.does_asset_exist(spath):
-            sm = asset(spath, unreal.Material, unreal.MaterialFactoryNew())
-            d = mel.create_material_expression(sm, unreal.MaterialExpressionTextureSampleParameter2D, -800, -200)
-            d.set_editor_property("parameter_name", "BaseColor")
-            tn = mel.create_material_expression(sm, unreal.MaterialExpressionVectorParameter, -800, 50)
-            tn.set_editor_property("parameter_name", "Tint")
-            tn.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
-            mul = mel.create_material_expression(sm, unreal.MaterialExpressionMultiply, -400, -150)
-            mel.connect_material_expressions(d, "RGB", mul, "A")
-            mel.connect_material_expressions(tn, "", mul, "B")
-            mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
-            r = mel.create_material_expression(sm, unreal.MaterialExpressionTextureSampleParameter2D, -800, 250)
-            r.set_editor_property("parameter_name", "Roughness")
-            r.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-            mel.connect_material_property(r, "R", unreal.MaterialProperty.MP_ROUGHNESS)
-            n = mel.create_material_expression(sm, unreal.MaterialExpressionTextureSampleParameter2D, -800, 550)
-            n.set_editor_property("parameter_name", "Normal")
-            n.set_editor_property("texture", n0)
-            n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-            mel.connect_material_property(n, "RGB", unreal.MaterialProperty.MP_NORMAL)
-            mel.recompile_material(sm)
-            eal.save_loaded_asset(sm)
-        smaster = unreal.load_asset(spath)
-        for f in sorted(os.listdir(AEXP)):
-            if not (f.startswith("SM_VT_Arena_") and f.endswith(".fbx")):
-                continue
-            name = f[:-4]
-            import_file(os.path.join(AEXP, f), ADST + "/Surfaces", name, fbx_options("static"))
-            color = next(k for k in list(L["colors"]) + ["grass_hill"]
-                         if "".join(p.capitalize() for p in k.split("_")) == name[len("SM_VT_Arena_"):])
-            tid = tex_of.get(color)
-            if tid:
-                mi = asset(ADST + "/Surfaces/MI_VT_Arena_" + name[12:], unreal.MaterialInstanceConstant,
-                           unreal.MaterialInstanceConstantFactoryNew())
-                mel.set_material_instance_parent(mi, smaster)
-                mel.set_material_instance_texture_parameter_value(mi, "BaseColor", arena_tex(tid, "diff", "D"))
-                mel.set_material_instance_texture_parameter_value(mi, "Roughness", arena_tex(tid, "rough", "R"))
-                mel.set_material_instance_texture_parameter_value(mi, "Normal", arena_tex(tid, "nor_gl", "N"))
-                mel.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(*tint.get(color, (1, 1, 1)), 1))
-                eal.save_loaded_asset(mi)
-            else:
-                mi = color_mi[color]
-            mesh = unreal.load_asset(ADST + "/Surfaces/" + name)
-            mesh.set_material(0, mi)
-            eal.save_loaded_asset(mesh)
-            surf_mat[name] = mesh
-        pm = master_material(ADST + "/Props/M_VT_Prop")
-        for f in sorted(os.listdir(AEXP)):
-            if not (f.startswith("SM_VT_Prop_") and f.endswith(".fbx")):
-                continue
-            name = f[:-4]
-            import_file(os.path.join(AEXP, f), ADST + "/Props", name, fbx_options("static"))
-            key = name[len("SM_VT_Prop_"):]
-            t = texture(os.path.join(AEXP, "T_VT_Prop_%s_BaseColor.png" % key), ADST + "/Props", "T_VT_Prop_%s_BaseColor" % key)
-            mi = instance(ADST + "/Props/MI_VT_Prop_" + key, pm, t)
-            mesh = unreal.load_asset(ADST + "/Props/" + name)
-            mesh.set_material(0, mi)
-            eal.save_loaded_asset(mesh)
-            prop_mesh[key.lower()] = mesh
 
     def visual(label, mesh, loc, rot, scale, folder):
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, loc, rot)
@@ -333,7 +385,7 @@ if "arena" in STEPS:
         a.set_folder_path(folder)
         return a
 
-    for name, mesh in sorted(surf_mat.items()):
+    for name, mesh in sorted(surf_mesh.items()):
         visual(name, mesh, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0), unreal.Vector(1, 1, 1), "Art/Surfaces")
         if name == "SM_VT_Arena_Terrace":
             bb = mesh.get_bounding_box()
@@ -348,13 +400,15 @@ if "arena" in STEPS:
         a.set_actor_scale3d(unreal.Vector(sx / 100, sy / 100, sz / 100))
         c = a.static_mesh_component
         c.set_static_mesh(cube)
+        key = b.get("mesh")
         if b.get("hidden"):
             a.set_actor_hidden_in_game(True)
             c.set_collision_profile_name("InvisibleWall")
             a.set_folder_path("Bounds")
         else:
             c.set_material(0, color_mi[b["color"]])
-            if have_art:                 # drawn by the art above; the cube is only collision
+            covered = key == "-" or key in prop_mesh if key else b["color"] in surface_colors
+            if have_art and covered:    # drawn by the art above; the cube is only collision
                 c.set_visibility(False)
                 c.set_editor_property("cast_shadow", False)
                 a.set_folder_path("Collision/" + b.get("zone", "Misc"))
@@ -362,7 +416,6 @@ if "arena" in STEPS:
                 a.set_folder_path("Blockout/" + b.get("zone", "Misc"))
         if b.get("tags"):
             a.set_editor_property("tags", [unreal.Name(t) for t in b["tags"]])
-        key = b.get("mesh")
         if have_art and key and key != "-" and key in prop_mesh:
             mb = b.get("mesh_box", b)
             px, py, pz = mb["s"]
@@ -388,10 +441,14 @@ if "arena" in STEPS:
     eas.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, -100), unreal.Rotator(0, 0, 0)).set_actor_label("HeightFog")
     for a in (sun, sky):
         a.set_folder_path("Lighting")
-    les.save_current_level()
+    ensure_bounds = runpy.run_path(os.path.join(os.path.dirname(__file__), "vt_fix_level_geometry.py"))
+    ensure_bounds["ensure_arena_explore_bounds"](L, eas)
+    if not les.save_current_level():
+        raise RuntimeError("Could not save L_Arena")
     log("arena actors", len(eas.get_all_level_actors()))
 
-eal.save_directory("/Game/VendingTower", only_if_is_dirty=True, recursive=True)
+if STEPS != {"arena_art"}:
+    eal.save_directory("/Game/VendingTower", only_if_is_dirty=True, recursive=True)
 log("DONE")
 if os.environ.get("VT_QUIT", "1") == "1":
     unreal.SystemLibrary.quit_editor()

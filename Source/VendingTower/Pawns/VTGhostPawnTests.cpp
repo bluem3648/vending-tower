@@ -4,6 +4,7 @@
 
 #include "../VTPlayerController.h"
 #include "Components/BoxComponent.h"
+#include "Engine/TriggerBox.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 
@@ -69,6 +70,26 @@ bool FVTGhostAnchorTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Confirmation takes precedence"), IVTTowerAnchorProvider::Execute_GetTowerAnchor(Ghost).Equals(Confirmed, 0.1));
     Ghost->Server_ConfirmAnchor_Implementation(Candidate);
     TestTrue(TEXT("Confirmation can be replaced"), IVTTowerAnchorProvider::Execute_GetTowerAnchor(Ghost).Equals(Candidate, 0.1));
+
+    ATriggerBox* Bounds = World->SpawnActor<ATriggerBox>(FVector(0.0, 0.0, 650.0), FRotator::ZeroRotator);
+    Bounds->Tags.Add(TEXT("VTExploreBounds"));
+    UBoxComponent* BoundsBox = Bounds->FindComponentByClass<UBoxComponent>();
+    BoundsBox->SetBoxExtent(FVector(3200.0, 3200.0, 650.0));
+    BoundsBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    for (const double SpawnY : {-2900.0, 2900.0})
+    {
+        AVTGhostPawn* ArenaGhost = World->SpawnActor<AVTGhostPawn>(
+            FVector(0.0, SpawnY, 300.0), FRotator::ZeroRotator);
+        ArenaGhost->DispatchBeginPlay();
+        PC->Possess(ArenaGhost);
+
+        const FVector_NetQuantize10 FarSide(0.0, -SpawnY, 0.0);
+        ArenaGhost->Server_SetAnchorCandidate_Implementation(FarSide);
+        TestEqual(TEXT("Both arena starts can place across the center"), ArenaGhost->GetTowerAnchor_Implementation(), FVector(FarSide));
+
+        ArenaGhost->Server_SetAnchorCandidate_Implementation(FVector_NetQuantize10(0.0, 3300.0, 0.0));
+        TestEqual(TEXT("Arena bounds reject placement beyond the wall"), ArenaGhost->GetTowerAnchor_Implementation(), FVector(FarSide));
+    }
 
     World->DestroyWorld(false);
     return true;

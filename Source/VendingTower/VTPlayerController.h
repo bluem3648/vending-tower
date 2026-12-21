@@ -137,6 +137,8 @@ public:
 
 protected:
 	virtual void PostInitializeComponents() override;
+	virtual void UpdateHiddenComponents(const FVector& ViewLocation,
+		TSet<FPrimitiveComponentId>& HiddenComponents) override;
 	UPROPERTY(EditDefaultsOnly, Category = "VT|Input")
 	TMap<EVTMatchPhase, TObjectPtr<UInputMappingContext>> PhaseMappings;
 
