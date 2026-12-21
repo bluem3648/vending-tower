@@ -5,6 +5,7 @@
 #include "Pawns/VTCranePawn.h"
 #include "Combat/VTVendingCharacter.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -263,6 +264,11 @@ void AVTGameMode::StartMatchInternal()
 
 void AVTGameMode::SetPhase(EVTMatchPhase Phase, float Duration, void (AVTGameMode::*Next)())
 {
+	if (Phase != EVTMatchPhase::Fight && PracticeDummy.IsValid())
+	{
+		PracticeDummy->Destroy();
+		PracticeDummy.Reset();
+	}
 	if (AVTGameState* GS = GetVTGameState())
 	{
 		GS->SetPhase(Phase, Duration);
@@ -380,7 +386,8 @@ void AVTGameMode::StartStack()
 
 void AVTGameMode::StartFight()
 {
-	for (APlayerController* PC : GetMatchPlayers())
+	const TArray<APlayerController*> Players = GetMatchPlayers();
+	for (APlayerController* PC : Players)
 	{
 		const AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
 		const FVector Anchor = PS ? PS->TowerAnchor : FVector::ZeroVector;
@@ -401,6 +408,35 @@ void AVTGameMode::StartFight()
 	}
 
 	SetPhase(EVTMatchPhase::Fight, FightDuration, &AVTGameMode::StartResult);
+	if (PlayersToStart == 1 && Players.Num() == 1)
+	{
+		SpawnPracticeDummy();
+	}
+}
+
+void AVTGameMode::SpawnPracticeDummy()
+{
+	if (PracticeDummy.IsValid() || !CharacterClass || !CharacterClass->IsChildOf(AVTVendingCharacter::StaticClass())) return;
+	const auto* Defaults = CharacterClass->GetDefaultObject<AVTVendingCharacter>();
+	const float Height = Defaults->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+	// L_Arena 중앙 분수(반경 250cm) 앞. 플레이어나 탑이 있으면 광장 다른 쪽을 사용한다.
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+	for (const FVector& Spot : {FVector(-65, -420, 0), FVector(-420, 0, 0), FVector(0, 420, 0), FVector(420, 0, 0)})
+	{
+		const FVector Ground = ProjectToGround(Spot + FVector::UpVector * 250.f, nullptr);
+		if (Ground.Z > 10.f) continue;
+		const FVector Location = Ground + FVector::UpVector * (Height + 1.f);
+		if (AVTVendingCharacter* Dummy = GetWorld()->SpawnActor<AVTVendingCharacter>(CharacterClass, Location, Spot.Rotation(), Params))
+		{
+			Dummy->MakePracticeDummy();
+			PracticeDummy = Dummy;
+			UE_LOG(LogVendingTower, Log, TEXT("[Match] Practice dummy spawned at %s"), *Location.ToCompactString());
+			return;
+		}
+	}
+	UE_LOG(LogVendingTower, Warning, TEXT("[Match] 중앙 광장에 연습용 허수아비를 배치할 공간이 없습니다"));
 }
 
 void AVTGameMode::StartResult()

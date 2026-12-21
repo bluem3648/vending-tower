@@ -9,6 +9,7 @@ class AVTGameState;
 class AVTPlayerController;
 class AVTPlayerState;
 class AVTTower;
+class AVTVendingCharacter;
 
 /**
  * 단계 진행과 승패 판정. 서버에만 있다.
@@ -110,6 +111,8 @@ protected:
 	void StartExplore();
 	void StartStack();
 	void StartFight();
+	void SpawnPracticeDummy();
+	TWeakObjectPtr<AVTVendingCharacter> PracticeDummy;
 	void StartResult();
 	void FinishMatch();
 	void ClearMatchActors();

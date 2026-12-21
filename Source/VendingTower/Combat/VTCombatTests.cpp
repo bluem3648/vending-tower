@@ -2,6 +2,9 @@
 
 #include "VTVendingCharacter.h"
 #include "../VTPlayerController.h"
+#include "../VTGameMode.h"
+#include "../VTGameState.h"
+#include "../VTPlayerState.h"
 #include "../VTPauseMenuWidget.h"
 #include "../Items/VTTower.h"
 #include "../Items/VTStackItem.h"
@@ -47,6 +50,78 @@ bool FVTImpactProfileTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Single impulse peaks within 20ms"), VTImpact::Pulse(.02f, Profile.RecoilSeconds) > .9f);
         TestEqual(TEXT("No residual camera shift"), VTImpact::Pulse(Profile.RecoilSeconds, Profile.RecoilSeconds), 0.f);
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTPracticeDummyTest, "VendingTower.Combat.SoloPracticeDummy",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTPracticeDummyTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("Practice world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        GEngine->DestroyWorldContext(World);
+        World->DestroyWorld(false);
+    };
+    World->InitializeActorsForPlay(FURL());
+    AVTGameMode* Mode = World->SpawnActor<AVTGameMode>();
+    AVTGameState* State = World->SpawnActor<AVTGameState>();
+    Mode->GameState = State;
+    World->SetGameState(State);
+    AVTPlayerController* PC = World->SpawnActor<AVTPlayerController>();
+    AVTPlayerState* PS = World->SpawnActor<AVTPlayerState>();
+    PC->PlayerState = PS;
+    PS->SetOwner(PC);
+    State->PlayerArray.AddUnique(PS);
+
+    const auto FindDummy = [World]()
+    {
+        for (TActorIterator<AVTVendingCharacter> It(World); It; ++It)
+        {
+            if (It->IsPracticeDummy()) return *It;
+        }
+        return static_cast<AVTVendingCharacter*>(nullptr);
+    };
+
+    Mode->PlayersToStart = 1;
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    TestNull(TEXT("No target during stacking"), FindDummy());
+    const int32 PlayerCount = State->PlayerArray.Num();
+    Mode->SkipPhase();
+    AVTVendingCharacter* Dummy = FindDummy();
+    AVTVendingCharacter* Player = Cast<AVTVendingCharacter>(PC->GetPawn());
+    if (!TestNotNull(TEXT("Solo target"), Dummy) || !TestNotNull(TEXT("Player"), Player)) return false;
+    TestEqual(TEXT("No dummy on scoreboard"), State->PlayerArray.Num(), PlayerCount);
+    TestNull(TEXT("Target has no controller"), Dummy->GetController());
+    const FVector Start = Dummy->GetActorLocation();
+    TestTrue(TEXT("On plaza outside fountain"), Start.Size2D() > 300.f && Start.Size2D() < 500.f);
+    Player->SetActorLocationAndRotation(Start - FVector(130, 0, 0), FRotator::ZeroRotator);
+    Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    for (EVTAttackType Type : {EVTAttackType::Punch, EVTAttackType::Kick})
+    {
+        Player->ServerAttack(Type);
+        Player->ResolvePendingHit();
+        TestTrue(TEXT("Dummy reacts to attacks"), Dummy->IsHitStunned());
+        TestNotNull(TEXT("Dummy shows impact overlay"), Dummy->GetMesh()->GetOverlayMaterial());
+        TestFalse(TEXT("No knockback queued"), Dummy->GetCharacterMovement()->HandlePendingLaunch());
+        TestTrue(TEXT("Dummy remains fixed"), Dummy->GetActorLocation().Equals(Start)
+            && Dummy->GetCharacterMovement()->MovementMode == MOVE_None);
+    }
+    int32 Popups = 0;
+    for (TActorIterator<AVTHitPopup> It(World); It; ++It) ++Popups;
+    TestEqual(TEXT("Punch and kick both produce feedback"), Popups, 2);
+    Mode->SkipPhase();
+    TestNull(TEXT("Target removed at result"), FindDummy());
+    Mode->ReturnToRoom();
+    Mode->PlayersToStart = 2;
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    TestNull(TEXT("A two-player room with one player is not solo practice"), FindDummy());
     return true;
 }
 

@@ -192,6 +192,7 @@ void AVTVendingCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AVTVendingCharacter, bIsGuarding);
+    DOREPLIFETIME_CONDITION(AVTVendingCharacter, bPracticeDummy, COND_InitialOnly);
 }
 
 void AVTVendingCharacter::Move(const FInputActionValue& Value)
@@ -329,6 +330,27 @@ void AVTVendingCharacter::OnRep_IsGuarding()
     else if (CurrentArtAnim == GuardAnim)
     {
         CurrentArtAnim = nullptr;
+    }
+}
+
+void AVTVendingCharacter::MakePracticeDummy()
+{
+    if (!HasAuthority() || GetController()) return;
+    bPracticeDummy = true;
+    OnRep_PracticeDummy();
+}
+
+void AVTVendingCharacter::OnRep_PracticeDummy()
+{
+    GetCharacterMovement()->DisableMovement();
+    // Solo player uses the red skin. The target has no PlayerState or tower.
+    if (TeamMaterials.IsValidIndex(1))
+    {
+        for (int32 Slot = 0; Slot < GetMesh()->GetNumMaterials(); ++Slot)
+        {
+            GetMesh()->SetMaterial(Slot, TeamMaterials[1]);
+        }
+        bTeamMaterialSet = true;
     }
 }
 
@@ -612,12 +634,16 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
         else if (AVTVendingCharacter* Opponent = Cast<AVTVendingCharacter>(Hit.GetActor()))
         {
             AVTPlayerController* OpponentController = Opponent->GetFightController();
-            if (OpponentController && OpponentController != Attacker && !AffectedActors.Contains(Opponent))
+            const bool bOpponent = OpponentController && OpponentController != Attacker;
+            if ((bOpponent || Opponent->bPracticeDummy) && !AffectedActors.Contains(Opponent))
             {
                 AffectedActors.Add(Opponent);
-                const float Scale = Opponent->bIsGuarding ? Opponent->GuardKnockbackScale : 1.f;
-                Opponent->LaunchCharacter((Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp) * Scale,
-                    true, true);
+                if (!Opponent->bPracticeDummy)
+                {
+                    const float Scale = Opponent->bIsGuarding ? Opponent->GuardKnockbackScale : 1.f;
+                    Opponent->LaunchCharacter((Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp) * Scale,
+                        true, true);
+                }
                 const bool bHeavy = &Attack == &Kick || ComboStage + 1 == ComboAnims.Num();
                 const float Stop = Opponent->bIsGuarding ? GuardHitStopDuration : (bHeavy ? HeavyHitStopDuration : HitStopDuration);
                 const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;

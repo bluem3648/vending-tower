@@ -72,6 +72,8 @@ public:
     // Rooted while a punch or kick plays: no walking, no turning.
     bool IsAttackLocked() const;
     void StopForResult();
+    void MakePracticeDummy();
+    bool IsPracticeDummy() const { return bPracticeDummy; }
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -161,6 +163,7 @@ protected:
 
 private:
     friend class UVTAnimNotify_Hit;
+    friend class FVTPracticeDummyTest;
     friend class FVTCombatFallbackTest;
     friend class FVTCharacterMotionTest;
     friend class UVTVendingMovementComponent;
@@ -198,6 +201,12 @@ private:
 
     UFUNCTION()
     void OnRep_IsGuarding();
+
+    UPROPERTY(ReplicatedUsing=OnRep_PracticeDummy)
+    bool bPracticeDummy = false;
+
+    UFUNCTION()
+    void OnRep_PracticeDummy();
 
     void UpdateGuardMovement();
     void SetGuardingInternal(bool bNewGuarding);
