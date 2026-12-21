@@ -173,7 +173,13 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
         Hidden.Contains(WallArt->GetPrimitiveSceneId()));
     WallProxy->GetOwner()->Tags.Add(TEXT("Buildable"));
     BuildView(PC);
-    TestFalse(TEXT("A buildable proxy keeps its arena art visible"), Hidden.Contains(WallArt->GetPrimitiveSceneId()));
+    TestTrue(TEXT("A tall buildable proxy (a building with a usable roof) still clears its arena art"),
+        Hidden.Contains(WallArt->GetPrimitiveSceneId()));
+    const FVector ProxyScale = WallProxy->GetComponentScale();
+    WallProxy->SetWorldScale3D(FVector(ProxyScale.X * 3.0, ProxyScale.Y * 3.0, ProxyScale.Z * 0.1));
+    BuildView(PC);
+    TestFalse(TEXT("A flat buildable proxy keeps its arena art visible"), Hidden.Contains(WallArt->GetPrimitiveSceneId()));
+    WallProxy->SetWorldScale3D(ProxyScale);
     WallProxy->GetOwner()->Tags.Reset();
     WallProxy->SetWorldLocation(WallCenter + FVector(0.0, -100.0, 0.0));
     BuildView(PC);

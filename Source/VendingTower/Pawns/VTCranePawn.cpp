@@ -23,10 +23,20 @@ namespace
 {
     const FName CraneBuildableTag(TEXT("Buildable"));
 
-    bool CanHideCraneOccluder(const AActor* Actor, const AVTTower* Tower)
+    bool CanHideCraneOccluder(const AActor* Actor, const AVTTower* Tower, const AActor* Floor = nullptr)
     {
-        return IsValid(Actor) && !Actor->IsHidden() && !Actor->ActorHasTag(CraneBuildableTag)
-            && Actor != Tower && Actor->GetOwner() != Tower;
+        if (!IsValid(Actor) || Actor->IsHidden() || Actor == Tower || Actor->GetOwner() == Tower || Actor == Floor)
+        {
+            return false;
+        }
+        if (Actor->ActorHasTag(CraneBuildableTag))
+        {
+            // Flat buildable ground stays. Buildings and containers are buildable on their roofs (double jump)
+            // but their walls still block the camera, so those can be cleared.
+            const FVector Extent = Actor->GetComponentsBoundingBox(true).GetExtent();
+            return Extent.Z > FMath::Min(Extent.X, Extent.Y) * 0.3;
+        }
+        return true;
     }
 
     FName GetArenaProxySurface(const UMeshComponent& Proxy)
@@ -202,6 +212,16 @@ void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
 
     FCollisionQueryParams Params(SCENE_QUERY_STAT(CraneDropOcclusion), true, this);
     Params.AddIgnoredActor(Tower);
+
+    // whatever the tower stands on (ground, a roof) is never cleared
+    const AActor* Floor = nullptr;
+    {
+        FHitResult Below;
+        if (World->LineTraceSingleByChannel(Below, TowerLocation + FVector(0, 0, 30), TowerLocation - FVector(0, 0, 300), ECC_Visibility, Params))
+        {
+            Floor = Below.GetActor();
+        }
+    }
     const auto TraceTo = [&](const FVector& Target)
     {
         TArray<FHitResult> Hits;
@@ -210,7 +230,7 @@ void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
         for (const FHitResult& Hit : Hits)
         {
             const AActor* Blocker = Hit.GetActor();
-            if (!CanHideCraneOccluder(Blocker, Tower))
+            if (!CanHideCraneOccluder(Blocker, Tower, Floor))
             {
                 continue;
             }
@@ -245,7 +265,7 @@ void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
         {
             const UStaticMeshComponent* Mesh = Candidate.Get();
             if (!Mesh || !Mesh->IsRegistered() || !Mesh->IsVisible() || Mesh->IsQueryCollisionEnabled()
-                || !CanHideCraneOccluder(Mesh->GetOwner(), Tower) || !Mesh->GetStaticMesh())
+                || !CanHideCraneOccluder(Mesh->GetOwner(), Tower, Floor) || !Mesh->GetStaticMesh())
             {
                 continue;
             }
