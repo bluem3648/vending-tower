@@ -85,7 +85,7 @@ public:
 	void OnPhaseChanged(EVTMatchPhase NewPhase);
 
 	/**
-	 * 착지 판정 글자("딱!" 등)를 이 플레이어 화면 중앙에 0.8초 띄운다.
+	 * 착지 판정 글자("PERFECT!" 등)를 이 플레이어 화면 중앙에 0.8초 띄운다.
 	 * 서버에서 불러도 되고(해당 클라이언트로 전달됨), 로컬에서 불러도 된다.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "VT|UI")

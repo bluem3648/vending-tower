@@ -398,10 +398,10 @@ FText UVTHUDWidget::GetLandingGradeText_Implementation(EVTLandingGrade Grade) co
 {
 	switch (Grade)
 	{
-	case EVTLandingGrade::Perfect: return LOCTEXT("Perfect", "딱!");
-	case EVTLandingGrade::Good:    return LOCTEXT("Good", "보통");
-	case EVTLandingGrade::Risky:   return LOCTEXT("Risky", "아슬아슬");
-	case EVTLandingGrade::Miss:    return LOCTEXT("Miss", "빗나감");
+	case EVTLandingGrade::Perfect: return LOCTEXT("Perfect", "PERFECT!");
+	case EVTLandingGrade::Good:    return LOCTEXT("Good", "GOOD");
+	case EVTLandingGrade::Risky:   return LOCTEXT("Risky", "RISKY");
+	case EVTLandingGrade::Miss:    return LOCTEXT("Miss", "MISS");
 	}
 	return FText::GetEmpty();
 }

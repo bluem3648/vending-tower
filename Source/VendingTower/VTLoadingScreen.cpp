@@ -276,7 +276,7 @@ void SVTLoadingScreen::Construct(const FArguments& InArgs)
 							[
 								SAssignNew(TipText, STextBlock)
 								.Text(InArgs._InitialTip.IsEmpty()
-									? FText::FromString(TEXT("팁: 캔을 정중앙에 '딱!' 놓으면 내구도가 1.5배가 됩니다"))
+									? FText::FromString(TEXT("팁: 캔을 정중앙에 'PERFECT!'로 놓으면 내구도가 1.5배가 됩니다"))
 									: InArgs._InitialTip)
 								.Font(MakeLoadingFont(13.f, TEXT("Regular")))
 								.ColorAndOpacity(LoadNavySoft)
