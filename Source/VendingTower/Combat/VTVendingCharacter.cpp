@@ -547,6 +547,20 @@ void AVTVendingCharacter::ResolvePendingHit()
     }
 }
 
+namespace
+{
+    constexpr EVTHitWord ComboHitWord(uint8 Stage)
+    {
+        switch (Stage)
+        {
+        case 0: return EVTHitWord::Pow;
+        case 1: return EVTHitWord::Bam;
+        case 2: return EVTHitWord::Wham;
+        default: return EVTHitWord::Kaboom;
+        }
+    }
+}
+
 void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerController* Attacker)
 {
     const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
@@ -613,14 +627,15 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                     true, true);
                 const bool bHeavy = &Attack == &Kick || ComboStage + 1 == ComboAnims.Num();
                 const float Stop = Opponent->bIsGuarding ? GuardHitStopDuration : (bHeavy ? HeavyHitStopDuration : HitStopDuration);
+                const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;
                 if (Opponent->bIsGuarding)
                 {
-                    Opponent->MulticastGuardBlock();
+                    Opponent->MulticastGuardBlock(Impact);
                 }
                 else
                 {
-                    const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;
-                    Opponent->MulticastHitReact(Impact);
+                    const EVTHitWord Word = &Attack == &Kick ? EVTHitWord::Wham : ComboHitWord(ComboStage);
+                    Opponent->MulticastHitReact(Impact, Word);
                 }
                 Opponent->MulticastHitStop(Stop);
                 MulticastHitStop(Stop);
@@ -667,15 +682,16 @@ void AVTVendingCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 // ---------------------------------------------------------------- 아트 애니메이션
 
-void AVTVendingCharacter::MulticastGuardBlock_Implementation()
+void AVTVendingCharacter::MulticastGuardBlock_Implementation(FVector_NetQuantize ImpactLocation)
 {
     if (GetNetMode() != NM_DedicatedServer)
     {
         VTAudio::PlayAt(this, TEXT("SFX_VT_Hit_Tower_Can"), GetActorLocation(), 0.90f, FMath::FRandRange(1.18f, 1.32f));
+        AVTHitPopup::Spawn(this, ImpactLocation, EVTHitWord::Block);
     }
 }
 
-void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize ImpactLocation)
+void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize ImpactLocation, EVTHitWord Word)
 {
     const double Now = GetWorld()->GetTimeSeconds();
     HitStunUntil = Now + HitStunDuration;
@@ -706,7 +722,7 @@ void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize I
     {
         HitFlash->SetWorldLocation(ImpactLocation);
         HitFlash->SetIntensity(HitFlashIntensity);
-        AVTHitPopup::Spawn(this, ImpactLocation);
+        AVTHitPopup::Spawn(this, ImpactLocation, Word);
     }
 }
 

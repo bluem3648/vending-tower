@@ -11,6 +11,10 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Engine/Texture.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Engine.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
@@ -93,6 +97,18 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Punch launches the opponent"), DefenderMovement->HandlePendingLaunch());
     TestTrue(TEXT("Punch launch uses 300 forward and 100 up"),
         DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f)));
+    const auto HasPopup = [World](FName TextureName)
+    {
+        for (TActorIterator<AVTHitPopup> It(World); It; ++It)
+        {
+            const auto* Card = It->FindComponentByClass<UStaticMeshComponent>();
+            auto* Material = Card ? Cast<UMaterialInstanceDynamic>(Card->GetMaterial(0)) : nullptr;
+            const UTexture* Texture = Material ? Material->K2_GetTextureParameterValue(TEXT("Tex")) : nullptr;
+            if (Texture && Texture->GetFName() == TextureName) return true;
+        }
+        return false;
+    };
+    TestTrue(TEXT("First punch shows POW"), HasPopup(TEXT("T_VT_Hit_Pow")));
     TestTrue(TEXT("Impact starts stun"), Defender->IsHitStunned());
     TestFalse(TEXT("Impact interrupts the defender's pending attack"), Defender->PendingAttacker.IsValid());
     TestFalse(TEXT("Impact clears the defender's fallback timer"), Defender->FallbackHitTimer.IsValid());
@@ -198,6 +214,8 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Cannot attack while guarding"), Defender->PendingAttacker.IsValid());
     Attacker->ServerAttack(EVTAttackType::Punch);
     Attacker->ResolvePendingHit();
+    TestTrue(TEXT("Guard shows BLOCK"), HasPopup(TEXT("T_VT_Hit_Block")));
+    TestFalse(TEXT("Guard prevents hit stun"), Defender->IsHitStunned());
     TestTrue(TEXT("Guarded punch still launches with reduced knockback"), DefenderMovement->HandlePendingLaunch());
     TestTrue(TEXT("Guard scales knockback by GuardKnockbackScale"),
         DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f) * Defender->GuardKnockbackScale));

@@ -4,6 +4,12 @@
 #include "GameFramework/Actor.h"
 #include "VTHitPopup.generated.h"
 
+UENUM()
+enum class EVTHitWord : uint8
+{
+    Pow, Bam, Wham, Kaboom, Block
+};
+
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
@@ -16,7 +22,7 @@ class VENDINGTOWER_API AVTHitPopup : public AActor
 public:
     AVTHitPopup();
 
-    static void Spawn(const UObject* WorldContext, const FVector& Location);
+    static void Spawn(const UObject* WorldContext, const FVector& Location, EVTHitWord Word);
 
     virtual void Tick(float DeltaSeconds) override;
 

@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
+#include "VTHitPopup.h"
 #include "VTVendingCharacter.generated.h"
 
 class AVTPlayerController;
@@ -183,10 +184,10 @@ private:
     void MulticastPlayAttack(EVTAttackType AttackType, uint8 Stage);
 
     UFUNCTION(NetMulticast, Reliable)
-    void MulticastHitReact(FVector_NetQuantize ImpactLocation);
+    void MulticastHitReact(FVector_NetQuantize ImpactLocation, EVTHitWord Word);
 
     UFUNCTION(NetMulticast, Unreliable)
-    void MulticastGuardBlock();
+    void MulticastGuardBlock(FVector_NetQuantize ImpactLocation);
 
     // Hit stop: freeze this character for a moment at the impact (attacker and target both).
     UFUNCTION(NetMulticast, Reliable)

@@ -372,7 +372,7 @@ if STEPS & {"arena", "arena_art"}:
 if "fx" in STEPS:
     # Comic hit stickers (Art/Source/FX/HitPopups, used by AVTHitPopup): unlit translucent card, drawn over everything.
     FX = "/Game/VendingTower/FX"
-    for n in ("Pow", "Bam", "Wham", "Kaboom"):
+    for n in ("Pow", "Bam", "Wham", "Kaboom", "Block"):
         t = texture(os.path.join(ART, "FX", "HitPopups", "T_VT_Hit_%s.png" % n), FX, "T_VT_Hit_" + n)
         t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
         eal.save_loaded_asset(t)
