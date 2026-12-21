@@ -9,6 +9,7 @@
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemUtils.h"
+#include "VTLoadingSubsystem.h"
 #include "VendingTower.h"
 
 const FName UVTSessionSubsystem::GameKey(TEXT("GAME"));
@@ -177,6 +178,20 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 	const FString Options = BuildListenOptions(ActiveRoomOptions);
 	UE_LOG(LogVendingTower, Log, TEXT("[Session] 방 생성 완료 (%s) → %s?%s"), *ActiveRoomOptions.RoomName, *ArenaMap, *Options);
 	OnMatchCreated.Broadcast();
+
+	TWeakObjectPtr<UWorld> WeakWorld = GetWorld();
+	const FString TargetMap = ArenaMap;
+	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+	{
+		Loading->BeginTravel(FText::FromString(TEXT("아레나 불러오는 중...")), TargetMap, [WeakWorld, TargetMap, Options]()
+		{
+			if (UWorld* World = WeakWorld.Get())
+			{
+				UGameplayStatics::OpenLevel(World, FName(*TargetMap), true, Options);
+			}
+		});
+		return;
+	}
 	UGameplayStatics::OpenLevel(GetWorld(), FName(*ArenaMap), true, Options);
 }
 
@@ -344,6 +359,18 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 	}
 
 	UE_LOG(LogVendingTower, Log, TEXT("[Session] 참가 완료 → %s 로 이동"), *Address);
+	TWeakObjectPtr<APlayerController> WeakPC = PC;
+	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+	{
+		Loading->BeginTravel(FText::FromString(TEXT("방에 참가하는 중...")), ArenaMap, [WeakPC, Address]()
+		{
+			if (APlayerController* TargetPC = WeakPC.Get())
+			{
+				TargetPC->ClientTravel(Address, TRAVEL_Absolute);
+			}
+		});
+		return;
+	}
 	PC->ClientTravel(Address, TRAVEL_Absolute);
 }
 
@@ -397,5 +424,18 @@ void UVTSessionSubsystem::HandleDestroyComplete(FName SessionName, bool bOk)
 void UVTSessionSubsystem::TravelToMainMenu()
 {
 	UE_LOG(LogVendingTower, Log, TEXT("[Session] 메인 메뉴로 이동"));
+	TWeakObjectPtr<UWorld> WeakWorld = GetWorld();
+	const FString TargetMap = MainMenuMap;
+	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+	{
+		Loading->BeginTravel(FText::FromString(TEXT("메인 메뉴로 돌아가는 중...")), TargetMap, [WeakWorld, TargetMap]()
+		{
+			if (UWorld* World = WeakWorld.Get())
+			{
+				UGameplayStatics::OpenLevel(World, FName(*TargetMap), true);
+			}
+		});
+		return;
+	}
 	UGameplayStatics::OpenLevel(GetWorld(), FName(*MainMenuMap), true);
 }

@@ -11,12 +11,15 @@
 #include "Engine/World.h"
 #include "Items/VTTower.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/PackageName.h"
 #include "Misc/ScopeExit.h"
 #include "VTCreateRoomWidget.h"
 #include "VTFindRoomWidget.h"
 #include "VTGameMode.h"
 #include "VTGameState.h"
 #include "VTHUDWidget.h"
+#include "VTLoadingScreen.h"
+#include "VTLoadingSubsystem.h"
 #include "VTMainMenuWidget.h"
 #include "VTPauseMenuWidget.h"
 #include "VTPlayerController.h"
@@ -260,6 +263,41 @@ bool FVTReturnToRoomFlowTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Returned to WaitingForPlayers room after Result"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
 	TestNull(TEXT("Winner cleared on return to room"), GS->WinnerPlayerState.Get());
 	TestTrue(TEXT("Stray tower destroyed on return to room"), !IsValid(StrayTower) || StrayTower->IsActorBeingDestroyed());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTLoadingManifestTest, "VendingTower.UI.LoadingManifestAndWidget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTLoadingManifestTest::RunTest(const FString& Parameters)
+{
+	const TArray<FSoftObjectPath> MenuAssets = UVTLoadingSubsystem::GetManifestForMap(TEXT("L_MainMenu"));
+	const TArray<FSoftObjectPath> ArenaAssets = UVTLoadingSubsystem::GetManifestForMap(TEXT("L_Arena"));
+	TestTrue(TEXT("Menu manifest populated"), MenuAssets.Num() >= 10);
+	TestTrue(TEXT("Arena manifest includes menu + gameplay assets"), ArenaAssets.Num() > MenuAssets.Num() + 40);
+
+	// 모든 프리로드 경로의 패키지가 실제로 존재하는지 검증
+	for (const FSoftObjectPath& Path : ArenaAssets)
+	{
+		const FString PkgName = Path.GetLongPackageName();
+		TestTrue(FString::Printf(TEXT("Preload package exists: %s"), *PkgName), FPackageName::DoesPackageExist(PkgName));
+	}
+
+	// Slate 로딩 위젯 생성 + 진행률(0→100%) / 페이드 투명도 갱신 검증 (일반 + MoviePlayer 스레드 안전 모드)
+	for (const bool bMovieMode : { false, true })
+	{
+		TSharedRef<SVTLoadingScreen> Screen = SNew(SVTLoadingScreen)
+			.bForMoviePlayer(bMovieMode)
+			.InitialTitle(FText::FromString(TEXT("Vending Tower")))
+			.InitialStatus(FText::FromString(TEXT("불러오는 중...")));
+
+		Screen->UpdateVisuals(0.4f, 0.25f, FText::FromString(TEXT("UI · 에셋 불러오는 중...")), true, 0.5f);
+		TestTrue(TEXT("Opacity updated"), FMath::IsNearlyEqual(Screen->GetDisplayedOpacity(), 0.4f));
+		TestTrue(TEXT("Progress updated"), FMath::IsNearlyEqual(Screen->GetDisplayedProgress(), 0.25f));
+
+		Screen->UpdateVisuals(1.0f, 1.0f, FText::FromString(TEXT("준비 완료!")), true, 1.0f);
+		TestTrue(TEXT("Progress reaches 100%"), FMath::IsNearlyEqual(Screen->GetDisplayedProgress(), 1.0f));
+	}
 	return true;
 }
 

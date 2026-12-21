@@ -17,6 +17,7 @@
 #include "VTGameMode.h"
 #include "VTGameState.h"
 #include "VTHUDWidget.h"
+#include "VTLoadingSubsystem.h"
 #include "VTPauseMenuWidget.h"
 #include "VTResultWidget.h"
 #include "VTRoomWidget.h"
@@ -174,21 +175,38 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 		}
 		if (PrevPhase != NewPhase)
 		{
+			UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr;
 			switch (NewPhase)
 			{
 			case EVTMatchPhase::Explore:
+				if (Loading && PrevPhase == EVTMatchPhase::WaitingForPlayers)
+				{
+					Loading->BeginMatchStartTransition(FText::FromString(TEXT("매치 시작 준비 중...")));
+				}
 				VTAudio::Play2D(this, PrevPhase == EVTMatchPhase::WaitingForPlayers ? TEXT("SFX_VT_MatchFound") : TEXT("SFX_VT_PhaseChange"), 0.85f);
 				VTAudio::PlayBGM(this, TEXT("BGM_VT_Explore"), 0.24f);
 				break;
 			case EVTMatchPhase::Stack:
+				if (Loading)
+				{
+					Loading->TriggerCameraCutFade(0.28f);
+				}
 				VTAudio::Play2D(this, TEXT("SFX_VT_PhaseChange"), 0.85f);
 				VTAudio::PlayBGM(this, TEXT("BGM_VT_Stack"), 0.26f);
 				break;
 			case EVTMatchPhase::Fight:
+				if (Loading)
+				{
+					Loading->TriggerCameraCutFade(0.30f);
+				}
 				VTAudio::Play2D(this, TEXT("SFX_VT_PhaseChange"), 0.90f);
 				VTAudio::PlayBGM(this, TEXT("BGM_VT_Fight"), 0.24f);
 				break;
 			case EVTMatchPhase::WaitingForPlayers:
+				if (Loading && PrevPhase == EVTMatchPhase::Result)
+				{
+					Loading->TriggerCameraCutFade(0.34f);
+				}
 				VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.20f);
 				break;
 			case EVTMatchPhase::Result:
