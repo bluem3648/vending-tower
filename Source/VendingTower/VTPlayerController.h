@@ -51,6 +51,10 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientLeaveMatch();
 
+	/** 서버(탑)가 보낸 착지 판정을 받은 뒤 BP 연출용. HUD 글자는 이미 떠 있다 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "VT")
+	void ReceiveLandingGrade(EVTLandingGrade Grade);
+
 	/** GameState 가 부른다 */
 	void HandlePhaseChanged(EVTMatchPhase NewPhase);
 

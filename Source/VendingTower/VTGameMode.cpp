@@ -164,14 +164,24 @@ void AVTGameMode::SkipPhase()
 void AVTGameMode::StartExplore()
 {
 	TArray<APlayerController*> Players = GetMatchPlayers();
-	for (APlayerController* PC : Players)
+
+	// PlayerStart 를 이름순으로 한 명에 하나씩. 엔진 기본(FindPlayerStart)은 빈 자리 중 무작위라 둘이 겹칠 수 있다
+	TArray<APlayerStart*> Starts;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 	{
+		Starts.Add(*It);
+	}
+	Starts.Sort([](const APlayerStart& A, const APlayerStart& B) { return A.GetName() < B.GetName(); });
+
+	for (int32 Index = 0; Index < Players.Num(); ++Index)
+	{
+		APlayerController* PC = Players[Index];
 		if (AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>())
 		{
 			PS->ResetTower();
 		}
 
-		AActor* Start = FindPlayerStart(PC);
+		AActor* Start = Starts.IsValidIndex(Index) ? Starts[Index] : FindPlayerStart(PC);
 		const FVector Location = Start ? Start->GetActorLocation() : FVector(0, 0, 200);
 		const FRotator Rotation = Start ? Start->GetActorRotation() : FRotator::ZeroRotator;
 

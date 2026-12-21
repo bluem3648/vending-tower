@@ -11,6 +11,8 @@
 #include "VTGameState.h"
 #include "VTPlayerState.h"
 #include "VTTowerInfo.h"
+#include "Items/VTStackItem.h"
+#include "Items/VTTower.h"
 #include "VTWidgetUtils.h"
 
 #define LOCTEXT_NAMESPACE "VTHUD"
@@ -151,7 +153,15 @@ void UVTHUDWidget::Refresh()
 			float HP = -1.f;
 			float MaxHP = -1.f;
 			AActor* Tower = PS->Tower;
-			if (Tower && Tower->GetClass()->ImplementsInterface(UVTTowerInfo::StaticClass()))
+			if (const AVTTower* VTTower = Cast<AVTTower>(Tower))
+			{
+				if (const AVTStackItem* Top = VTTower->GetTopItem())
+				{
+					HP = Top->GetCurrentHP();
+					MaxHP = Top->GetMaxHP();
+				}
+			}
+			else if (Tower && Tower->GetClass()->ImplementsInterface(UVTTowerInfo::StaticClass()))
 			{
 				HP = IVTTowerInfo::Execute_GetTopItemHP(Tower);
 				MaxHP = IVTTowerInfo::Execute_GetTopItemMaxHP(Tower);

@@ -168,6 +168,7 @@ void AVTPlayerController::ShowLandingGrade(EVTLandingGrade Grade)
 void AVTPlayerController::ClientShowLandingGrade_Implementation(EVTLandingGrade Grade)
 {
 	ShowLandingGradeLocal(Grade);
+	ReceiveLandingGrade(Grade);
 }
 
 void AVTPlayerController::ShowLandingGradeLocal(EVTLandingGrade Grade)
