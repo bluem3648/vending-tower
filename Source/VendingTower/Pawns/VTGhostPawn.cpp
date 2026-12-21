@@ -19,6 +19,9 @@
 namespace
 {
     const FName BuildableTag(TEXT("Buildable"));
+    // room the tower needs above its anchor: no wall, prop or roof edge inside it
+    const FVector GhostTowerClearance(45.f, 45.f, 110.f);
+    constexpr float GhostTowerClearanceLift = 15.f;
     const FName ExploreBoundsTag(TEXT("VTExploreBounds"));
     const FName PreviewColorParameter(TEXT("Color"));
     constexpr double PreviewInterval = 0.1;
@@ -255,7 +258,12 @@ bool AVTGhostPawn::IsBuildableHit(const FHitResult& Hit) const
         && IsValid(Floor)
         && Floor->ActorHasTag(BuildableTag)
         && Hit.ImpactNormal.Z >= MinFloorNormalZ
-        && ExploreBounds.IsInsideOrOn(Hit.ImpactPoint);
+        && ExploreBounds.IsInsideOrOn(Hit.ImpactPoint)
+        && !GetWorld()->OverlapAnyTestByObjectType(
+            Hit.ImpactPoint + FVector(0.f, 0.f, GhostTowerClearanceLift + GhostTowerClearance.Z),
+            FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+            FCollisionShape::MakeBox(GhostTowerClearance),
+            FCollisionQueryParams(SCENE_QUERY_STAT(VTGhostClearance), false, this));   // overlapping a wall
 }
 
 bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const

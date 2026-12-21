@@ -254,12 +254,15 @@ void AVTVendingCharacter::MulticastSkill_Implementation(uint8 Skill, FVector_Net
             PlayArtAnim(ThrowAnim, false, ThrowRate);
             OneShotUntil = Now + ThrowAnim->GetPlayLength() / ThrowRate;
         }
-        AttackLockUntil = Now + Release + 0.1f;   // planted until the item leaves the hand
+        AttackLockUntil = Now + Release + 0.1f;   // feet planted until the item leaves the hand (turning is free)
         AttackMoveUntil = FMath::Max(OneShotUntil, AttackLockUntil);
+        ThrowReleaseAt = Now + Release;
         if (HasAuthority())
         {
+            // the owner sends the final aim at release; this is only the fallback if that never comes
             PendingThrowAim = AimPoint;
-            GetWorldTimerManager().SetTimer(ThrowTimer, this, &AVTVendingCharacter::SpawnThrownItem, Release, false);
+            bThrowPending = true;
+            GetWorldTimerManager().SetTimer(ThrowTimer, this, &AVTVendingCharacter::SpawnThrownItem, Release + 0.5f, false);
         }
     }
     else
@@ -299,7 +302,9 @@ void AVTVendingCharacter::MulticastSkill_Implementation(uint8 Skill, FVector_Net
 
 void AVTVendingCharacter::SpawnThrownItem()
 {
-    if (!HasAuthority() || bDead || IsKnockedDown()) return;
+    if (!HasAuthority() || !bThrowPending || bDead || IsKnockedDown()) return;
+    bThrowPending = false;
+    GetWorldTimerManager().ClearTimer(ThrowTimer);
     // pulled out of the vending machine and thrown from the right hand
     const FVector Start = GetMesh()->GetSocketLocation(HandSocket) + GetActorForwardVector() * 35.f;
     const FVector Dir = (PendingThrowAim - Start).GetSafeNormal();
@@ -411,6 +416,22 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
         }
     }
 
+    // throw wind-up: the body keeps following the crosshair until the item leaves the hand
+    if (ThrowReleaseAt > 0.0 && IsLocallyControlled())
+    {
+        const FVector Aim = GetAimPoint();
+        FaceAim(Aim);
+        if (Now >= ThrowReleaseAt)
+        {
+            ThrowReleaseAt = 0.0;
+            ServerReleaseThrow(Aim);
+        }
+    }
+    else if (Now >= ThrowReleaseAt)
+    {
+        ThrowReleaseAt = 0.0;
+    }
+
     if (bHookPulling)
     {
         const AActor* Target = HookTarget.Get();
@@ -471,10 +492,20 @@ void AVTVendingCharacter::CancelSkills()
 {
     EndDash();
     EndHook();
+    ThrowReleaseAt = 0.0;
     if (HasAuthority())
     {
+        bThrowPending = false;
         GetWorldTimerManager().ClearTimer(ThrowTimer);
     }
+}
+
+void AVTVendingCharacter::ServerReleaseThrow_Implementation(FVector_NetQuantize AimPoint)
+{
+    if (!bThrowPending || FVector(AimPoint).ContainsNaN()) return;
+    PendingThrowAim = AimPoint;
+    FaceAim(AimPoint);
+    SpawnThrownItem();
 }
 
 void AVTVendingCharacter::OnHookHit(const FVector& Point, AActor* Target)

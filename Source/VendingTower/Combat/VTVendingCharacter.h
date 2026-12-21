@@ -311,6 +311,8 @@ private:
     void MulticastEndDash();
     UFUNCTION(Server, Reliable)
     void ServerCancelHook();
+    UFUNCTION(Server, Reliable)
+    void ServerReleaseThrow(FVector_NetQuantize AimPoint);
     UFUNCTION(NetMulticast, Reliable)
     void MulticastHookState(bool bPull, FVector_NetQuantize Point, AActor* Target);
 
@@ -329,6 +331,8 @@ private:
     TObjectPtr<AActor> HookActor;
     FVector PendingThrowAim = FVector::ZeroVector;
     FTimerHandle ThrowTimer;
+    double ThrowReleaseAt = 0.0;   // owning client: keeps turning to the crosshair until then
+    bool bThrowPending = false;    // server: the item has not left the hand yet
     double NextDashTime = 0.0;
     double NextThrowTime = 0.0;
     double NextHookTime = 0.0;

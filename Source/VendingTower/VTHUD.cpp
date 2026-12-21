@@ -42,7 +42,7 @@ void AVTHUD::DrawHUD()
 
     const EVTMatchPhase Phase = GS->CurrentPhase;
     const bool bFight = Phase == EVTMatchPhase::Fight || Phase == EVTMatchPhase::Result;
-    const bool bTowers = bFight || Phase == EVTMatchPhase::Stack;
+    const bool bTowers = bFight;   // item HP only matters once the fight starts
     FVector ViewLocation;
     FRotator ViewRotation;
     PC->GetPlayerViewPoint(ViewLocation, ViewRotation);
