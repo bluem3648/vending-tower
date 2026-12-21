@@ -1,0 +1,383 @@
+#include "VTGameMode.h"
+
+#include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
+#include "GameFramework/SpectatorPawn.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
+#include "VTGameState.h"
+#include "VTPlayerController.h"
+#include "VTPlayerState.h"
+#include "VTTowerAnchorProvider.h"
+#include "VendingTower.h"
+
+AVTGameMode::AVTGameMode()
+{
+	GameStateClass = AVTGameState::StaticClass();
+	PlayerStateClass = AVTPlayerState::StaticClass();
+	PlayerControllerClass = AVTPlayerController::StaticClass();
+	// 단계마다 폰을 직접 만들어 빙의시키므로 기본 폰은 없다
+	DefaultPawnClass = nullptr;
+	SpectatorClass = ASpectatorPawn::StaticClass();
+}
+
+void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+
+	auto ReadOption = [&Options](const TCHAR* Key, float& Value)
+	{
+		if (UGameplayStatics::HasOption(Options, Key))
+		{
+			Value = FCString::Atof(*UGameplayStatics::ParseOption(Options, Key));
+		}
+	};
+	ReadOption(TEXT("Explore"), ExploreDuration);
+	ReadOption(TEXT("Stack"), StackDuration);
+	ReadOption(TEXT("Fight"), FightDuration);
+	ReadOption(TEXT("Result"), ResultDuration);
+
+	if (UGameplayStatics::HasOption(Options, TEXT("Players")))
+	{
+		PlayersToStart = FMath::Max(1, FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Players"))));
+	}
+}
+
+AVTGameState* AVTGameMode::GetVTGameState() const
+{
+	return GetGameState<AVTGameState>();
+}
+
+EVTMatchPhase AVTGameMode::GetCurrentPhase() const
+{
+	const AVTGameState* GS = GetVTGameState();
+	return GS ? GS->CurrentPhase : EVTMatchPhase::WaitingForPlayers;
+}
+
+TArray<APlayerController*> AVTGameMode::GetMatchPlayers() const
+{
+	TArray<APlayerController*> Players;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PC = It->Get())
+		{
+			if (PC->PlayerState && !PC->PlayerState->IsOnlyASpectator())
+			{
+				Players.Add(PC);
+			}
+		}
+	}
+	return Players;
+}
+
+// ---------------------------------------------------------------- 입장·퇴장
+
+void AVTGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
+{
+	// 기본 동작(바로 폰 스폰)을 막는다. 두 명이 모이면 StartExplore 에서 폰을 준다.
+	// 그동안은 관전 카메라로 둔다.
+	if (NewPlayer)
+	{
+		NewPlayer->ChangeState(NAME_Spectating);
+		NewPlayer->ClientGotoState(NAME_Spectating);
+	}
+}
+
+void AVTGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+
+	const int32 Count = GetMatchPlayers().Num();
+	UE_LOG(LogVendingTower, Log, TEXT("[Match] 입장: %s (%d/%d)"),
+		NewPlayer && NewPlayer->PlayerState ? *NewPlayer->PlayerState->GetPlayerName() : TEXT("?"), Count, PlayersToStart);
+
+	if (!bMatchStarted && Count >= PlayersToStart)
+	{
+		bMatchStarted = true;
+		// 접속 직후 클라이언트가 레벨을 다 불러올 시간을 조금 준다
+		GetWorldTimerManager().SetTimer(PhaseTimer, this, &AVTGameMode::StartExplore, 1.0f, false);
+	}
+}
+
+void AVTGameMode::Logout(AController* Exiting)
+{
+	APlayerState* Leaving = Exiting ? Exiting->PlayerState : nullptr;
+	Super::Logout(Exiting);
+
+	const EVTMatchPhase Phase = GetCurrentPhase();
+	UE_LOG(LogVendingTower, Log, TEXT("[Match] 퇴장: %s (단계 %s)"),
+		Leaving ? *Leaving->GetPlayerName() : TEXT("?"), *UEnum::GetValueAsString(Phase));
+
+	if (!bMatchStarted || Phase == EVTMatchPhase::Result)
+	{
+		return;
+	}
+
+	// 판 도중에 나가면 남은 사람이 이긴다
+	APlayerState* Remaining = nullptr;
+	for (APlayerController* PC : GetMatchPlayers())
+	{
+		if (PC != Exiting && PC->PlayerState != Leaving)
+		{
+			Remaining = PC->PlayerState;
+			break;
+		}
+	}
+	EnterResult(Remaining);
+}
+
+// ---------------------------------------------------------------- 단계
+
+void AVTGameMode::SetPhase(EVTMatchPhase Phase, float Duration, void (AVTGameMode::*Next)())
+{
+	if (AVTGameState* GS = GetVTGameState())
+	{
+		GS->SetPhase(Phase, Duration);
+	}
+
+	PendingNext = Next;
+	GetWorldTimerManager().ClearTimer(PhaseTimer);
+	if (Next)
+	{
+		GetWorldTimerManager().SetTimer(PhaseTimer, FTimerDelegate::CreateUObject(this, Next), FMath::Max(Duration, 0.01f), false);
+	}
+}
+
+void AVTGameMode::SkipPhase()
+{
+	if (PendingNext)
+	{
+		GetWorldTimerManager().ClearTimer(PhaseTimer);
+		(this->*PendingNext)();
+	}
+}
+
+void AVTGameMode::StartExplore()
+{
+	TArray<APlayerController*> Players = GetMatchPlayers();
+	for (APlayerController* PC : Players)
+	{
+		if (AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>())
+		{
+			PS->ResetTower();
+		}
+
+		AActor* Start = FindPlayerStart(PC);
+		const FVector Location = Start ? Start->GetActorLocation() : FVector(0, 0, 200);
+		const FRotator Rotation = Start ? Start->GetActorRotation() : FRotator::ZeroRotator;
+
+		const TSubclassOf<APawn> Class = GhostPawnClass ? GhostPawnClass : TSubclassOf<APawn>(ASpectatorPawn::StaticClass());
+		if (APawn* Ghost = SwapPawn(PC, Class, Location + FVector(0, 0, 200), Rotation))
+		{
+			// 탐색 단계에서는 상대 고스트가 보이지 않는다 (탑 위치가 숨겨진 정보)
+			Ghost->bOnlyRelevantToOwner = true;
+		}
+	}
+
+	if (AVTGameState* GS = GetVTGameState())
+	{
+		GS->WinnerPlayerState = nullptr;
+	}
+	SetPhase(EVTMatchPhase::Explore, ExploreDuration, &AVTGameMode::StartStack);
+}
+
+void AVTGameMode::StartStack()
+{
+	for (APlayerController* PC : GetMatchPlayers())
+	{
+		AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
+		APawn* Ghost = PC->GetPawn();
+
+		// ① 고스트가 고른 탑 위치
+		const FVector Anchor = QueryTowerAnchor(Ghost);
+
+		// ② 그 위치에 탑을 만든다 (Owner = 그 플레이어)
+		AActor* Tower = nullptr;
+		if (TowerClass)
+		{
+			FActorSpawnParameters Params;
+			Params.Owner = PC;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Tower = GetWorld()->SpawnActor<AActor>(TowerClass, Anchor, FRotator::ZeroRotator, Params);
+		}
+
+		// ③ PlayerState 에 기록
+		if (PS)
+		{
+			PS->Tower = Tower;
+			PS->TowerAnchor = Anchor;
+			PS->ForceNetUpdate();
+		}
+
+		// ④⑤ 고스트를 지우고 탑 위에 크레인
+		const TSubclassOf<APawn> Class = CranePawnClass ? CranePawnClass : TSubclassOf<APawn>(ASpectatorPawn::StaticClass());
+		const FRotator LookDown(-60.f, Ghost ? Ghost->GetActorRotation().Yaw : 0.f, 0.f);
+		SwapPawn(PC, Class, Anchor + FVector(0, 0, CraneHeightAboveTower), CranePawnClass ? FRotator::ZeroRotator : LookDown);
+
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] %s 탑 위치 %s"), PS ? *PS->GetPlayerName() : TEXT("?"), *Anchor.ToCompactString());
+	}
+
+	SetPhase(EVTMatchPhase::Stack, StackDuration, &AVTGameMode::StartFight);
+}
+
+void AVTGameMode::StartFight()
+{
+	for (APlayerController* PC : GetMatchPlayers())
+	{
+		const AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
+		const FVector Anchor = PS ? PS->TowerAnchor : FVector::ZeroVector;
+
+		// 자기 탑에서 3m 옆, 탑을 바라보게
+		const FVector Offset(-CharacterOffsetFromTower, 0.f, 0.f);
+		const FVector Location = Anchor + Offset + FVector(0, 0, 120);
+		const FRotator Rotation = (-Offset).Rotation();
+
+		if (CharacterClass)
+		{
+			SwapPawn(PC, CharacterClass, Location, Rotation);
+		}
+		else
+		{
+			UE_LOG(LogVendingTower, Warning, TEXT("[Match] CharacterClass 가 비어 있습니다. BP_VT_GameMode 에서 지정하세요"));
+		}
+	}
+
+	SetPhase(EVTMatchPhase::Fight, FightDuration, &AVTGameMode::StartResult);
+}
+
+void AVTGameMode::StartResult()
+{
+	EnterResult(nullptr);
+}
+
+void AVTGameMode::EnterResult(APlayerState* ForcedWinner)
+{
+	AVTGameState* GS = GetVTGameState();
+	if (!GS || GS->CurrentPhase == EVTMatchPhase::Result)
+	{
+		return;
+	}
+
+	APlayerState* Winner = ForcedWinner;
+	if (!Winner)
+	{
+		// 탑 높이 비교. 같으면 무승부(None) — 동점 규칙은 기획 미정
+		const AVTPlayerState* Best = nullptr;
+		bool bTie = false;
+		for (APlayerState* PSBase : GS->PlayerArray)
+		{
+			const AVTPlayerState* PS = Cast<AVTPlayerState>(PSBase);
+			if (!PS || PS->IsOnlyASpectator())
+			{
+				continue;
+			}
+			if (!Best || PS->TowerHeight > Best->TowerHeight)
+			{
+				Best = PS;
+				bTie = false;
+			}
+			else if (FMath::IsNearlyEqual(PS->TowerHeight, Best->TowerHeight))
+			{
+				bTie = true;
+			}
+		}
+		Winner = bTie ? nullptr : const_cast<AVTPlayerState*>(Best);
+	}
+
+	GS->WinnerPlayerState = Winner;
+	UE_LOG(LogVendingTower, Log, TEXT("[Match] 결과: %s"), Winner ? *FString::Printf(TEXT("%s 승리"), *Winner->GetPlayerName()) : TEXT("무승부"));
+
+	SetPhase(EVTMatchPhase::Result, ResultDuration, &AVTGameMode::FinishMatch);
+}
+
+void AVTGameMode::FinishMatch()
+{
+	PendingNext = nullptr;
+
+	// 클라이언트를 먼저 보내고, 방장(리슨 서버)은 조금 뒤에 나간다
+	APlayerController* HostPC = nullptr;
+	for (APlayerController* PC : GetMatchPlayers())
+	{
+		AVTPlayerController* VTPC = Cast<AVTPlayerController>(PC);
+		if (!VTPC)
+		{
+			continue;
+		}
+		if (VTPC->IsLocalController())
+		{
+			HostPC = VTPC;
+		}
+		else
+		{
+			VTPC->ClientLeaveMatch();
+		}
+	}
+
+	if (AVTPlayerController* Host = Cast<AVTPlayerController>(HostPC))
+	{
+		FTimerHandle Handle;
+		GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(Host, [Host]() { Host->ClientLeaveMatch(); }), 0.5f, false);
+	}
+}
+
+// ---------------------------------------------------------------- 도우미
+
+APawn* AVTGameMode::SwapPawn(APlayerController* PC, TSubclassOf<APawn> Class, const FVector& Location, const FRotator& Rotation)
+{
+	if (!PC || !Class)
+	{
+		return nullptr;
+	}
+
+	if (APawn* Old = PC->GetPawn())
+	{
+		PC->UnPossess();
+		Old->Destroy();
+	}
+
+	FActorSpawnParameters Params;
+	Params.Owner = PC;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+	APawn* NewPawn = GetWorld()->SpawnActor<APawn>(Class, Location, Rotation, Params);
+	if (!NewPawn)
+	{
+		UE_LOG(LogVendingTower, Warning, TEXT("[Match] %s 폰을 만들지 못했습니다"), *GetNameSafe(Class));
+		return nullptr;
+	}
+
+	if (PC->IsInState(NAME_Spectating))
+	{
+		PC->ChangeState(NAME_Playing);
+		PC->ClientGotoState(NAME_Playing);
+	}
+	PC->Possess(NewPawn);
+	PC->ClientSetRotation(Rotation, true);
+	return NewPawn;
+}
+
+FVector AVTGameMode::QueryTowerAnchor(APawn* Ghost) const
+{
+	if (!Ghost)
+	{
+		return FVector::ZeroVector;
+	}
+	if (Ghost->GetClass()->ImplementsInterface(UVTTowerAnchorProvider::StaticClass()))
+	{
+		return IVTTowerAnchorProvider::Execute_GetTowerAnchor(Ghost);
+	}
+	return ProjectToGround(Ghost->GetActorLocation(), Ghost);
+}
+
+FVector AVTGameMode::ProjectToGround(const FVector& Location, const AActor* Ignore) const
+{
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(VTTowerAnchor), false, Ignore);
+	const FVector End = Location - FVector(0, 0, 100000.f);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Location, End, ECC_WorldStatic, Params))
+	{
+		return Hit.ImpactPoint;
+	}
+	return FVector(Location.X, Location.Y, 0.f);
+}
