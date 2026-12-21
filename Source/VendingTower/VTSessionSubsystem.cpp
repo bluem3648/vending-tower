@@ -495,6 +495,9 @@ void UVTSessionSubsystem::FindMatches()
 	LastSearch->bIsLanQuery = !IsUsingSteam();
 	LastSearch->MaxSearchResults = 100; // 480 은 남의 방이 많이 섞이므로 넉넉히
 	LastSearch->QuerySettings.Set(SEARCH_LOBBIES, true, EOnlineComparisonOp::Equals);
+	// 스팀이 서버에서 우리 게임 방만 골라 주게 한다. 480(Spacewar)은 남의 로비가 수천 개라
+	// 받아 온 뒤에 거르면 스팀이 잘라 주는 결과(약 50개) 밖으로 우리 방이 밀려 목록에서 사라진다.
+	LastSearch->QuerySettings.Set(GameKey, GameValue, EOnlineComparisonOp::Equals);
 
 	if (FindHandle.IsValid())
 	{
