@@ -113,7 +113,7 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
     };
     UStaticMeshComponent* Near = SpawnMesh(FVector(-320.0, 0.0, 35.0));
     UStaticMeshComponent* Far = SpawnMesh(FVector(-200.0, 0.0, 26.0));
-    UStaticMeshComponent* AimOnly = SpawnMesh(FVector(-100.0, 48.0, 18.0));
+    UStaticMeshComponent* AimOnly = SpawnMesh(FVector(-100.0, 60.0, 18.0));   // on the aim ray, clear of the wider support sweep
     UStaticMeshComponent* Unrelated = SpawnMesh(FVector(-200.0, -100.0, 26.0));
     UStaticMeshComponent* Behind = SpawnMesh(FVector(100.0, 0.0, 10.0));
     UStaticMeshComponent* Prop = SpawnMesh(FVector(-245.0, 0.0, 30.0));

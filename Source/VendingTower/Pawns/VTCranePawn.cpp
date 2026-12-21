@@ -222,10 +222,13 @@ void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
             Floor = Below.GetActor();
         }
     }
+    // a fat sweep rather than a thin line, so things that only cover part of the tower or the crane are cleared too
+    constexpr float ClearRadius = 45.f;
     const auto TraceTo = [&](const FVector& Target)
     {
         TArray<FHitResult> Hits;
-        World->LineTraceMultiByObjectType(Hits, ViewLocation, Target, FCollisionObjectQueryParams::AllObjects, Params);
+        World->SweepMultiByObjectType(Hits, ViewLocation, Target, FQuat::Identity, FCollisionObjectQueryParams::AllObjects,
+            FCollisionShape::MakeSphere(ClearRadius), Params);
         TSet<FName> ArenaSurfaces;
         for (const FHitResult& Hit : Hits)
         {
@@ -254,7 +257,7 @@ void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
             for (const UMeshComponent* Mesh : Meshes)
             {
                 if (Mesh->IsRegistered() && Mesh->IsVisible()
-                    && FMath::LineBoxIntersection(Mesh->Bounds.GetBox(), ViewLocation, Target, Target - ViewLocation))
+                    && FMath::LineBoxIntersection(Mesh->Bounds.GetBox().ExpandBy(ClearRadius), ViewLocation, Target, Target - ViewLocation))
                 {
                     HiddenComponents.Add(Mesh->GetPrimitiveSceneId());
                 }
@@ -281,7 +284,7 @@ void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
             const FBox Bounds = Mesh->Bounds.GetBox();
             const FVector Extent = Bounds.GetExtent();
             if ((bMergedArenaSurface || Extent.Z > FMath::Min(Extent.X, Extent.Y) * 0.1)
-                && FMath::LineBoxIntersection(Bounds, ViewLocation, Target, Target - ViewLocation))
+                && FMath::LineBoxIntersection(bMergedArenaSurface ? Bounds : Bounds.ExpandBy(ClearRadius), ViewLocation, Target, Target - ViewLocation))
             {
                 HiddenComponents.Add(Mesh->GetPrimitiveSceneId());
             }
@@ -292,6 +295,12 @@ void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
     if (bCanDrop && !Aim.Equals(Support))
     {
         TraceTo(Aim);
+    }
+    // the bottom of the tower and the can hanging from the crane must show as well
+    TraceTo(TowerLocation + FVector(0.0, 0.0, ClearRadius + 10.0));
+    if (HangingItem && HangingItem->IsVisible())
+    {
+        TraceTo(HangingItem->GetComponentLocation());
     }
 }
 

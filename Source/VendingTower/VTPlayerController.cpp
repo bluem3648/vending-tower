@@ -41,6 +41,10 @@ bool AVTPlayerController::HasHitTower(const AActor* Tower) const
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Pawns/VTCranePawn.h"
+#include "Items/VTTower.h"
+#include "Items/VTStackItem.h"
+#include "VTPlayerState.h"
+#include "EngineUtils.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
@@ -64,6 +68,50 @@ void AVTPlayerController::UpdateHiddenComponents(const FVector& ViewLocation,
 	if (GetLocalPlayer() && GameplayPhase == EVTMatchPhase::Stack && Crane && GetViewTarget() == Crane)
 	{
 		Crane->AppendDropOccluders(ViewLocation, HiddenComponents);
+	}
+
+	// while stacking, nobody sees anyone else's tower, the cans on it or in the air, or their crane;
+	// it all shows again when the fight starts
+	if (GetLocalPlayer() && GameplayPhase == EVTMatchPhase::Stack)
+	{
+		const AVTPlayerState* MyState = GetPlayerState<AVTPlayerState>();
+		const AActor* MyTower = MyState ? MyState->Tower.Get() : nullptr;
+		const auto HideActor = [&HiddenComponents](const AActor* Actor)
+		{
+			TInlineComponentArray<UPrimitiveComponent*> Prims;
+			Actor->GetComponents(Prims);
+			for (const UPrimitiveComponent* Prim : Prims)
+			{
+				if (Prim->IsRegistered())
+				{
+					HiddenComponents.Add(Prim->GetPrimitiveSceneId());
+				}
+			}
+		};
+		for (TActorIterator<AVTTower> It(GetWorld()); It; ++It)
+		{
+			if (*It == MyTower || It->GetOwner() == this)
+			{
+				continue;
+			}
+			HideActor(*It);
+		}
+		// cans on someone else's tower or falling onto it (spawned with that tower as owner, also on clients)
+		for (TActorIterator<AVTStackItem> It(GetWorld()); It; ++It)
+		{
+			const AActor* ItemTower = It->GetOwner();
+			if (ItemTower && ItemTower != MyTower && ItemTower->GetOwner() != this)
+			{
+				HideActor(*It);
+			}
+		}
+		for (TActorIterator<AVTCranePawn> It(GetWorld()); It; ++It)
+		{
+			if (*It != GetPawn())
+			{
+				HideActor(*It);
+			}
+		}
 	}
 }
 
