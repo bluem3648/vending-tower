@@ -53,6 +53,7 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
     Movement->MaxWalkSpeed = 500.f;
     BaseWalkSpeed = Movement->MaxWalkSpeed;
     Movement->JumpZVelocity = 315.f;
+    JumpMaxCount = 2;   // double jump
     Movement->AirControl = 0.35f;
 
     GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -90.f));
@@ -113,6 +114,7 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
     JumpLandAnim = LoadAnim(TEXT("A_VT_JumpLand"));
     KickAnim = LoadAnim(TEXT("A_VT_Kick"));
     GuardAnim = LoadAnim(TEXT("A_VT_Guard"));
+    GuardWalkAnim = LoadAnim(TEXT("A_VT_GuardWalk"));
     HitReactAnim = LoadAnim(TEXT("A_VT_HitImpact"));
     if (!HitReactAnim)
     {
@@ -755,7 +757,18 @@ void AVTVendingCharacter::UpdateArtAnim()
 
     if (!bResult && bIsGuarding && GuardAnim)
     {
-        PlayArtAnim(GuardAnim.Get(), true);
+        // Moving while guarding: walk legs with guard arms (A_VT_GuardWalk).
+        const float GuardSpeed = GetVelocity().Size2D();
+        if (GuardWalkAnim && GuardSpeed > 30.f && !bFalling)
+        {
+            const float GuardRate = FMath::Clamp(GuardSpeed / 190.f, 0.55f, 1.35f);
+            PlayArtAnim(GuardWalkAnim.Get(), true, GuardRate);
+            GetMesh()->SetPlayRate(GuardRate);
+        }
+        else
+        {
+            PlayArtAnim(GuardAnim.Get(), true);
+        }
         return;
     }
 
@@ -773,7 +786,9 @@ void AVTVendingCharacter::UpdateArtAnim()
             const float Progress = FMath::Clamp((JumpSpeed - GetVelocity().Z) / (2.f * JumpSpeed), 0.0, 1.0);
             const float Position = Progress * JumpAirAnim->GetPlayLength();
             // Keep the pose at the end of long falls and avoid rewinding on network corrections.
-            GetMesh()->SetPosition(FMath::Max(GetMesh()->GetPosition(), Position), false);
+            // A new (double) jump restarts the clip; otherwise never rewind.
+            const bool bJustJumped = GetVelocity().Z > JumpSpeed * 0.9f;
+            GetMesh()->SetPosition(bJustJumped ? Position : FMath::Max(GetMesh()->GetPosition(), Position), false);
         }
         else
         {

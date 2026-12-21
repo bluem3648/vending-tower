@@ -102,6 +102,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLandAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> KickAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> GuardAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> GuardWalkAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> HitReactAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> VictoryAnim;
 

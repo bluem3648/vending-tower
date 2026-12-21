@@ -92,7 +92,6 @@ void AVTPlayerController::PostInitializeComponents()
 		{
 			Context->MapKey(JumpAction, EKeys::SpaceBar);
 			Context->MapKey(PunchAction, EKeys::LeftMouseButton);
-			Context->MapKey(KickAction, EKeys::F);
 			Context->MapKey(GuardAction, EKeys::RightMouseButton);
 		}
 	}

@@ -33,6 +33,7 @@ FROZEN_BONES = {"Spine02", "Spine01", "Spine", "neck", "Head", "headfront", "hea
 CLIP_NAMES = {
     "Idle": "A_VT_Idle",
     "Casual_Walk_inplace": "A_VT_Walk",
+    "run_fast_2_inplace": "A_VT_Run",          # Meshy 658 Run Fast 2 (in place)
     "Regular_Jump": "A_VT_Jump",
     "Right_Jab_from_Guard": "A_VT_Punch",
     "Boxing_Guard_Right_Straight_Kick": "A_VT_Kick",
@@ -43,7 +44,7 @@ CLIP_NAMES = {
     "Spartan_Kick": "SRC_Spartan",
     "Lunge_Spin_Kick": "SRC_SpinKick",
 }
-ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx"]
+ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx", "run_fast.fbx"]
 
 # Left-click combo: (clip, source, source frames or None = trim automatically, striking bone, in place).
 # Every step is cut where the move leaves / returns to the boxing guard, and its first and
@@ -110,7 +111,7 @@ for fname in ANIM_FILES:
     for o in set(bpy.data.objects) - before:
         bpy.data.objects.remove(o, do_unlink=True)
     for act in list(set(bpy.data.actions) - before_acts):
-        key = act.name.split("|")[-1].split(".")[0]
+        key = [p for p in act.name.split("|") if not p.startswith("_")][-1].split(".")[0]
         if key in CLIP_NAMES and CLIP_NAMES[key] not in actions:
             actions[CLIP_NAMES[key]] = act
         else:
@@ -565,6 +566,18 @@ log("guard inside box %", inside_box_report(), "box", {k: round(v, 2) for k, v i
 guard_pose = {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
 actions["A_VT_Guard"] = write_action("A_VT_Guard", [guard_pose] * 30)
 clip_ranges["A_VT_Guard"] = (1, 30)
+# guard while moving: the walk cycle with the guard arms (single-node playback, so the split is baked in)
+_w = actions["A_VT_Walk"]
+_r = clip_ranges.get("A_VT_Walk") or tuple(int(v) for v in _w.frame_range)
+_gw = []
+for _f in range(_r[0], _r[1] + 1):
+    _p = sample(_w, _f)
+    for _bn in ARM_BONES:
+        _p[_bn] = guard_pose[_bn]
+    _gw.append(_p)
+actions["A_VT_GuardWalk"] = write_action("A_VT_GuardWalk", _gw)
+clip_ranges["A_VT_GuardWalk"] = (1, len(_gw))
+log("guard walk frames", len(_gw), "walk range", _r)
 
 
 # ---------------------------------------------------------------- hit frames
