@@ -1,7 +1,7 @@
 # 전투 Blueprint 연결
 
 1. `Content/VendingTower/Characters/`에 `BP_VT_VendingCharacter`를 만들고 부모를 `AVTVendingCharacter`로 지정한다. GameMode에서 Fight 단계에 사용할 캐릭터로 지정한다. GameState가 Result를 전달하면 이동과 전투 입력이 차단된다.
-2. `BP_VT_PlayerController`의 `VT | Input`에서 Move, Look, Mouse Look, Jump에 템플릿 입력 액션을 지정한다. Punch, Kick에 Digital 타입 `IA_VT_Punch`, `IA_VT_Kick`을 지정한다. `Phase Mappings`의 Fight에 `IMC_VT_Fight`를 넣어 WASD, 마우스, Space, 마우스 좌클릭(펀치), 우클릭(발차기)을 연결한다. Move와 Look 계열 값은 Axis2D다. 복제한 BP에서 작업하는 경우 기존 입력 이벤트와 BeginPlay의 매핑 추가를 제거한다.
+2. Fight의 기본 입력 매핑은 C++에서 생성한다. 커스텀 `IMC_VT_Fight`를 쓰는 경우 `BP_VT_PlayerController`의 `VT | Input`에서 해당 컨텍스트의 액션을 지정하고, `Phase Mappings`의 Fight에 컨텍스트를 넣는다. 기본 키는 WASD(이동), 마우스(시점), Space(점프), 좌클릭(콤보), F(독립 발차기), 우클릭 길게 누르기(가드)다. Move와 Look 계열 값은 Axis2D, Punch·Kick·Guard는 Digital이다. 복제한 BP에서 작업하는 경우 기존 입력 이벤트와 BeginPlay의 매핑 추가를 제거한다.
 3. 기본 큐브는 충돌 없이 180cm 높이로 표시된다. 자판기 스켈레탈 메시를 지정하면 `PlaceholderMesh`의 Visible을 끈다. 스켈레탈 메시의 기본 위치는 캡슐 바닥이며 정면은 +X다. 마네킹을 임시로 쓰면 필요에 따라 메시 회전을 보정한다. 공격 방향은 이동으로 회전한 캐릭터 몸통의 수평 정면이다.
 4. AnimBP에서 걷기와 점프의 출력 뒤에 `DefaultSlot`을 연결하고 `AM_VT_Punch`, `AM_VT_Kick`도 같은 슬롯을 쓴다. BP의 `VT | Combat`에서 각 공격의 Montage에 연결한다. 몽타주 Notify 트랙에서 C++ 노티파이 `AN_VT_Hit`를 추가하여 지정된 타격 프레임에 놓는다. 타격은 해당 서버 몽타주 인스턴스에서 한 번만 처리한다. 서버 오프스크린 노티파이가 진행되도록 Mesh의 Visibility Based Anim Tick Option을 `Always Tick Pose`로 유지하고, 이동은 CharacterMovement가 담당하도록 인플레이스 애니메이션을 사용한다.
 
