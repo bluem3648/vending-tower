@@ -21,11 +21,11 @@
 
 namespace
 {
-    const FName BuildableTag(TEXT("Buildable"));
+    const FName CraneBuildableTag(TEXT("Buildable"));
 
     bool CanHideCraneOccluder(const AActor* Actor, const AVTTower* Tower)
     {
-        return IsValid(Actor) && !Actor->IsHidden() && !Actor->ActorHasTag(BuildableTag)
+        return IsValid(Actor) && !Actor->IsHidden() && !Actor->ActorHasTag(CraneBuildableTag)
             && Actor != Tower && Actor->GetOwner() != Tower;
     }
 
