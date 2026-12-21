@@ -369,6 +369,40 @@ if STEPS & {"arena", "arena_art"}:
         if missing_props:
             raise RuntimeError("Missing Arena prop exports: " + ", ".join(sorted(missing_props)))
 
+if "fx" in STEPS:
+    # Comic hit stickers (Art/Source/FX/HitPopups, used by AVTHitPopup): unlit translucent card, drawn over everything.
+    FX = "/Game/VendingTower/FX"
+    for n in ("Pow", "Bam", "Wham", "Kaboom"):
+        t = texture(os.path.join(ART, "FX", "HitPopups", "T_VT_Hit_%s.png" % n), FX, "T_VT_Hit_" + n)
+        t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+        eal.save_loaded_asset(t)
+    mpath = FX + "/M_VT_HitPopup"
+    if eal.does_asset_exist(mpath):
+        eal.delete_asset(mpath)
+    m = asset(mpath, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("disable_depth_test", True)
+    tx = mel.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, 0)
+    tx.set_editor_property("parameter_name", "Tex")
+    tx.set_editor_property("texture", unreal.load_asset(FX + "/T_VT_Hit_Pow"))
+    fd = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 300)
+    fd.set_editor_property("parameter_name", "Fade")
+    fd.set_editor_property("default_value", 1.0)
+    mul = mel.create_material_expression(m, unreal.MaterialExpressionMultiply, -350, 200)
+    mel.connect_material_expressions(tx, "A", mul, "A")
+    mel.connect_material_expressions(fd, "", mul, "B")
+    mel.connect_material_property(tx, "RGB", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    # which way the engine plane's texture reads: logged so AVTHitPopup faces it right
+    plane = unreal.load_asset("/Engine/BasicShapes/Plane")
+    sec = unreal.ProceduralMeshLibrary.get_section_from_static_mesh(plane, 0, 0)
+    log("fx plane verts/uvs", [(round(v.x), round(v.y), round(v.z)) for v in sec[0][:4]], [(round(u.x, 2), round(u.y, 2)) for u in sec[3][:4]])
+    log("fx done")
+
 if "arena" in STEPS:
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)

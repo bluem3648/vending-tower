@@ -1,5 +1,6 @@
 #include "VTVendingCharacter.h"
 #include "VTAnimNotify_Hit.h"
+#include "VTHitPopup.h"
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "../Items/VTStackItem.h"
@@ -50,7 +51,7 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
     UCharacterMovementComponent* Movement = GetCharacterMovement();
     Movement->bOrientRotationToMovement = true;
     Movement->RotationRate = FRotator(0.f, 500.f, 0.f);
-    Movement->MaxWalkSpeed = 500.f;
+    Movement->MaxWalkSpeed = 680.f;
     BaseWalkSpeed = Movement->MaxWalkSpeed;
     Movement->JumpZVelocity = 540.f;   // ~1.5m, ~2.9m with the double jump (container tops)
     JumpMaxCount = 2;   // double jump
@@ -128,10 +129,10 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
             ComboAnims.Add(Anim);
         }
     }
-    // 문서 03: 콤보 타격 0.37 / 0.43 / 0.30 / 0.53초, 발차기 0.80초
-    ComboHitTimes = { 0.37f, 0.43f, 0.30f, 0.53f };
+    // Impact frames measured on the clips (hand/foot furthest out): jab, hook, front kick, spin kick.
+    ComboHitTimes = { 0.30f, 0.43f, 0.30f, 0.57f };
     Punch.Cooldown = 0.35f;
-    Kick.HitTime = 0.8f;
+    Kick.HitTime = 0.67f;
 
     Kick.Cooldown = 1.2f;
     Kick.Damage = 20.f;
@@ -599,6 +600,8 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                 const float Scale = Opponent->bIsGuarding ? Opponent->GuardKnockbackScale : 1.f;
                 Opponent->LaunchCharacter((Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp) * Scale,
                     true, true);
+                const bool bHeavy = &Attack == &Kick || ComboStage + 1 == ComboAnims.Num();
+                const float Stop = Opponent->bIsGuarding ? GuardHitStopDuration : (bHeavy ? HeavyHitStopDuration : HitStopDuration);
                 if (Opponent->bIsGuarding)
                 {
                     Opponent->MulticastGuardBlock();
@@ -608,6 +611,8 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                     const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;
                     Opponent->MulticastHitReact(Impact);
                 }
+                Opponent->MulticastHitStop(Stop);
+                MulticastHitStop(Stop);
             }
         }
     }
@@ -681,14 +686,41 @@ void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize I
     if (HitReactAnim)
     {
         CurrentArtAnim = nullptr;
-        PlayArtAnim(HitReactAnim, false, HitReactAnim->GetPlayLength() / HitStunDuration);
+        // start on the flinch so the hit stop freezes a readable pose
+        PlayArtAnim(HitReactAnim, false, HitReactAnim->GetPlayLength() / HitStunDuration, HitReactAnim->GetPlayLength() * 0.2f);
     }
 
     if (GetNetMode() != NM_DedicatedServer)
     {
         HitFlash->SetWorldLocation(ImpactLocation);
         HitFlash->SetIntensity(HitFlashIntensity);
+        AVTHitPopup::Spawn(this, ImpactLocation);
     }
+}
+
+void AVTVendingCharacter::MulticastHitStop_Implementation(float Duration)
+{
+    if (!FMath::IsFinite(Duration) || Duration <= 0.f) return;
+    const double Now = GetWorld()->GetTimeSeconds();
+    const bool bAlreadyStopped = GetWorldTimerManager().IsTimerActive(HitStopTimer);
+    const double Add = bAlreadyStopped ? FMath::Max(0.0, Now + Duration - (Now + GetWorldTimerManager().GetTimerRemaining(HitStopTimer))) : Duration;
+    // timed states run on world time: push them back by the frozen time
+    if (HitStunUntil > Now) HitStunUntil += Add;
+    if (OneShotUntil > Now) OneShotUntil += Add;
+    if (AttackMoveUntil > Now) AttackMoveUntil += Add;
+    if (LastPunchTime > 0.0) LastPunchTime += Add;
+    if (HasAuthority())
+    {
+        if (NextPunchTime > Now) NextPunchTime += Add;
+        if (NextKickTime > Now) NextKickTime += Add;
+    }
+    CustomTimeDilation = 0.02f;
+    GetWorldTimerManager().SetTimer(HitStopTimer, this, &AVTVendingCharacter::EndHitStop, Duration, false);
+}
+
+void AVTVendingCharacter::EndHitStop()
+{
+    CustomTimeDilation = 1.f;
 }
 
 void AVTVendingCharacter::OnJumped_Implementation()

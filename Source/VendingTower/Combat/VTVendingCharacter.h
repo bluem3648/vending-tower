@@ -135,6 +135,14 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
     float AttackSpeedScale = 0.35f;
 
+    // Freeze on a clean hit; the last combo hit and the kick freeze longer. Guarded hits freeze briefly.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float HitStopDuration = 0.11f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float HeavyHitStopDuration = 0.18f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float GuardHitStopDuration = 0.06f;
+
     /** 가드 중 피격 시 넉백 비율 */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
     float GuardKnockbackScale = 0.25f;
@@ -169,6 +177,12 @@ private:
 
     UFUNCTION(NetMulticast, Unreliable)
     void MulticastGuardBlock();
+
+    // Hit stop: freeze this character for a moment at the impact (attacker and target both).
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastHitStop(float Duration);
+    void EndHitStop();
+    FTimerHandle HitStopTimer;
 
     UFUNCTION()
     void OnRep_IsGuarding();
