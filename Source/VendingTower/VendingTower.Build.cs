@@ -18,6 +18,7 @@ public class VendingTower : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] {
+			"MoviePlayer",          // 맵 로드 중 네이티브 로딩 화면 유지
 			"OnlineSubsystem",      // Steam 세션 생성·검색·참가
 			"OnlineSubsystemUtils"
 		});

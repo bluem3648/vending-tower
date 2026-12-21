@@ -20,6 +20,9 @@ public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 
+	/** 카툰 포스트 프로세스 필터 볼륨이 월드에 활성화되어 있는지 */
+	bool IsCartoonFilterActive() const { return IsValid(CartoonVolume); }
+
 private:
 	void ApplyCartoonFilter(UWorld& InWorld);
 	void RemoveCenterPlazaVendingMachines(UWorld& InWorld);
