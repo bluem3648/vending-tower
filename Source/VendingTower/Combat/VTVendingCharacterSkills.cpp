@@ -522,6 +522,14 @@ void AVTVendingCharacter::OnHookHit(const FVector& Point, AActor* Target)
 void AVTVendingCharacter::OnHookMissed()
 {
     HookActor = nullptr;
+    // a miss costs nothing: Q is ready again right away
+    NextHookTime = 0.0;
+    ClientResetHookCooldown();
+}
+
+void AVTVendingCharacter::ClientResetHookCooldown_Implementation()
+{
+    NextHookTime = 0.0;
 }
 
 void AVTVendingCharacter::ServerCancelHook_Implementation()

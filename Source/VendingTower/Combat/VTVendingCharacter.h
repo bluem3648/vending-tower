@@ -311,6 +311,8 @@ private:
     void MulticastEndDash();
     UFUNCTION(Server, Reliable)
     void ServerCancelHook();
+    UFUNCTION(Client, Reliable)
+    void ClientResetHookCooldown();
     UFUNCTION(Server, Reliable)
     void ServerReleaseThrow(FVector_NetQuantize AimPoint);
     UFUNCTION(NetMulticast, Reliable)

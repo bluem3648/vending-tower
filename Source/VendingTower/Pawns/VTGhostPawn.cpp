@@ -56,7 +56,7 @@ AVTGhostPawn::AVTGhostPawn()
 
     // the floating ghost looks like our character instead of a ball
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> GhostMesh(TEXT("/Game/VendingTower/Characters/Art/SK_VT_Vending.SK_VT_Vending"));
-    static ConstructorHelpers::FObjectFinder<UAnimSequence> GhostFloat(TEXT("/Game/VendingTower/Characters/Art/A_VT_JumpLoop.A_VT_JumpLoop"));
+    static ConstructorHelpers::FObjectFinder<UAnimSequence> GhostFloat(TEXT("/Game/VendingTower/Characters/Art/A_VT_GhostFloat.A_VT_GhostFloat"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMaterial(TEXT("/Game/VendingTower/FX/M_VT_Ghost.M_VT_Ghost"));
     GhostBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("GhostBody"));
     GhostBody->SetupAttachment(GetRootComponent());
@@ -74,7 +74,7 @@ AVTGhostPawn::AVTGhostPawn()
             GhostBody->AnimationData.AnimToPlay = GhostFloat.Object;
             GhostBody->AnimationData.bSavedLooping = true;
             GhostBody->AnimationData.bSavedPlaying = true;
-            GhostBody->AnimationData.SavedPlayRate = 0.6f;
+            GhostBody->AnimationData.SavedPlayRate = 0.8f;
         }
         GetMeshComponent()->SetVisibility(false);   // the old ball
     }
@@ -226,6 +226,11 @@ void AVTGhostPawn::FlyUpDown(const FInputActionValue& Value)
 void AVTGhostPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (IsLocallyControlled() && GhostBody)
+    {
+        // the floating body turns to where the camera looks
+        GhostBody->SetWorldRotation(FRotator(0.f, GetControlRotation().Yaw, 0.f));
+    }
     if (!IsLocallyControlled() || !IsExploring())
     {
         AnchorPreview->SetVisibility(false);

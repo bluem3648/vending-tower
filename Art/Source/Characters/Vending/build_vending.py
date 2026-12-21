@@ -31,6 +31,7 @@ RIGID_BONE = "Hips"
 FROZEN_BONES = {"Spine02", "Spine01", "Spine", "neck", "Head", "headfront", "head_end"}
 
 CLIP_NAMES = {
+    "Swim_Idle": "A_VT_GhostFloat",   # stacking-phase ghost: treading the air
     "Idle": "A_VT_Idle",
     "Casual_Walk_inplace": "A_VT_Walk",
     "run_fast_2_inplace": "A_VT_Run",          # Meshy 658 Run Fast 2 (in place)
@@ -49,7 +50,7 @@ CLIP_NAMES = {
     "Spartan_Kick": "SRC_Spartan",
     "Lunge_Spin_Kick": "SRC_SpinKick",
 }
-ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx", "run_fast.fbx", "skills.fbx"]
+ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx", "run_fast.fbx", "skills.fbx", "ghost.fbx"]
 
 # Left-click combo: (clip, source, source frames or None = trim automatically, striking bone, in place).
 # Every step is cut where the move leaves / returns to the boxing guard, and its first and
@@ -118,6 +119,8 @@ for fname in ANIM_FILES:
         bpy.data.objects.remove(o, do_unlink=True)
     for act in list(set(bpy.data.actions) - before_acts):
         key = [p for p in act.name.split("|") if not p.startswith("_")][-1].split(".")[0]
+        if key == "baselayer":   # some Meshy exports end in a layer name
+            key = [p for p in act.name.split("|") if p != "baselayer"][-1].split(".")[0]
         if key in CLIP_NAMES and CLIP_NAMES[key] not in actions:
             actions[CLIP_NAMES[key]] = act
         else:
