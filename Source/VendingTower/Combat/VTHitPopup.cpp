@@ -18,13 +18,13 @@ namespace
     constexpr float BaseSize = 1.3f;     // plane is 100cm: 130cm sticker
 
     // Art/Source/FX/HitPopups (T_VT_Hit_*), material M_VT_HitPopup: see vt_build_content.py "fx" step.
-    const TCHAR* Words[] = {
+    const TCHAR* HitPopupWords[] = {
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Pow.T_VT_Hit_Pow"),
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Bam.T_VT_Hit_Bam"),
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Wham.T_VT_Hit_Wham"),
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Kaboom.T_VT_Hit_Kaboom"),
     };
-    int32 LastWord = INDEX_NONE;
+    int32 HitPopupLastWord = INDEX_NONE;
 }
 
 AVTHitPopup::AVTHitPopup()
@@ -48,10 +48,10 @@ void AVTHitPopup::Spawn(const UObject* WorldContext, const FVector& Location)
     if (!World || World->GetNetMode() == NM_DedicatedServer) return;
 
     UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VendingTower/FX/M_VT_HitPopup.M_VT_HitPopup"));
-    int32 Index = FMath::RandRange(0, UE_ARRAY_COUNT(Words) - 1);
-    if (Index == LastWord) Index = (Index + 1) % UE_ARRAY_COUNT(Words);
-    LastWord = Index;
-    UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, Words[Index]);
+    int32 Index = FMath::RandRange(0, UE_ARRAY_COUNT(HitPopupWords) - 1);
+    if (Index == HitPopupLastWord) Index = (Index + 1) % UE_ARRAY_COUNT(HitPopupWords);
+    HitPopupLastWord = Index;
+    UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, HitPopupWords[Index]);
     if (!Base || !Texture) return;
 
     FActorSpawnParameters Params;

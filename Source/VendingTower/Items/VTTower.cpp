@@ -152,6 +152,14 @@ void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
     if (Grade == EVTLandingGrade::Miss)
     {
         Location.Z = FMath::Max(Location.Z, static_cast<double>(DropFromZ));
+        // Under a roof (container, cabin, deck): start the fall just below the ceiling, not on top of it.
+        const FVector Up(Location.X, Location.Y, GetTopZ() + 5.0);
+        FHitResult Ceiling;
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(VTMissCeiling), false, this);
+        if (Location.Z > Up.Z && GetWorld()->LineTraceSingleByChannel(Ceiling, Up, Location, ECC_WorldStatic, Query))
+        {
+            Location.Z = FMath::Max(Up.Z, Ceiling.ImpactPoint.Z - Type.Height - 5.0);
+        }
         MulticastShowMiss(Kind, Location, DropOffset >= SupportCenter ? 1.f : -1.f);
         Controller->ShowLandingGrade(Grade);
         return;
