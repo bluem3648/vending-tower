@@ -319,9 +319,9 @@ void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType Attac
     }
 }
 
-void AVTVendingCharacter::HandleAttackNotify(const USkeletalMeshComponent* Mesh, int32 MontageInstanceId)
+void AVTVendingCharacter::HandleAttackNotify(const USkeletalMeshComponent* NotifyMesh, int32 MontageInstanceId)
 {
-    if (HasAuthority() && Mesh == GetMesh() && PendingMontageInstanceId != INDEX_NONE
+    if (HasAuthority() && NotifyMesh == GetMesh() && PendingMontageInstanceId != INDEX_NONE
         && PendingMontageInstanceId == MontageInstanceId)
     {
         ResolvePendingHit();

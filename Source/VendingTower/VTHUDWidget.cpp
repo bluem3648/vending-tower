@@ -41,12 +41,12 @@ void UVTHUDWidget::BuildDefaultLayout()
 	TimeText = VTWidgetUtils::MakeText(WidgetTree, TEXT("TimeText"), FText::GetEmpty(), 40, FLinearColor(1.f, 0.85f, 0.2f));
 	Top->AddChildToVerticalBox(PhaseText)->SetHorizontalAlignment(HAlign_Center);
 	Top->AddChildToVerticalBox(TimeText)->SetHorizontalAlignment(HAlign_Center);
-	if (UCanvasPanelSlot* Slot = Root->AddChildToCanvas(Top))
+	if (UCanvasPanelSlot* CanvasSlot = Root->AddChildToCanvas(Top))
 	{
-		Slot->SetAnchors(FAnchors(0.5f, 0.f));
-		Slot->SetAlignment(FVector2D(0.5f, 0.f));
-		Slot->SetPosition(FVector2D(0.f, 24.f));
-		Slot->SetAutoSize(true);
+		CanvasSlot->SetAnchors(FAnchors(0.5f, 0.f));
+		CanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+		CanvasSlot->SetPosition(FVector2D(0.f, 24.f));
+		CanvasSlot->SetAutoSize(true);
 	}
 
 	// 왼쪽 아래: 내 탑
@@ -57,32 +57,32 @@ void UVTHUDWidget::BuildDefaultLayout()
 	TopHPText->SetJustification(ETextJustify::Left);
 	Bottom->AddChildToVerticalBox(HeightText);
 	Bottom->AddChildToVerticalBox(TopHPText);
-	if (UCanvasPanelSlot* Slot = Root->AddChildToCanvas(Bottom))
+	if (UCanvasPanelSlot* CanvasSlot = Root->AddChildToCanvas(Bottom))
 	{
-		Slot->SetAnchors(FAnchors(0.f, 1.f));
-		Slot->SetAlignment(FVector2D(0.f, 1.f));
-		Slot->SetPosition(FVector2D(32.f, -32.f));
-		Slot->SetAutoSize(true);
+		CanvasSlot->SetAnchors(FAnchors(0.f, 1.f));
+		CanvasSlot->SetAlignment(FVector2D(0.f, 1.f));
+		CanvasSlot->SetPosition(FVector2D(32.f, -32.f));
+		CanvasSlot->SetAutoSize(true);
 	}
 
 	// 가운데 위쪽: 단계 배너
 	BannerText = VTWidgetUtils::MakeText(WidgetTree, TEXT("BannerText"), FText::GetEmpty(), 36);
 	BannerText->SetVisibility(ESlateVisibility::Collapsed);
-	if (UCanvasPanelSlot* Slot = Root->AddChildToCanvas(BannerText))
+	if (UCanvasPanelSlot* CanvasSlot = Root->AddChildToCanvas(BannerText))
 	{
-		Slot->SetAnchors(FAnchors(0.5f, 0.3f));
-		Slot->SetAlignment(FVector2D(0.5f, 0.5f));
-		Slot->SetAutoSize(true);
+		CanvasSlot->SetAnchors(FAnchors(0.5f, 0.3f));
+		CanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		CanvasSlot->SetAutoSize(true);
 	}
 
 	// 정중앙: 착지 판정
 	GradeText = VTWidgetUtils::MakeText(WidgetTree, TEXT("GradeText"), FText::GetEmpty(), 64, FLinearColor(1.f, 0.4f, 0.2f));
 	GradeText->SetVisibility(ESlateVisibility::Collapsed);
-	if (UCanvasPanelSlot* Slot = Root->AddChildToCanvas(GradeText))
+	if (UCanvasPanelSlot* CanvasSlot = Root->AddChildToCanvas(GradeText))
 	{
-		Slot->SetAnchors(FAnchors(0.5f, 0.5f));
-		Slot->SetAlignment(FVector2D(0.5f, 0.5f));
-		Slot->SetAutoSize(true);
+		CanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		CanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		CanvasSlot->SetAutoSize(true);
 	}
 }
 
