@@ -99,4 +99,5 @@ private:
     FTimerHandle ReloadTimer;
     float SwingOffset = 0.f;
     float PreviewHeightOffset = 0.f;
+    bool bWasCanDrop = false;
 };

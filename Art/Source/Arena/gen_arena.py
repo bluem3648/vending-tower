@@ -119,8 +119,6 @@ B("Billboard_Plaza_A", "Plaza", (-420, 300), 0, (40, 400, 300), "prop")
 B("Billboard_Plaza_B", "Plaza", (300, -420), 0, (400, 40, 300), "prop")
 for i, (cx, cy) in enumerate(((-380, -380), (420, -150), (-150, 420))):
     B("Bench_%d" % i, "Plaza", (cx, cy), 0, (160, 50, 45), "wood")
-for i, (cx, cy) in enumerate(((600, 120), (600, -120), (-600, 120), (-600, -120), (120, 600), (-120, -600))):
-    B("Vending_Plaza_%d" % i, "Plaza", (cx, cy), 0, (90, 100, 190), "vending")
 
 # ------------------------------------------------------------------ market (+X, -Y)
 Z = "Market"

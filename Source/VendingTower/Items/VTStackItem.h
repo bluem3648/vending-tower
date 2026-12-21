@@ -91,4 +91,6 @@ private:
 
     FVector RestMeshLocation = FVector::ZeroVector;
     float DropElapsed = 0.f;
+    float LastObservedHP = -1.f;
+    bool bLandSoundPlayed = false;
 };

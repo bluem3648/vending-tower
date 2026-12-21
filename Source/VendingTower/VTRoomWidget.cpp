@@ -1,0 +1,503 @@
+#include "VTRoomWidget.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Overlay.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerState.h"
+#include "TimerManager.h"
+#include "VTAudio.h"
+#include "VTGameState.h"
+#include "VTPauseMenuWidget.h"
+#include "VTPlayerController.h"
+#include "VTPlayerState.h"
+#include "VTSessionSubsystem.h"
+#include "VTWidgetUtils.h"
+
+#define LOCTEXT_NAMESPACE "VTRoom"
+
+using namespace VTCartoon;
+
+bool UVTRoomWidget::Initialize()
+{
+	if (!Super::Initialize())
+	{
+		return false;
+	}
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		BuildDefaultLayout();
+	}
+	SetIsFocusable(true);
+	return true;
+}
+
+UVTRoomWidget::FSlotWidgets UVTRoomWidget::BuildPlayerSlot(const FName Prefix, const FText& TeamLabel, const FLinearColor& AccentColor)
+{
+	FSlotWidgets Out;
+	const FString P = Prefix.ToString();
+
+	Out.Card = MakeCard(WidgetTree, *(P + TEXT("_Card")), Paper, 26.f, 4.f, FMargin(22.f, 20.f));
+	UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *(P + TEXT("_Col")));
+	Out.Card->SetContent(Col);
+
+	// 상단: 팀 뱃지 + "나" 뱃지
+	UHorizontalBox* TopRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_Top")));
+	Out.TeamBadge = MakeBadge(WidgetTree, *(P + TEXT("_TeamBadge")), TeamLabel, AccentColor, FLinearColor::White, 13, Out.TeamText, FMargin(12.f, 5.f), 2.5f);
+	TopRow->AddChildToHorizontalBox(Out.TeamBadge)->SetVerticalAlignment(VAlign_Center);
+
+	UBorder* Gap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_TopGap")));
+	Gap->SetBrushColor(FLinearColor::Transparent);
+	TopRow->AddChildToHorizontalBox(Gap)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	Out.MeBadge = MakeBadge(WidgetTree, *(P + TEXT("_MeBadge")), LOCTEXT("Me", "나"), Cream, Navy, 12, Out.MeBadgeText, FMargin(10.f, 4.f), 2.f);
+	Out.MeBadge->SetVisibility(ESlateVisibility::Collapsed);
+	TopRow->AddChildToHorizontalBox(Out.MeBadge)->SetVerticalAlignment(VAlign_Center);
+	AddRow(Col, TopRow, 0.f);
+
+	// 플레이어 이름
+	Out.NameText = MakeCartoonText(WidgetTree, *(P + TEXT("_Name")), LOCTEXT("WaitingSlot", "빈 자리"), 26, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	AddRow(Col, Out.NameText, 24.f, HAlign_Center);
+
+	Out.SubText = MakeCartoonText(WidgetTree, *(P + TEXT("_Sub")), LOCTEXT("WaitingSub", "상대를 기다리는 중..."), 15, Muted, Navy, 0, TEXT("Regular"), 0.f);
+	AddRow(Col, Out.SubText, 6.f, HAlign_Center);
+
+	// 하단 상태 뱃지
+	Out.StatusBadge = MakeBadge(WidgetTree, *(P + TEXT("_Status")), LOCTEXT("Open", "입장 대기"), CreamSoft, Muted, 15, Out.StatusText, FMargin(18.f, 7.f), 2.5f);
+	AddRow(Col, Out.StatusBadge, 22.f, HAlign_Center);
+
+	return Out;
+}
+
+void UVTRoomWidget::BuildDefaultLayout()
+{
+	FModalShell Shell = BuildModalShell(
+		WidgetTree, TEXT("RoomModal"), 860.f,
+		LOCTEXT("Sub", "WAITING ROOM"),
+		LOCTEXT("DefaultTitle", "자판기 타워 대결"),
+		Coral, 0.f, false, 0.36f);
+
+	WidgetTree->RootWidget = Shell.Root;
+	RoomTitleText = Shell.TitleText;
+	UVerticalBox* Body = Shell.Body;
+
+	// ---- 상단 방 정보 칩 바
+	UHorizontalBox* MetaRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RoomMetaRow"));
+	UTextBlock* NetTxt = nullptr;
+	NetworkBadge = MakeBadge(WidgetTree, TEXT("RoomNetBadge"), LOCTEXT("LAN", "LAN"), Cream, Navy, 13, NetTxt, FMargin(12.f, 5.f), 2.5f);
+	NetworkBadgeText = NetTxt;
+	MetaRow->AddChildToHorizontalBox(NetworkBadge)->SetVerticalAlignment(VAlign_Center);
+
+	UTextBlock* ModeTxt = nullptr;
+	UBorder* ModeBadge = MakeBadge(WidgetTree, TEXT("RoomModeBadge"), LOCTEXT("Duo", "1 : 1 대전"), SkySoft, Navy, 13, ModeTxt, FMargin(12.f, 5.f), 2.5f);
+	ModeBadgeText = ModeTxt;
+	UHorizontalBoxSlot* ModeSlot = MetaRow->AddChildToHorizontalBox(ModeBadge);
+	ModeSlot->SetVerticalAlignment(VAlign_Center);
+	ModeSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+
+	UTextBlock* SpeedTxt = nullptr;
+	UBorder* SpeedBadge = MakeBadge(WidgetTree, TEXT("RoomSpeedBadge"), LOCTEXT("Normal", "기본 한 판"), Paper, Navy, 13, SpeedTxt, FMargin(12.f, 5.f), 2.5f);
+	SpeedBadgeText = SpeedTxt;
+	UHorizontalBoxSlot* SpeedSlot = MetaRow->AddChildToHorizontalBox(SpeedBadge);
+	SpeedSlot->SetVerticalAlignment(VAlign_Center);
+	SpeedSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+
+	UBorder* MetaGap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RoomMetaGap"));
+	MetaGap->SetBrushColor(FLinearColor::Transparent);
+	MetaRow->AddChildToHorizontalBox(MetaGap)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	UTextBlock* CountTxt = nullptr;
+	UBorder* CountBadge = MakeBadge(WidgetTree, TEXT("RoomCountBadge"), FText::FromString(TEXT("1 / 2")), Cream, Navy, 14, CountTxt, FMargin(14.f, 5.f), 2.5f);
+	CountBadgeText = CountTxt;
+	MetaRow->AddChildToHorizontalBox(CountBadge)->SetVerticalAlignment(VAlign_Center);
+	AddRow(Body, MetaRow, 0.f);
+
+	// ---- 플레이어 슬롯 2칸
+	UHorizontalBox* SlotsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RoomSlotsRow"));
+	Slot1 = BuildPlayerSlot(TEXT("Slot1"), LOCTEXT("P1", "P1 · HOT PUNCH"), Coral);
+	UHorizontalBoxSlot* S1 = SlotsRow->AddChildToHorizontalBox(Slot1.Card);
+	S1->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	UTextBlock* VsTxt = nullptr;
+	UBorder* VsBadge = MakeBadge(WidgetTree, TEXT("RoomVsBadge"), FText::FromString(TEXT("VS")), Honey, Navy, 20, VsTxt, FMargin(16.f, 10.f), 3.5f);
+	VsBadge->SetRenderTransformAngle(-6.f);
+	VsBadgeContainer = VsBadge;
+	UHorizontalBoxSlot* VsSlot = SlotsRow->AddChildToHorizontalBox(VsBadge);
+	VsSlot->SetVerticalAlignment(VAlign_Center);
+	VsSlot->SetPadding(FMargin(16.f, 0.f));
+
+	Slot2 = BuildPlayerSlot(TEXT("Slot2"), LOCTEXT("P2", "P2 · ICE KICK"), Sky);
+	SecondSlotContainer = Slot2.Card;
+	UHorizontalBoxSlot* S2 = SlotsRow->AddChildToHorizontalBox(Slot2.Card);
+	S2->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	AddRow(Body, SlotsRow, 20.f);
+
+	// ---- 규칙 흐름 바
+	UBorder* RuleCard = MakeCard(WidgetTree, TEXT("RoomRuleCard"), Paper, 18.f, 2.5f, FMargin(18.f, 11.f));
+	RuleFlowText = MakeCartoonText(WidgetTree, TEXT("RoomRuleFlow"), FText::GetEmpty(), 15, NavySoft, Navy, 0, TEXT("Regular"), 0.f);
+	RuleCard->SetContent(RuleFlowText);
+	AddRow(Body, RuleCard, 18.f);
+
+	// 안내 문구
+	HintText = MakeCartoonText(WidgetTree, TEXT("RoomHintText"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("Bold"), 0.f);
+	AddRow(Body, HintText, 16.f, HAlign_Center);
+
+	// ---- 하단 버튼
+	UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RoomFooter"));
+	UButton* Tmp = nullptr;
+
+	USizeBox* LeaveWrap = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RoomLeaveWrap"));
+	LeaveWrap->SetWidthOverride(150.f);
+	LeaveWrap->SetContent(MakePillButton(WidgetTree, TEXT("RoomLeaveButton"), LOCTEXT("Leave", "방 나가기"), Paper, Navy, 19, 56.f, 0.f, Tmp, TEXT("Bold"), 16.f, 24.f, 5.f));
+	LeaveButton = Tmp;
+	Footer->AddChildToHorizontalBox(LeaveWrap);
+
+	USizeBox* SettingsWrap = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RoomSettingsWrap"));
+	SettingsWrap->SetWidthOverride(120.f);
+	SettingsWrap->SetContent(MakePillButton(WidgetTree, TEXT("RoomSettingsButton"), LOCTEXT("Settings", "설정"), Sky, FLinearColor::White, 19, 56.f, 0.f, Tmp, TEXT("Bold"), 16.f, 24.f, 5.f));
+	SettingsButton = Tmp;
+	UHorizontalBoxSlot* SettingsSlot = Footer->AddChildToHorizontalBox(SettingsWrap);
+	SettingsSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
+
+	UHorizontalBoxSlot* PrimarySlot = Footer->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("RoomPrimaryButton"), LOCTEXT("Start", "게임 시작"), Coral, FLinearColor::White, 22, 56.f, 0.f, Tmp, TEXT("ExtraBold"), 24.f, 24.f, 5.f));
+	PrimaryButton = Tmp;
+	PrimarySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	PrimarySlot->SetPadding(FMargin(18.f, 0.f, 0.f, 0.f));
+
+	AddRow(Body, Footer, 14.f);
+}
+
+void UVTRoomWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (PrimaryButton)  { PrimaryButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandlePrimaryAction); PrimaryButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (SettingsButton) { SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSettingsClicked); SettingsButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (LeaveButton)    { LeaveButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleLeaveClicked); LeaveButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(RefreshTimer, FTimerDelegate::CreateUObject(this, &UVTRoomWidget::RefreshRoom), 0.25f, true, 0.f);
+	}
+	RefreshRoom();
+}
+
+void UVTRoomWidget::NativeDestruct()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(RefreshTimer);
+	}
+	if (SettingsMenu)
+	{
+		SettingsMenu->RemoveFromParent();
+	}
+	Super::NativeDestruct();
+}
+
+void UVTRoomWidget::UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const AVTPlayerState* PS, bool bIsMe, bool bIsHostSlot)
+{
+	if (!PS)
+	{
+		if (SlotWidgets.Card)
+		{
+			SlotWidgets.Card->SetBrush(RoundedBox(FLinearColor::FromSRGBColor(FColor(0xF6, 0xF5, 0xF0)), 26.f,
+				FLinearColor(Navy.R, Navy.G, Navy.B, 0.35f), 3.f));
+		}
+		if (SlotWidgets.MeBadge) SlotWidgets.MeBadge->SetVisibility(ESlateVisibility::Collapsed);
+		if (SlotWidgets.NameText)
+		{
+			SlotWidgets.NameText->SetText(LOCTEXT("EmptySeat", "빈 자리"));
+			SlotWidgets.NameText->SetColorAndOpacity(FSlateColor(Muted));
+		}
+		if (SlotWidgets.SubText)
+		{
+			const FString Dots = FString::ChrN((DotPhase % 3) + 1, TEXT('.'));
+			SlotWidgets.SubText->SetText(FText::FromString(FString::Printf(TEXT("상대를 기다리는 중%s"), *Dots)));
+		}
+		if (SlotWidgets.StatusBadge)
+		{
+			SlotWidgets.StatusBadge->SetBrush(PillBox(CreamSoft, FLinearColor(Muted.R, Muted.G, Muted.B, 0.6f), 2.f));
+		}
+		if (SlotWidgets.StatusText)
+		{
+			SlotWidgets.StatusText->SetText(LOCTEXT("WaitJoin", "입장 대기"));
+			SlotWidgets.StatusText->SetColorAndOpacity(FSlateColor(Muted));
+		}
+		return;
+	}
+
+	const bool bReady = PS->bIsReady;
+	const FLinearColor Accent = bIsHostSlot ? Coral : Sky;
+	if (SlotWidgets.Card)
+	{
+		SlotWidgets.Card->SetBrush(RoundedBox(Paper, 26.f, (bIsHostSlot || bReady) ? Accent : Navy, 4.f));
+	}
+	if (SlotWidgets.MeBadge)
+	{
+		SlotWidgets.MeBadge->SetVisibility(bIsMe ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+	if (SlotWidgets.NameText)
+	{
+		const FString DisplayName = PS->GetPlayerName().IsEmpty() ? TEXT("플레이어") : PS->GetPlayerName();
+		SlotWidgets.NameText->SetText(FText::FromString(DisplayName));
+		SlotWidgets.NameText->SetColorAndOpacity(FSlateColor(Navy));
+	}
+	if (SlotWidgets.SubText)
+	{
+		SlotWidgets.SubText->SetText(bIsHostSlot ? LOCTEXT("HostDesc", "방을 만든 플레이어") : LOCTEXT("GuestDesc", "도전자"));
+	}
+	if (SlotWidgets.StatusBadge && SlotWidgets.StatusText)
+	{
+		if (bIsHostSlot)
+		{
+			SlotWidgets.StatusBadge->SetBrush(PillBox(Honey, Navy, 2.5f));
+			SlotWidgets.StatusText->SetText(LOCTEXT("HostBadge", "방장"));
+			SlotWidgets.StatusText->SetColorAndOpacity(FSlateColor(Navy));
+		}
+		else if (bReady)
+		{
+			SlotWidgets.StatusBadge->SetBrush(PillBox(Mint, Navy, 2.5f));
+			SlotWidgets.StatusText->SetText(LOCTEXT("ReadyBadge", "준비 완료"));
+			SlotWidgets.StatusText->SetColorAndOpacity(FSlateColor(Navy));
+		}
+		else
+		{
+			SlotWidgets.StatusBadge->SetBrush(PillBox(Cream, Navy, 2.5f));
+			SlotWidgets.StatusText->SetText(LOCTEXT("NotReadyBadge", "준비 중"));
+			SlotWidgets.StatusText->SetColorAndOpacity(FSlateColor(Navy));
+		}
+	}
+}
+
+void UVTRoomWidget::RefreshRoom()
+{
+	++DotPhase;
+
+	const UWorld* World = GetWorld();
+	const AVTGameState* GS = World ? World->GetGameState<AVTGameState>() : nullptr;
+	const AVTPlayerController* PC = Cast<AVTPlayerController>(GetOwningPlayer());
+	const AVTPlayerState* MyPS = PC ? PC->GetPlayerState<AVTPlayerState>() : nullptr;
+	const UVTSessionSubsystem* Sessions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTSessionSubsystem>() : nullptr;
+
+	const bool bSteam = Sessions && Sessions->IsUsingSteam();
+	if (NetworkBadge)
+	{
+		NetworkBadge->SetBrush(PillBox(bSteam ? MintSoft : Cream, Navy, 2.5f));
+	}
+	if (NetworkBadgeText)
+	{
+		NetworkBadgeText->SetText(bSteam ? LOCTEXT("Steam", "Steam") : LOCTEXT("LAN", "LAN"));
+	}
+
+	const int32 MaxPlayers = GS ? FMath::Max(1, GS->MaxMatchPlayers) : 2;
+	const bool bSolo = MaxPlayers == 1;
+	const bool bQuick = GS && GS->bQuickMatch;
+
+	if (RoomTitleText)
+	{
+		const FString Title = (GS && !GS->RoomName.IsEmpty()) ? GS->RoomName : TEXT("자판기 타워 대결");
+		RoomTitleText->SetText(FText::FromString(Title));
+	}
+	if (ModeBadgeText)
+	{
+		ModeBadgeText->SetText(bSolo ? LOCTEXT("Solo", "혼자 연습") : LOCTEXT("Duo", "1 : 1 대전"));
+	}
+	if (SpeedBadgeText)
+	{
+		SpeedBadgeText->SetText(bQuick ? LOCTEXT("Quick", "빠른 한 판") : LOCTEXT("Normal", "기본 한 판"));
+	}
+	if (RuleFlowText)
+	{
+		const int32 ExploreSec = GS ? FMath::RoundToInt(GS->ExploreTime) : 10;
+		const int32 StackSec = GS ? FMath::RoundToInt(GS->StackTime) : 10;
+		const int32 FightSec = GS ? FMath::RoundToInt(GS->FightTime) : 180;
+		const int32 ResultSec = GS ? FMath::RoundToInt(GS->ResultTime) : 8;
+		const FText FightLabel = FightSec >= 60 && FightSec % 60 == 0
+			? FText::Format(LOCTEXT("Minutes", "{0}분"), FText::AsNumber(FightSec / 60))
+			: FText::Format(LOCTEXT("Seconds", "{0}초"), FText::AsNumber(FightSec));
+		RuleFlowText->SetText(FText::Format(
+			LOCTEXT("RuleFlow", "탐색 {0}초  ·  쌓기 {1}초  ·  싸움 {2}  ·  결과 {3}초 후 방 복귀"),
+			FText::AsNumber(ExploreSec), FText::AsNumber(StackSec), FightLabel, FText::AsNumber(ResultSec)));
+	}
+
+	if (SecondSlotContainer)
+	{
+		SecondSlotContainer->SetVisibility(bSolo ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
+	if (VsBadgeContainer)
+	{
+		VsBadgeContainer->SetVisibility(bSolo ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
+
+	// 플레이어 정렬: 방장 왼쪽, 도전자 오른쪽
+	const AVTPlayerState* HostPS = nullptr;
+	const AVTPlayerState* GuestPS = nullptr;
+	int32 TotalPlayers = 0;
+	if (GS)
+	{
+		for (APlayerState* BasePS : GS->PlayerArray)
+		{
+			const AVTPlayerState* VTPS = Cast<AVTPlayerState>(BasePS);
+			if (!VTPS || VTPS->IsOnlyASpectator())
+			{
+				continue;
+			}
+			++TotalPlayers;
+			if (VTPS->bIsHost && !HostPS)
+			{
+				HostPS = VTPS;
+			}
+			else if (!GuestPS)
+			{
+				GuestPS = VTPS;
+			}
+		}
+		if (!HostPS && GuestPS)
+		{
+			HostPS = GuestPS;
+			GuestPS = nullptr;
+		}
+	}
+
+	if (CountBadgeText)
+	{
+		CountBadgeText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d명"), TotalPlayers, MaxPlayers)));
+	}
+	if (LastPlayerCount >= 0 && TotalPlayers > LastPlayerCount)
+	{
+		VTAudio::Play2D(this, TEXT("SFX_VT_MatchFound"), 0.72f);
+	}
+	LastPlayerCount = TotalPlayers;
+
+	UpdatePlayerSlot(Slot1, HostPS, HostPS && HostPS == MyPS, true);
+	UpdatePlayerSlot(Slot2, GuestPS, GuestPS && GuestPS == MyPS, false);
+
+	const bool bAmHost = MyPS ? MyPS->bIsHost : (PC && PC->GetNetMode() != NM_Client);
+	const bool bEnoughPlayers = TotalPlayers >= MaxPlayers;
+	const bool bGuestsReady = !GuestPS || GuestPS->bIsReady;
+	const bool bCanStart = bEnoughPlayers && bGuestsReady;
+
+	if (PrimaryButton)
+	{
+		if (bAmHost)
+		{
+			PrimaryButton->SetIsEnabled(bCanStart);
+			ApplyButtonColors(PrimaryButton, bCanStart ? Coral : Paper, bCanStart ? FLinearColor::White : Muted, 24.f, 4.f);
+			if (UTextBlock* Label = Cast<UTextBlock>(PrimaryButton->GetContent()))
+			{
+				Label->SetText(LOCTEXT("StartMatch", "게임 시작"));
+			}
+		}
+		else
+		{
+			const bool bMyReady = MyPS && MyPS->bIsReady;
+			PrimaryButton->SetIsEnabled(true);
+			ApplyButtonColors(PrimaryButton, bMyReady ? Honey : Mint, Navy, 24.f, 4.f);
+			if (UTextBlock* Label = Cast<UTextBlock>(PrimaryButton->GetContent()))
+			{
+				Label->SetText(bMyReady ? LOCTEXT("CancelReady", "준비 취소") : LOCTEXT("Ready", "준비 완료"));
+			}
+		}
+	}
+
+	if (HintText)
+	{
+		if (bAmHost)
+		{
+			if (!bEnoughPlayers)
+			{
+				HintText->SetText(LOCTEXT("HintNeedPlayer", "상대가 입장하면 게임을 시작할 수 있어요"));
+			}
+			else if (!bGuestsReady)
+			{
+				HintText->SetText(LOCTEXT("HintNeedReady", "상대가 준비 버튼을 누르면 시작할 수 있어요"));
+			}
+			else
+			{
+				HintText->SetText(LOCTEXT("HintReadyToStart", "모두 준비 완료! 게임 시작을 눌러 주세요"));
+			}
+		}
+		else
+		{
+			HintText->SetText((MyPS && MyPS->bIsReady)
+				? LOCTEXT("HintWaitHost", "방장이 게임을 시작하길 기다리고 있어요")
+				: LOCTEXT("HintPressReady", "준비가 되면 오른쪽 버튼을 눌러 주세요"));
+		}
+	}
+}
+
+void UVTRoomWidget::HandleButtonHovered()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Hover"), 0.45f, FMath::FRandRange(0.96f, 1.04f));
+}
+
+void UVTRoomWidget::HandlePrimaryAction()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.78f);
+	AVTPlayerController* PC = Cast<AVTPlayerController>(GetOwningPlayer());
+	if (!PC)
+	{
+		return;
+	}
+	const AVTPlayerState* MyPS = PC->GetPlayerState<AVTPlayerState>();
+	const bool bAmHost = MyPS ? MyPS->bIsHost : (PC->GetNetMode() != NM_Client);
+
+	if (bAmHost)
+	{
+		PC->ServerRequestStartMatch();
+	}
+	else
+	{
+		PC->ServerSetReady(!(MyPS && MyPS->bIsReady));
+	}
+}
+
+void UVTRoomWidget::HandleSettingsClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_PauseOpen"), 0.72f);
+	if (!SettingsMenu)
+	{
+		SettingsMenu = CreateWidget<UVTPauseMenuWidget>(GetOwningPlayer(), UVTPauseMenuWidget::StaticClass());
+		if (!SettingsMenu)
+		{
+			return;
+		}
+		SettingsMenu->OnClosed.AddUObject(this, &ThisClass::HandleSettingsClosed);
+	}
+	SettingsMenu->SetSettingsOnly(true);
+	SettingsMenu->AddToViewport(80);
+	SettingsMenu->SetKeyboardFocus();
+}
+
+void UVTRoomWidget::HandleSettingsClosed()
+{
+	SetKeyboardFocus();
+}
+
+void UVTRoomWidget::HandleLeaveClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
+	if (LeaveButton)
+	{
+		LeaveButton->SetIsEnabled(false);
+	}
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UVTSessionSubsystem* Sessions = GI->GetSubsystem<UVTSessionSubsystem>())
+		{
+			Sessions->LeaveMatch();
+		}
+	}
+}
+
+#undef LOCTEXT_NAMESPACE

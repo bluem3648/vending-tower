@@ -48,7 +48,7 @@ bool FVTCraneDropTest::RunTest(const FString& Parameters)
     AVTStackItem* First = Tower->GetTopItem();
     if (!TestNotNull(TEXT("Centered drop landed"), First)) return false;
     TestEqual(TEXT("Perfect HP"), First->GetCurrentHP(), 45.f);
-    TestEqual(TEXT("Base and one can"), Tower->GetTopZ(), 60.f);
+    TestEqual(TEXT("Base and one can"), Tower->GetTopZ(), 35.f);
     TestFalse(TEXT("Drop starts cooldown"), Crane->bCanDrop);
     TestTrue(TEXT("Server schedules reload"), FMath::IsNearlyEqual(
         World->GetTimerManager().GetTimerRate(Crane->ReloadTimer), 0.8f));

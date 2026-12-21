@@ -1,4 +1,6 @@
 #include "VTStackItem.h"
+#include "VTItemRules.h"
+#include "../VTAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 #include "VTItemVisuals.h"
@@ -59,6 +61,7 @@ void AVTStackItem::BeginPlay()
     {
         ItemMesh->SetStaticMesh(SelectedMesh);
         ItemMesh->SetRelativeTransform(FTransform::Identity);
+        ItemMesh->SetRelativeScale3D(FVector(VTItemRules::ItemScale));
         if (SelectedMaterial)
         {
             ItemMesh->SetMaterial(0, SelectedMaterial);
@@ -82,7 +85,12 @@ void AVTStackItem::BeginPlay()
         }
         ApplyDropVisual();
     }
+    else
+    {
+        bLandSoundPlayed = true;
+    }
 
+    LastObservedHP = CurrentHP;
     Super::BeginPlay();
     UpdateDamageMaterial();
     ReceiveHPChanged(CurrentHP, MaxHP);
@@ -100,6 +108,11 @@ void AVTStackItem::ApplyDropVisual()
     const float Progress = FMath::Clamp(DropElapsed / DropDuration, 0.f, 1.f);
     const double Offset = (DropFromZ - GetActorLocation().Z) * (1.f - Progress);
     ItemMesh->SetRelativeLocation(RestMeshLocation + FVector(0.0, 0.0, Offset));
+    if (Progress >= 1.f && !bLandSoundPlayed && GetNetMode() != NM_DedicatedServer)
+    {
+        bLandSoundPlayed = true;
+        VTAudio::PlayAt(this, VTAudio::ItemLandSound(ItemKind), GetActorLocation(), 0.85f, FMath::FRandRange(0.94f, 1.06f));
+    }
     SetActorTickEnabled(Progress < 1.f);
 }
 
@@ -115,6 +128,11 @@ void AVTStackItem::OnRep_CurrentHP()
 {
     if (HasActorBegunPlay())
     {
+        if (GetNetMode() != NM_DedicatedServer && LastObservedHP >= 0.f && CurrentHP < LastObservedHP && CurrentHP > 0.f)
+        {
+            VTAudio::PlayAt(this, VTAudio::ItemHitSound(ItemKind), GetActorLocation(), 0.90f, FMath::FRandRange(0.94f, 1.06f));
+        }
+        LastObservedHP = CurrentHP;
         UpdateDamageMaterial();
         ReceiveHPChanged(CurrentHP, MaxHP);
     }

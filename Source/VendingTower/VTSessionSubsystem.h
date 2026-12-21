@@ -7,6 +7,25 @@
 
 class FOnlineSessionSearch;
 
+/** 방 만들기 설정 */
+USTRUCT(BlueprintType, meta = (DisplayName = "F_VT_RoomCreateOptions"))
+struct FVTRoomCreateOptions
+{
+	GENERATED_BODY()
+
+	/** 방 이름 (비워 두면 기본 이름 사용) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
+	FString RoomName;
+
+	/** true 면 1명 혼자 연습 모드 (?Players=1) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
+	bool bSoloPractice = false;
+
+	/** true 면 빠른 한 판 (탐색 5초 / 쌓기 8초 / 싸움 60초 / 결과 6초) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
+	bool bQuickMatch = false;
+};
+
 /** 방 찾기 결과 한 줄 */
 USTRUCT(BlueprintType, meta = (DisplayName = "F_VT_MatchInfo"))
 struct FVTMatchInfo
@@ -16,6 +35,9 @@ struct FVTMatchInfo
 	/** JoinMatch 에 넘길 번호 */
 	UPROPERTY(BlueprintReadOnly, Category = "VT")
 	int32 Index = INDEX_NONE;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	FString RoomName;
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT")
 	FString HostName;
@@ -28,6 +50,12 @@ struct FVTMatchInfo
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT")
 	int32 PingMs = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	bool bQuickMatch = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	bool bInProgress = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnMatchesFound, const TArray<FVTMatchInfo>&, Matches);
@@ -47,9 +75,13 @@ class VENDINGTOWER_API UVTSessionSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
-	/** 세션을 만들고, 성공하면 ArenaMap 을 리슨 서버로 연다 */
+	/** 기본 옵션으로 세션을 만들고 ArenaMap 을 리슨 서버로 연다 */
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
 	void CreateMatch();
+
+	/** 지정한 방 옵션으로 세션을 만들고 ArenaMap 을 리슨 서버로 연다 */
+	UFUNCTION(BlueprintCallable, Category = "VT|Session")
+	void CreateMatchWithOptions(const FVTRoomCreateOptions& Options);
 
 	/** 우리 게임 방만 골라 OnMatchesFound 로 돌려준다 */
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
@@ -62,6 +94,25 @@ public:
 	/** 세션을 지우고 메인 메뉴로 돌아간다 */
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
 	void LeaveMatch();
+
+	/** 매치 시작/종료(방 복귀) 상태를 세션 광고에 반영한다 (방장 전용) */
+	UFUNCTION(BlueprintCallable, Category = "VT|Session")
+	void SetMatchInProgress(bool bInProgress);
+
+	/** 현재 방장이 만든 방 옵션 */
+	UFUNCTION(BlueprintPure, Category = "VT|Session")
+	const FVTRoomCreateOptions& GetActiveRoomOptions() const { return ActiveRoomOptions; }
+
+	/** 방 이름이 비었을 때 쓸 기본 이름 */
+	UFUNCTION(BlueprintPure, Category = "VT|Session")
+	FString GetDefaultRoomName() const;
+
+	/** 로컬 플레이어 표시 이름 */
+	UFUNCTION(BlueprintPure, Category = "VT|Session")
+	FString GetLocalPlayerDisplayName() const;
+
+	/** 현재 검색 결과의 방 목록 사본 */
+	const TArray<FVTMatchInfo>& GetLastMatches() const { return LastMatches; }
 
 	UPROPERTY(BlueprintAssignable, Category = "VT|Session")
 	FVTOnMatchesFound OnMatchesFound;
@@ -81,19 +132,24 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "VT|Session")
 	FString ArenaMap = TEXT("/Game/VendingTower/Maps/L_Arena");
 
-	/** 매치가 끝나거나 나갈 때 돌아갈 맵 */
+	/** 매치를 완전히 나갈 때 돌아갈 맵 */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "VT|Session")
 	FString MainMenuMap = TEXT("/Game/VendingTower/Maps/L_MainMenu");
 
 	/** 검색 결과에서 우리 방을 알아보는 표식 */
 	static const FName GameKey;
 	static const FString GameValue;
+	static const FName RoomNameKey;
+	static const FName QuickMatchKey;
+	static const FName InProgressKey;
 
 private:
 	IOnlineSessionPtr GetSessionInterface() const;
 	void StartCreate();
 	void Fail(const FString& Reason);
 	void TravelToMainMenu();
+	FString BuildListenOptions(const FVTRoomCreateOptions& Options) const;
+	static FString SanitizeRoomName(const FString& RawName, const FString& Fallback);
 
 	void HandleCreateComplete(FName SessionName, bool bOk);
 	void HandleFindComplete(bool bOk);
@@ -101,6 +157,9 @@ private:
 	void HandleDestroyComplete(FName SessionName, bool bOk);
 
 	TSharedPtr<FOnlineSessionSearch> LastSearch;
+	TArray<FVTMatchInfo> LastMatches;
+	FVTRoomCreateOptions ActiveRoomOptions;
+	bool bSessionStarted = false;
 
 	FDelegateHandle CreateHandle;
 	FDelegateHandle FindHandle;

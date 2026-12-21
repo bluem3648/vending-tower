@@ -5,9 +5,10 @@
 #include "VTPlayerState.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnTowerHeightChanged, float, NewHeight);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FVTOnRoomPlayerChanged);
 
 /**
- * 플레이어별 탑 정보. 모두에게 복제된다.
+ * 플레이어별 탑 정보 및 대기실 준비 상태. 모두에게 복제된다.
  * 블루프린트 자식: BP_VT_PlayerState
  */
 UCLASS()
@@ -30,13 +31,33 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
 	FVector TowerAnchor = FVector::ZeroVector;
 
+	/** 대기실 준비 완료 여부 */
+	UPROPERTY(ReplicatedUsing = OnRep_RoomState, BlueprintReadOnly, Category = "VT|Room")
+	bool bIsReady = false;
+
+	/** 방장(리슨 서버 호스트) 여부 */
+	UPROPERTY(ReplicatedUsing = OnRep_RoomState, BlueprintReadOnly, Category = "VT|Room")
+	bool bIsHost = false;
+
 	/** 서버 전용. 탑 높이가 바뀔 때마다 탑(Tower.OnHeightChanged)이 부른다 */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "VT")
 	void SetTowerHeight(float NewHeight);
 
+	/** 서버 전용. 대기실 준비 상태 변경 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "VT|Room")
+	void SetReady(bool bInReady);
+
+	/** 서버 전용. 방장 여부 지정 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "VT|Room")
+	void SetHost(bool bInHost);
+
 	/** 탑 높이가 바뀌면 이 기기에서 한 번 (서버 포함) */
 	UPROPERTY(BlueprintAssignable, Category = "VT")
 	FVTOnTowerHeightChanged OnTowerHeightChanged;
+
+	/** 대기실 준비/방장 상태가 바뀔 때 */
+	UPROPERTY(BlueprintAssignable, Category = "VT|Room")
+	FVTOnRoomPlayerChanged OnRoomPlayerChanged;
 
 	/** 다음 판을 위해 탑 정보를 지운다 (서버) */
 	void ResetTower();
@@ -44,4 +65,7 @@ public:
 protected:
 	UFUNCTION()
 	void OnRep_TowerHeight();
+
+	UFUNCTION()
+	void OnRep_RoomState();
 };

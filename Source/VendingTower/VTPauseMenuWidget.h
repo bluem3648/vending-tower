@@ -61,6 +61,7 @@ protected:
 	UFUNCTION() void HandleQuality();
 	UFUNCTION() void HandleSensitivity(float Value);
 	UFUNCTION() void HandleVolume(float Value);
+	UFUNCTION() void HandleButtonHovered();
 
 	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> Pages;
 	UPROPERTY(Transient) TObjectPtr<UButton> ResumeButton;
@@ -78,4 +79,5 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> VolumeText;
 
 	bool bSettingsOnly = false;
+	double LastVolumeTickTime = -1.0;
 };

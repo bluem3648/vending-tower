@@ -1,18 +1,21 @@
 #include "VTGameMode.h"
+#include "Items/VTStackItem.h"
 #include "Items/VTTower.h"
 #include "Pawns/VTGhostPawn.h"
 #include "Pawns/VTCranePawn.h"
 #include "Combat/VTVendingCharacter.h"
 
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/SpectatorPawn.h"
-#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "VTGameState.h"
 #include "VTPlayerController.h"
 #include "VTPlayerState.h"
+#include "VTSessionSubsystem.h"
 #include "VTTowerAnchorProvider.h"
 #include "VendingTower.h"
 
@@ -34,6 +37,19 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (const UVTSessionSubsystem* Sessions = GI->GetSubsystem<UVTSessionSubsystem>())
+		{
+			const FVTRoomCreateOptions& RoomOpts = Sessions->GetActiveRoomOptions();
+			if (!RoomOpts.RoomName.IsEmpty())
+			{
+				RoomName = RoomOpts.RoomName;
+			}
+			bQuickMatch = RoomOpts.bQuickMatch;
+		}
+	}
+
 	auto ReadOption = [&Options](const TCHAR* Key, float& Value)
 	{
 		if (UGameplayStatics::HasOption(Options, Key))
@@ -49,6 +65,20 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	if (UGameplayStatics::HasOption(Options, TEXT("Players")))
 	{
 		PlayersToStart = FMath::Max(1, FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Players"))));
+	}
+	if (UGameplayStatics::HasOption(Options, TEXT("AutoStart")))
+	{
+		bAutoStartWhenFull = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("AutoStart"))) != 0;
+	}
+}
+
+void AVTGameMode::InitGameState()
+{
+	Super::InitGameState();
+
+	if (AVTGameState* GS = GetVTGameState())
+	{
+		GS->SetRoomInfo(RoomName, bQuickMatch, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
 	}
 }
 
@@ -79,12 +109,27 @@ TArray<APlayerController*> AVTGameMode::GetMatchPlayers() const
 	return Players;
 }
 
+bool AVTGameMode::IsHostController(const APlayerController* PC) const
+{
+	if (!PC)
+	{
+		return false;
+	}
+	if (const AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>())
+	{
+		if (PS->bIsHost)
+		{
+			return true;
+		}
+	}
+	return PC->IsLocalController();
+}
+
 // ---------------------------------------------------------------- 입장·퇴장
 
 void AVTGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
 {
-	// 기본 동작(바로 폰 스폰)을 막는다. 두 명이 모이면 StartExplore 에서 폰을 준다.
-	// 그동안은 관전 카메라로 둔다.
+	// 기본 동작(바로 폰 스폰)을 막는다. 대기실(방)에 있는 동안은 관전 카메라로 둔다.
 	if (NewPlayer)
 	{
 		NewPlayer->ChangeState(NAME_Spectating);
@@ -96,15 +141,23 @@ void AVTGameMode::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
 
+	if (NewPlayer)
+	{
+		if (AVTPlayerState* PS = NewPlayer->GetPlayerState<AVTPlayerState>())
+		{
+			PS->SetHost(NewPlayer->IsLocalController());
+			PS->SetReady(false);
+		}
+	}
+
 	const int32 Count = GetMatchPlayers().Num();
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 입장: %s (%d/%d)"),
 		NewPlayer && NewPlayer->PlayerState ? *NewPlayer->PlayerState->GetPlayerName() : TEXT("?"), Count, PlayersToStart);
 
-	if (!bMatchStarted && Count >= PlayersToStart)
+	if (bAutoStartWhenFull && !bMatchStarted && Count >= PlayersToStart)
 	{
 		bMatchStarted = true;
-		// 접속 직후 클라이언트가 레벨을 다 불러올 시간을 조금 준다
-		GetWorldTimerManager().SetTimer(PhaseTimer, this, &AVTGameMode::StartExplore, 1.0f, false);
+		GetWorldTimerManager().SetTimer(PhaseTimer, this, &AVTGameMode::StartMatchInternal, 1.0f, false);
 	}
 }
 
@@ -117,12 +170,13 @@ void AVTGameMode::Logout(AController* Exiting)
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 퇴장: %s (단계 %s)"),
 		Leaving ? *Leaving->GetPlayerName() : TEXT("?"), *UEnum::GetValueAsString(Phase));
 
-	if (!bMatchStarted || Phase == EVTMatchPhase::Result)
+	// 대기실에서는 그냥 빈 자리로 남기고 방을 유지한다
+	if (!bMatchStarted || Phase == EVTMatchPhase::WaitingForPlayers || Phase == EVTMatchPhase::Result)
 	{
 		return;
 	}
 
-	// 판 도중에 나가면 남은 사람이 이긴다
+	// 판 도중에 나가면 남은 사람이 이기고, 결과 표시 후 다시 방으로 돌아간다
 	APlayerState* Remaining = nullptr;
 	for (APlayerController* PC : GetMatchPlayers())
 	{
@@ -133,6 +187,76 @@ void AVTGameMode::Logout(AController* Exiting)
 		}
 	}
 	EnterResult(Remaining);
+}
+
+// ---------------------------------------------------------------- 대기실(방) 요청
+
+bool AVTGameMode::CanStartMatch() const
+{
+	if (bMatchStarted || GetCurrentPhase() != EVTMatchPhase::WaitingForPlayers)
+	{
+		return false;
+	}
+
+	const TArray<APlayerController*> Players = GetMatchPlayers();
+	if (Players.Num() < PlayersToStart)
+	{
+		return false;
+	}
+
+	for (APlayerController* PC : Players)
+	{
+		if (IsHostController(PC))
+		{
+			continue;
+		}
+		const AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
+		if (!PS || !PS->bIsReady)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+void AVTGameMode::SetPlayerReady(AVTPlayerController* PC, bool bReady)
+{
+	if (!PC || GetCurrentPhase() != EVTMatchPhase::WaitingForPlayers || bMatchStarted)
+	{
+		return;
+	}
+	if (AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>())
+	{
+		PS->SetReady(bReady);
+	}
+}
+
+void AVTGameMode::RequestStartMatch(AVTPlayerController* Requester)
+{
+	if (!IsHostController(Requester) || !CanStartMatch())
+	{
+		return;
+	}
+
+	bMatchStarted = true;
+	GetWorldTimerManager().ClearTimer(PhaseTimer);
+	StartMatchInternal();
+}
+
+void AVTGameMode::RequestReturnToRoom(AVTPlayerController* Requester)
+{
+	if (!IsHostController(Requester) || GetCurrentPhase() != EVTMatchPhase::Result)
+	{
+		return;
+	}
+
+	ReturnToRoom();
+}
+
+void AVTGameMode::StartMatchInternal()
+{
+	NotifySessionInProgress(true);
+	StartExplore();
 }
 
 // ---------------------------------------------------------------- 단계
@@ -158,6 +282,11 @@ void AVTGameMode::SkipPhase()
 	{
 		GetWorldTimerManager().ClearTimer(PhaseTimer);
 		(this->*PendingNext)();
+	}
+	else if (GetCurrentPhase() == EVTMatchPhase::WaitingForPlayers)
+	{
+		bMatchStarted = true;
+		StartMatchInternal();
 	}
 }
 
@@ -312,6 +441,7 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner)
 	}
 
 	GS->WinnerPlayerState = Winner;
+	GS->ForceNetUpdate();
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 결과: %s"), Winner ? *FString::Printf(TEXT("%s 승리"), *Winner->GetPlayerName()) : TEXT("무승부"));
 
 	SetPhase(EVTMatchPhase::Result, ResultDuration, &AVTGameMode::FinishMatch);
@@ -319,31 +449,80 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner)
 
 void AVTGameMode::FinishMatch()
 {
-	PendingNext = nullptr;
+	// 게임이 끝나면 세션을 깨지 않고 같은 방(대기실)으로 돌아간다
+	ReturnToRoom();
+}
 
-	// 클라이언트를 먼저 보내고, 방장(리슨 서버)은 조금 뒤에 나간다
-	APlayerController* HostPC = nullptr;
+void AVTGameMode::ReturnToRoom()
+{
+	GetWorldTimerManager().ClearTimer(PhaseTimer);
+	PendingNext = nullptr;
+	bMatchStarted = false;
+
+	ClearMatchActors();
+
 	for (APlayerController* PC : GetMatchPlayers())
 	{
-		AVTPlayerController* VTPC = Cast<AVTPlayerController>(PC);
-		if (!VTPC)
+		if (APawn* OldPawn = PC->GetPawn())
 		{
-			continue;
+			PC->UnPossess();
+			OldPawn->Destroy();
 		}
-		if (VTPC->IsLocalController())
+		PC->ChangeState(NAME_Spectating);
+		PC->ClientGotoState(NAME_Spectating);
+
+		if (AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>())
 		{
-			HostPC = VTPC;
-		}
-		else
-		{
-			VTPC->ClientLeaveMatch();
+			PS->ResetTower();
+			PS->SetReady(false);
 		}
 	}
 
-	if (AVTPlayerController* Host = Cast<AVTPlayerController>(HostPC))
+	if (AVTGameState* GS = GetVTGameState())
 	{
-		FTimerHandle Handle;
-		GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(Host, [Host]() { Host->ClientLeaveMatch(); }), 0.5f, false);
+		GS->WinnerPlayerState = nullptr;
+		GS->ForceNetUpdate();
+	}
+
+	NotifySessionInProgress(false);
+	SetPhase(EVTMatchPhase::WaitingForPlayers, 0.f, nullptr);
+	UE_LOG(LogVendingTower, Log, TEXT("[Match] 방(대기실)으로 복귀"));
+}
+
+void AVTGameMode::ClearMatchActors()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	TArray<AActor*> ToDestroy;
+	for (TActorIterator<AVTTower> It(World); It; ++It)
+	{
+		ToDestroy.Add(*It);
+	}
+	for (TActorIterator<AVTStackItem> It(World); It; ++It)
+	{
+		ToDestroy.Add(*It);
+	}
+	for (AActor* Actor : ToDestroy)
+	{
+		if (IsValid(Actor))
+		{
+			Actor->Destroy();
+		}
+	}
+}
+
+void AVTGameMode::NotifySessionInProgress(bool bInProgress)
+{
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UVTSessionSubsystem* Sessions = GI->GetSubsystem<UVTSessionSubsystem>())
+		{
+			Sessions->SetMatchInProgress(bInProgress);
+		}
 	}
 }
 

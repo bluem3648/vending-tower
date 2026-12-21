@@ -92,6 +92,25 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     Attacker->ResolvePendingHit();
     TestEqual(TEXT("Late kick cannot damage tower"), Upper->GetCurrentHP(), 35.f);
     TestFalse(TEXT("Late callback after Result cannot launch"), DefenderMovement->HandlePendingLaunch());
+
+    // 가드: 에셋 로드, 이동속도 50%, 공격 차단, 넉백 25% 경감, 결과 단계에서 해제
+    TestNotNull(TEXT("Guard animation A_VT_Guard loaded"), Defender->GuardAnim.Get());
+    AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    Attacker->NextPunchTime = 0.0;
+    Defender->ServerSetGuarding(true);
+    TestTrue(TEXT("Guard activates during Fight"), Defender->IsGuarding());
+    TestEqual(TEXT("Guard halves walk speed"), DefenderMovement->MaxWalkSpeed, Defender->BaseWalkSpeed * Defender->GuardSpeedScale);
+    Defender->ServerAttack(EVTAttackType::Punch);
+    TestFalse(TEXT("Cannot attack while guarding"), Defender->PendingAttacker.IsValid());
+    Attacker->ServerAttack(EVTAttackType::Punch);
+    Attacker->ResolvePendingHit();
+    TestTrue(TEXT("Guarded punch still launches with reduced knockback"), DefenderMovement->HandlePendingLaunch());
+    TestTrue(TEXT("Guard scales knockback by GuardKnockbackScale"),
+        DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f) * Defender->GuardKnockbackScale));
+    Defender->ServerSetGuarding(false);
+    TestFalse(TEXT("Guard releases cleanly"), Defender->IsGuarding());
+    TestEqual(TEXT("Walk speed restored after guard"), DefenderMovement->MaxWalkSpeed, Defender->BaseWalkSpeed);
     return true;
 }
 

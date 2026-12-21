@@ -11,6 +11,13 @@ void AVTGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AVTGameState, CurrentPhase);
 	DOREPLIFETIME(AVTGameState, PhaseEndTime);
 	DOREPLIFETIME(AVTGameState, WinnerPlayerState);
+	DOREPLIFETIME(AVTGameState, RoomName);
+	DOREPLIFETIME(AVTGameState, bQuickMatch);
+	DOREPLIFETIME(AVTGameState, MaxMatchPlayers);
+	DOREPLIFETIME(AVTGameState, ExploreTime);
+	DOREPLIFETIME(AVTGameState, StackTime);
+	DOREPLIFETIME(AVTGameState, FightTime);
+	DOREPLIFETIME(AVTGameState, ResultTime);
 }
 
 float AVTGameState::GetRemainingTime() const
@@ -31,6 +38,25 @@ void AVTGameState::SetPhase(EVTMatchPhase NewPhase, float Duration)
 
 	// C++ RepNotify 는 서버에서 자동으로 불리지 않는다. 호스트도 클라이언트와 똑같이 처리되도록 직접 부른다
 	OnRep_CurrentPhase();
+}
+
+void AVTGameState::SetRoomInfo(const FString& InRoomName, bool bInQuickMatch, int32 InMaxPlayers,
+	float InExploreTime, float InStackTime, float InFightTime, float InResultTime)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	RoomName = InRoomName;
+	bQuickMatch = bInQuickMatch;
+	MaxMatchPlayers = FMath::Max(1, InMaxPlayers);
+	ExploreTime = InExploreTime;
+	StackTime = InStackTime;
+	FightTime = InFightTime;
+	ResultTime = InResultTime;
+	ForceNetUpdate();
+	OnRep_RoomInfo();
 }
 
 void AVTGameState::OnRep_CurrentPhase()
@@ -57,4 +83,9 @@ void AVTGameState::OnRep_CurrentPhase()
 	}
 
 	OnPhaseChanged.Broadcast(CurrentPhase);
+}
+
+void AVTGameState::OnRep_RoomInfo()
+{
+	OnRoomInfoChanged.Broadcast();
 }

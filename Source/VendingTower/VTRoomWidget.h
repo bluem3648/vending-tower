@@ -1,0 +1,76 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "VTRoomWidget.generated.h"
+
+class UBorder;
+class UButton;
+class UTextBlock;
+class UVTPauseMenuWidget;
+
+/**
+ * 방 대기실 UI.
+ * 방을 만들거나 참가한 직후, 그리고 게임이 끝나고 방으로 복귀했을 때 표시된다.
+ */
+UCLASS()
+class VENDINGTOWER_API UVTRoomWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool Initialize() override;
+
+	/** 대기실 정보를 지금 GameState/PlayerState 기준으로 갱신 */
+	UFUNCTION(BlueprintCallable, Category = "VT|UI")
+	void RefreshRoom();
+
+protected:
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+
+	void BuildDefaultLayout();
+	void HandleSettingsClosed();
+
+	UFUNCTION() void HandlePrimaryAction();
+	UFUNCTION() void HandleSettingsClicked();
+	UFUNCTION() void HandleLeaveClicked();
+	UFUNCTION() void HandleButtonHovered();
+
+	struct FSlotWidgets
+	{
+		UBorder* Card = nullptr;
+		UBorder* TeamBadge = nullptr;
+		UTextBlock* TeamText = nullptr;
+		UTextBlock* MeBadgeText = nullptr;
+		UBorder* MeBadge = nullptr;
+		UTextBlock* NameText = nullptr;
+		UTextBlock* SubText = nullptr;
+		UBorder* StatusBadge = nullptr;
+		UTextBlock* StatusText = nullptr;
+	};
+
+	FSlotWidgets BuildPlayerSlot(const FName Prefix, const FText& TeamLabel, const FLinearColor& AccentColor);
+	void UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const class AVTPlayerState* PS, bool bIsMe, bool bIsHostSlot);
+
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> RoomTitleText;
+	UPROPERTY(Transient) TObjectPtr<UBorder> NetworkBadge;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> NetworkBadgeText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> ModeBadgeText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SpeedBadgeText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> CountBadgeText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> RuleFlowText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> HintText;
+	UPROPERTY(Transient) TObjectPtr<UButton> LeaveButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> SettingsButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> PrimaryButton;
+	UPROPERTY(Transient) TObjectPtr<UWidget> SecondSlotContainer;
+	UPROPERTY(Transient) TObjectPtr<UWidget> VsBadgeContainer;
+	UPROPERTY(Transient) TObjectPtr<UVTPauseMenuWidget> SettingsMenu;
+
+	FSlotWidgets Slot1;
+	FSlotWidgets Slot2;
+	FTimerHandle RefreshTimer;
+	int32 DotPhase = 0;
+	int32 LastPlayerCount = -1;
+};
