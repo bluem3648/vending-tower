@@ -4,6 +4,7 @@
 #include "VTItemRules.h"
 #include "VTItemVisuals.h"
 #include "VTStackItem.h"
+#include "VTItemDebris.h"
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "Engine/World.h"
@@ -213,7 +214,7 @@ bool AVTTower::SpawnLandedItem(const FVTItemType& Type, float Offset, float Drop
     return true;
 }
 
-void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController)
+void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController, bool bHeavy)
 {
     if (!HasAuthority() || !FMath::IsFinite(Amount) || Amount <= 0.f) return;
 
@@ -226,15 +227,20 @@ void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController)
     if (!Top->ApplyStackDamage(Amount))
     {
         Top->OnRep_CurrentHP();
+        const APawn* Pawn = Attacker->GetPawn();
+        FVector Direction = Pawn ? (Top->GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D() : FVector::ForwardVector;
+        if (Direction.IsNearlyZero()) Direction = FVector::ForwardVector;
+        Top->MulticastImpact(Direction, bHeavy);
         return;
     }
 
     const FVector Location = Top->GetActorLocation();
     const EVTItemKind Kind = Top->ItemKind;
+    const float ItemHeight = Top->Height;
     Items.Pop();
     Top->Destroy();
     RecalculateHeight();
-    MulticastShowBreak(Kind, Location);
+    MulticastShowBreak(Kind, Location, ItemHeight);
     if (Items.IsEmpty())
     {
         OnTowerCollapsed.Broadcast(this);
@@ -304,11 +310,13 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
     Debris->SetLifeSpan(4.f);
 }
 
-void AVTTower::MulticastShowBreak_Implementation(EVTItemKind Kind, FVector Location)
+void AVTTower::MulticastShowBreak_Implementation(EVTItemKind Kind, FVector Location, float ItemHeight)
 {
     if (GetNetMode() != NM_DedicatedServer)
     {
-        VTAudio::PlayAt(this, VTAudio::ItemBreakSound(Kind), Location, 0.95f, FMath::FRandRange(0.94f, 1.06f));
+        const FVector Center = Location + FVector::UpVector * (ItemHeight * .5f);
+        AVTItemDebris::Burst(GetWorld(), Kind, Center, FVector::ForwardVector, GetActorLocation().Z, false, true);
+        VTAudio::PlayAt(this, VTAudio::ItemBreakSound(Kind), Center, 0.95f, FMath::FRandRange(0.94f, 1.06f));
         ReceiveItemBroken(Kind, Location);
     }
 }

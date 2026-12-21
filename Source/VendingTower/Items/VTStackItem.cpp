@@ -1,5 +1,6 @@
 #include "VTStackItem.h"
 #include "VTItemRules.h"
+#include "VTItemDebris.h"
 #include "../VTAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -76,6 +77,7 @@ void AVTStackItem::BeginPlay()
     ItemCollision->SetBoxExtent(FVector(Width * 0.5, Width * 0.5, Height * 0.5));
     ItemCollision->SetRelativeLocation(FVector(0.0, 0.0, Height * 0.5));
     RestMeshLocation = ItemMesh->GetRelativeLocation();
+    RestMeshRotation = ItemMesh->GetRelativeRotation().Quaternion();
 
     if (GetNetMode() != NM_DedicatedServer && bHasDrop && DropFromZ > GetActorLocation().Z)
     {
@@ -83,14 +85,14 @@ void AVTStackItem::BeginPlay()
         {
             DropElapsed = static_cast<float>(FMath::Max(0.0, GameState->GetServerWorldTimeSeconds() - DropStartServerTime));
         }
-        ApplyDropVisual();
+        UpdateMeshVisual();
     }
     else
     {
         bLandSoundPlayed = true;
+        DropElapsed = DropDuration;
     }
 
-    LastObservedHP = CurrentHP;
     Super::BeginPlay();
     UpdateDamageMaterial();
     ReceiveHPChanged(CurrentHP, MaxHP);
@@ -100,20 +102,47 @@ void AVTStackItem::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     DropElapsed += DeltaSeconds;
-    ApplyDropVisual();
+    ImpactElapsed += DeltaSeconds;
+    UpdateMeshVisual();
 }
 
-void AVTStackItem::ApplyDropVisual()
+void AVTStackItem::MulticastImpact_Implementation(FVector_NetQuantizeNormal Direction, bool bHeavy)
+{
+    if (GetNetMode() == NM_DedicatedServer) return;
+    const FVector Center = GetActorLocation() + FVector::UpVector * (Height * .5f);
+    const FVector Contact = Center - Direction * (.5f * Width);
+    const float GroundZ = GetOwner() ? GetOwner()->GetActorLocation().Z : GetActorLocation().Z;
+    AVTItemDebris::Burst(GetWorld(), ItemKind, Contact, -Direction, GroundZ, bHeavy, false);
+    VTAudio::PlayAt(this, VTAudio::ItemHitSound(ItemKind, bHeavy), Contact, bHeavy ? 1.12f : 1.f,
+        FMath::FRandRange(.96f, 1.04f));
+
+    ImpactDirection = GetActorQuat().UnrotateVector(Direction);
+    ImpactDuration = bHeavy ? .24f : .18f;
+    ImpactStrength = bHeavy ? 1.35f : 1.f;
+    ImpactElapsed = 0.f;
+    SetActorTickEnabled(true);
+    UpdateMeshVisual();
+}
+
+void AVTStackItem::UpdateMeshVisual()
 {
     const float Progress = FMath::Clamp(DropElapsed / DropDuration, 0.f, 1.f);
     const double Offset = (DropFromZ - GetActorLocation().Z) * (1.f - Progress);
-    ItemMesh->SetRelativeLocation(RestMeshLocation + FVector(0.0, 0.0, Offset));
+    // Only the mesh recoils. Collision, the tower height and the next landing stay fixed.
+    const bool bShaking = ImpactElapsed < ImpactDuration;
+    const float T = bShaking ? ImpactElapsed / ImpactDuration : 1.f;
+    const float Swing = FMath::Cos(T * 3.5f * PI) * FMath::Square(1.f - T) * ImpactStrength;
+    const FVector Axis = FVector::CrossProduct(FVector::UpVector, ImpactDirection);
+    const FQuat Tilt(Axis.GetSafeNormal(), FMath::DegreesToRadians(6.f * Swing));
+    const FVector Position = Tilt.RotateVector(RestMeshLocation) + FVector::UpVector * Offset
+        + ImpactDirection * (2.8f * Swing);
+    ItemMesh->SetRelativeLocationAndRotation(Position, Tilt * RestMeshRotation);
     if (Progress >= 1.f && !bLandSoundPlayed && GetNetMode() != NM_DedicatedServer)
     {
         bLandSoundPlayed = true;
         VTAudio::PlayAt(this, VTAudio::ItemLandSound(ItemKind), GetActorLocation(), 0.85f, FMath::FRandRange(0.94f, 1.06f));
     }
-    SetActorTickEnabled(Progress < 1.f);
+    SetActorTickEnabled(Progress < 1.f || bShaking);
 }
 
 bool AVTStackItem::ApplyStackDamage(float Amount)
@@ -128,11 +157,6 @@ void AVTStackItem::OnRep_CurrentHP()
 {
     if (HasActorBegunPlay())
     {
-        if (GetNetMode() != NM_DedicatedServer && LastObservedHP >= 0.f && CurrentHP < LastObservedHP && CurrentHP > 0.f)
-        {
-            VTAudio::PlayAt(this, VTAudio::ItemHitSound(ItemKind), GetActorLocation(), 0.90f, FMath::FRandRange(0.94f, 1.06f));
-        }
-        LastObservedHP = CurrentHP;
         UpdateDamageMaterial();
         ReceiveHPChanged(CurrentHP, MaxHP);
     }

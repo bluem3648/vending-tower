@@ -286,14 +286,14 @@ namespace VTAudio
 		}
 	}
 
-	FName ItemHitSound(EVTItemKind Kind)
+	FName ItemHitSound(EVTItemKind Kind, bool bHeavy)
 	{
 		switch (Kind)
 		{
-		case EVTItemKind::Snack:       return TEXT("SFX_VT_Hit_Tower_Snack");
-		case EVTItemKind::PetBottle:   return TEXT("SFX_VT_Hit_Tower_PetBottle");
-		case EVTItemKind::GlassBottle: return TEXT("SFX_VT_Hit_Tower_GlassBottle");
-		default:                       return TEXT("SFX_VT_Hit_Tower_Can");
+		case EVTItemKind::Snack:       return bHeavy ? TEXT("SFX_VT_Heavy_Tower_Snack") : TEXT("SFX_VT_Hit_Tower_Snack");
+		case EVTItemKind::PetBottle:   return bHeavy ? TEXT("SFX_VT_Heavy_Tower_PetBottle") : TEXT("SFX_VT_Hit_Tower_PetBottle");
+		case EVTItemKind::GlassBottle: return bHeavy ? TEXT("SFX_VT_Heavy_Tower_GlassBottle") : TEXT("SFX_VT_Hit_Tower_GlassBottle");
+		default:                       return bHeavy ? TEXT("SFX_VT_Heavy_Tower_Can") : TEXT("SFX_VT_Hit_Tower_Can");
 		}
 	}
 

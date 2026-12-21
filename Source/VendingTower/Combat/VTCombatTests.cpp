@@ -182,6 +182,7 @@ bool FVTPracticeStackTest::RunTest(const FString& Parameters)
         Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
         Player->ServerAttack(EVTAttackType::Punch);
         Player->ResolvePendingHit();
+        TestEqual(TEXT("Tower hits leave the camera still"), Player->RecoilDuration, 0.f);
         TestEqual(TEXT("One hit per player, even through multiple cans"),
             Stack->GetTopItem()->GetCurrentHP(), Index ? 25.f : 35.f);
     }

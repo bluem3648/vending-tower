@@ -609,6 +609,7 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
         }
     }
 
+    const bool bHeavy = &Attack == &Kick || ComboStage + 1 == ComboAnims.Num();
     TSet<AActor*> AffectedActors;
     for (const FHitResult& Hit : Hits)
     {
@@ -629,7 +630,7 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
             if (IsValid(Tower) && (bOpponentTower || Tower->IsPracticeStack()) && !AffectedActors.Contains(Tower))
             {
                 AffectedActors.Add(Tower);
-                Tower->ApplyDamageToTop(Attack.Damage, Attacker);
+                Tower->ApplyDamageToTop(Attack.Damage, Attacker, bHeavy);
             }
         }
         else if (AVTVendingCharacter* Opponent = Cast<AVTVendingCharacter>(Hit.GetActor()))
@@ -645,7 +646,6 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                     Opponent->LaunchCharacter((Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp) * Scale,
                         true, true);
                 }
-                const bool bHeavy = &Attack == &Kick || ComboStage + 1 == ComboAnims.Num();
                 const float Stop = Opponent->bIsGuarding ? GuardHitStopDuration : (bHeavy ? HeavyHitStopDuration : HitStopDuration);
                 const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;
                 if (Opponent->bIsGuarding)

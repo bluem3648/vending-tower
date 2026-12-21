@@ -42,7 +42,7 @@ public:
     void AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ);
 
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
-    void ApplyDamageToTop(float Amount, AController* InstigatorController);
+    void ApplyDamageToTop(float Amount, AController* InstigatorController, bool bHeavy = false);
 
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
     EVTItemKind RollNextItemKind() const;
@@ -106,7 +106,7 @@ private:
     void MulticastShowMiss(EVTItemKind Kind, FVector Location, float LateralDirection);
 
     UFUNCTION(NetMulticast, Unreliable)
-    void MulticastShowBreak(EVTItemKind Kind, FVector Location);
+    void MulticastShowBreak(EVTItemKind Kind, FVector Location, float ItemHeight);
 
     UPROPERTY()
     TObjectPtr<UStaticMesh> MissPrimitive;
