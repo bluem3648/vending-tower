@@ -3,6 +3,8 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/NetDriver.h"
+#include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -170,46 +172,63 @@ void UVTSessionSubsystem::HandleTravelFailure(UWorld* World, ETravelFailure::Typ
 	}
 	UE_LOG(LogVendingTower, Error, TEXT("[Session] 맵 이동 실패 (%d): %s"), static_cast<int32>(FailureType), *ErrorString);
 
+	ResetFailedConnection();
+	Fail(FString::Printf(TEXT("방으로 이동하지 못했습니다 (%s)"), *ErrorString));
+}
+
+void UVTSessionSubsystem::ResetFailedConnection()
+{
 	CancelDeferredAction();
+	ClearAllSessionDelegates();
 	ActiveOp = EActiveOp::None;
 	AfterDestroy = EAfterDestroy::None;
+	ActiveRoomOptions = FVTRoomCreateOptions();
+	bSessionStarted = false;
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
 		Loading->CancelTravel();
 	}
 
-	// 호스트가 방 생성 직후 이동에 실패했다면 빈 세션 광고가 남지 않게 정리한다
 	if (IOnlineSessionPtr Sessions = GetSessionInterface())
 	{
-		if (Sessions->GetNamedSession(NAME_GameSession))
+		const EOnlineSessionState::Type State = Sessions->GetSessionState(NAME_GameSession);
+		if (State != EOnlineSessionState::NoSession && State != EOnlineSessionState::Destroying)
 		{
-			if (DestroyHandle.IsValid())
-			{
-				Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
-				DestroyHandle.Reset();
-			}
+			UE_LOG(LogVendingTower, Log, TEXT("[Session] 연결 실패 후 이전 세션 정리"));
 			Sessions->DestroySession(NAME_GameSession);
 		}
 	}
-	Fail(FString::Printf(TEXT("방으로 이동하지 못했습니다 (%s)"), *ErrorString));
 }
 
 void UVTSessionSubsystem::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString)
 {
-	if (World && World->GetGameInstance() != GetGameInstance())
+	UGameInstance* GI = GetGameInstance();
+	const FWorldContext* Context = GI ? GI->GetWorldContext() : nullptr;
+	if (!Context || (World ? World->GetGameInstance() != GI
+		: !Context->PendingNetGame || Context->PendingNetGame->NetDriver != NetDriver))
 	{
 		return;
 	}
 	UE_LOG(LogVendingTower, Error, TEXT("[Session] 네트워크 실패 (%d): %s"), static_cast<int32>(FailureType), *ErrorString);
 
-	if (ActiveOp != EActiveOp::None || (GetGameInstance() && GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() && GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>()->IsLoadingVisible()))
+	const UVTLoadingSubsystem* Loading = GI->GetSubsystem<UVTLoadingSubsystem>();
+	const bool bConnecting = ActiveOp != EActiveOp::None || (Loading && Loading->IsLoadingVisible());
+	const bool bClientDisconnected = NetDriver && NetDriver->GetNetMode() == NM_Client
+		&& (NetDriver->NetDriverName == NAME_GameNetDriver || NetDriver->NetDriverName == NAME_PendingNetDriver);
+	if (bClientDisconnected)
 	{
-		CancelDeferredAction();
-		ActiveOp = EActiveOp::None;
-		AfterDestroy = EAfterDestroy::None;
-		if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+		ResetFailedConnection();
+	}
+	if (bConnecting)
+	{
+		if (!bClientDisconnected)
 		{
-			Loading->CancelTravel();
+			CancelDeferredAction();
+			AfterDestroy = EAfterDestroy::None;
+			if (UVTLoadingSubsystem* ActiveLoading = GI->GetSubsystem<UVTLoadingSubsystem>())
+			{
+				ActiveLoading->CancelTravel();
+			}
 		}
 		Fail(FString::Printf(TEXT("연결에 실패했습니다 (%s)"), *ErrorString));
 	}
@@ -493,8 +512,12 @@ void UVTSessionSubsystem::FindMatches()
 
 	LastSearch = MakeShared<FOnlineSessionSearch>();
 	LastSearch->bIsLanQuery = !IsUsingSteam();
-	LastSearch->MaxSearchResults = 100; // 480 은 남의 방이 많이 섞이므로 넉넉히
+	LastSearch->MaxSearchResults = 100;
 	LastSearch->QuerySettings.Set(SEARCH_LOBBIES, true, EOnlineComparisonOp::Equals);
+	if (!LastSearch->bIsLanQuery)
+	{
+		LastSearch->QuerySettings.Set(GameKey, GameValue, EOnlineComparisonOp::Equals);
+	}
 
 	if (FindHandle.IsValid())
 	{
@@ -581,8 +604,7 @@ void UVTSessionSubsystem::HandleFindComplete(bool bOk)
 void UVTSessionSubsystem::JoinMatch(int32 Index)
 {
 	IOnlineSessionPtr Sessions = GetSessionInterface();
-	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
-	if (!Sessions.IsValid() || !LocalPlayer || !LastSearch.IsValid() || !LastSearch->SearchResults.IsValidIndex(Index))
+	if (!Sessions.IsValid() || !LastSearch.IsValid() || !LastSearch->SearchResults.IsValidIndex(Index))
 	{
 		Fail(TEXT("참가할 방이 없습니다. 다시 찾아 주세요"));
 		return;
@@ -590,6 +612,51 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 
 	if (ActiveOp == EActiveOp::Joining || ActiveOp == EActiveOp::Destroying)
 	{
+		return;
+	}
+
+	const FOnlineSessionSearchResult Result = LastSearch->SearchResults[Index];
+	const EOnlineSessionState::Type State = Sessions->GetSessionState(NAME_GameSession);
+	if (State == EOnlineSessionState::NoSession)
+	{
+		StartJoin(Result);
+		return;
+	}
+	if (State == EOnlineSessionState::Destroying)
+	{
+		Fail(TEXT("이전 방을 정리 중입니다. 잠시 후 다시 시도해 주세요"));
+		return;
+	}
+
+	ActiveOp = EActiveOp::Joining;
+	const auto OnDestroyed = FOnDestroySessionCompleteDelegate::CreateWeakLambda(this, [this, Result](FName, bool bOk)
+	{
+		if (ActiveOp != EActiveOp::Joining)
+		{
+			return;
+		}
+		if (bOk)
+		{
+			StartJoin(Result);
+		}
+		else
+		{
+			Fail(TEXT("이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"));
+		}
+	});
+	if (!Sessions->DestroySession(NAME_GameSession, OnDestroyed) && ActiveOp == EActiveOp::Joining)
+	{
+		Fail(TEXT("이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"));
+	}
+}
+
+void UVTSessionSubsystem::StartJoin(const FOnlineSessionSearchResult& Result)
+{
+	IOnlineSessionPtr Sessions = GetSessionInterface();
+	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
+	if (!Sessions.IsValid() || !LocalPlayer)
+	{
+		Fail(TEXT("참가할 방이 없습니다. 다시 찾아 주세요"));
 		return;
 	}
 	if (JoinHandle.IsValid())
@@ -601,7 +668,7 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 	JoinHandle = Sessions->AddOnJoinSessionCompleteDelegate_Handle(
 		FOnJoinSessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleJoinComplete));
 
-	if (!Sessions->JoinSession(LocalPlayer->GetControllerId(), NAME_GameSession, LastSearch->SearchResults[Index]))
+	if (!Sessions->JoinSession(LocalPlayer->GetControllerId(), NAME_GameSession, Result) && JoinHandle.IsValid())
 	{
 		Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle);
 		JoinHandle.Reset();
