@@ -81,6 +81,17 @@ void AVTHUD::DrawHUD()
     }
 
     const AVTVendingCharacter* Me = Cast<AVTVendingCharacter>(PC->GetPawn());
+    if (Phase == EVTMatchPhase::Fight && Me && Me->IsDead())
+    {
+        // knocked out: count down to the respawn at the centre
+        UFont* Big = GEngine ? GEngine->GetLargeFont() : nullptr;
+        const FString Text = FString::Printf(TEXT("RESPAWN  %d"), FMath::CeilToInt(Me->GetRespawnLeft()));
+        float TW = 0.f, TH = 0.f;
+        GetTextSize(Text, TW, TH, Big, 2.f);
+        DrawText(Text, FLinearColor(0.f, 0.f, 0.f, 0.7f), (Canvas->ClipX - TW) * 0.5f + 2.f, Canvas->ClipY * 0.4f + 2.f, Big, 2.f);
+        DrawText(Text, FLinearColor(1.f, 0.85f, 0.3f), (Canvas->ClipX - TW) * 0.5f, Canvas->ClipY * 0.4f, Big, 2.f);
+        return;
+    }
     if (Phase != EVTMatchPhase::Fight || !Me || Me->IsDead()) return;
 
     // crosshair: the throw and the hook go where this points

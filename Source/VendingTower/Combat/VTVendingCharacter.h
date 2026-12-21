@@ -85,6 +85,7 @@ public:
     void ApplyFighterDamage(float Amount, AVTVendingCharacter* Source, bool bKnockDown, const FVector& Push);
     /** Seconds until skill 0 dash, 1 throw, 2 hook is ready (0 = ready). */
     float GetSkillCooldownLeft(int32 Skill) const;
+    float GetRespawnLeft() const;
     /** Server, from the grappling hook. */
     void OnHookHit(const FVector& Point, AActor* Target);
     void OnHookMissed();
@@ -177,7 +178,7 @@ protected:
 
     // ---- HP ----
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float MaxHealth = 100.f;
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float RespawnDelay = 3.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float RespawnDelay = 5.f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float KnockDownRate = 1.8f;
 
     // ---- skills: LeftShift dash, E throw, Q hook ----
@@ -317,6 +318,7 @@ private:
     bool bDead = false;
     double KnockDownUntil = 0.0;
     FTimerHandle RespawnTimer;
+    double DiedAt = 0.0;   // this machine's clock, for the respawn countdown
     UFUNCTION(NetMulticast, Reliable)
     void MulticastKnockDown(FVector_NetQuantizeNormal PushDir);
     UFUNCTION(NetMulticast, Reliable)

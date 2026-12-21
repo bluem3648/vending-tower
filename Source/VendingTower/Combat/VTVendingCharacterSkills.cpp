@@ -40,6 +40,11 @@ bool AVTVendingCharacter::IsKnockedDown() const
     return GetWorld() && GetWorld()->GetTimeSeconds() < KnockDownUntil;
 }
 
+float AVTVendingCharacter::GetRespawnLeft() const
+{
+    return bDead && GetWorld() ? FMath::Max(0.f, RespawnDelay - static_cast<float>(GetWorld()->GetTimeSeconds() - DiedAt)) : 0.f;
+}
+
 float AVTVendingCharacter::GetSkillCooldownLeft(int32 Skill) const
 {
     const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
@@ -118,6 +123,7 @@ void AVTVendingCharacter::MulticastDie_Implementation(bool bPopup)
     const double Now = GetWorld()->GetTimeSeconds();
     CancelSkills();
     bDead = true;
+    DiedAt = Now;
     HitStunUntil = OneShotUntil = Now + 1.0e6;
     KnockDownUntil = 0.0;
     AttackMoveUntil = AttackLockUntil = 0.0;
