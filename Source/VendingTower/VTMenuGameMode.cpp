@@ -38,5 +38,5 @@ void AVTMenuPlayerController::BeginPlay()
 		SetInputMode(Mode);
 		SetShowMouseCursor(true);
 	}
-	VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.28f);
+	VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.44f);
 }

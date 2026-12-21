@@ -30,24 +30,13 @@ bool UVTAudioSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 
 void UVTAudioSubsystem::Deinitialize()
 {
-	if (BGMComponent)
-	{
-		BGMComponent->Stop();
-		BGMComponent = nullptr;
-	}
+	StopBGM(0.f);
 	if (AmbienceComponent)
 	{
 		AmbienceComponent->Stop();
 		AmbienceComponent = nullptr;
 	}
-	if (GhostLoopComponent)
-	{
-		GhostLoopComponent->Stop();
-		GhostLoopComponent = nullptr;
-	}
-	CurrentBGMName = NAME_None;
 	CurrentAmbienceName = NAME_None;
-	bGhostLoopActive = false;
 	SoundCache.Empty();
 	MissingSounds.Empty();
 	Super::Deinitialize();
@@ -127,7 +116,7 @@ void UVTAudioSubsystem::PlayBGM(FName SoundName, float Volume, float FadeSeconds
 	{
 		return;
 	}
-	StopBGM(FadeSeconds);
+	StopBGM(0.f);
 	USoundBase* Sound = GetOrLoadSound(SoundName);
 	if (!Sound)
 	{
@@ -145,21 +134,21 @@ void UVTAudioSubsystem::PlayBGM(FName SoundName, float Volume, float FadeSeconds
 
 void UVTAudioSubsystem::StopBGM(float FadeSeconds)
 {
-	if (BGMComponent)
+	CurrentBGMName = NAME_None;
+	if (!IsValid(BGMComponent))
 	{
-		UAudioComponent* OldComp = BGMComponent;
 		BGMComponent = nullptr;
-		CurrentBGMName = NAME_None;
-		if (FadeSeconds > 0.01f && OldComp->IsPlaying())
-		{
-			OldComp->bAutoDestroy = true;
-			OldComp->FadeOut(FadeSeconds, 0.f);
-		}
-		else
-		{
-			OldComp->Stop();
-		}
+		return;
 	}
+	if (FadeSeconds > 0.01f && BGMComponent->IsPlaying())
+	{
+		// Keep the component so a phase change can stop a fade-out still in progress.
+		BGMComponent->FadeOut(FadeSeconds, 0.f);
+		return;
+	}
+	BGMComponent->Stop();
+	BGMComponent->DestroyComponent();
+	BGMComponent = nullptr;
 }
 
 void UVTAudioSubsystem::PlayAmbience(FName SoundName, float Volume, float FadeSeconds)
@@ -190,38 +179,6 @@ void UVTAudioSubsystem::PlayAmbience(FName SoundName, float Volume, float FadeSe
 		Comp->FadeIn(FadeSeconds, Volume);
 		AmbienceComponent = Comp;
 		CurrentAmbienceName = SoundName;
-	}
-}
-
-void UVTAudioSubsystem::SetGhostLoop(bool bActive, float Volume)
-{
-	if (bGhostLoopActive == bActive)
-	{
-		return;
-	}
-	bGhostLoopActive = bActive;
-	if (!bActive)
-	{
-		if (GhostLoopComponent)
-		{
-			GhostLoopComponent->bAutoDestroy = true;
-			GhostLoopComponent->FadeOut(0.25f, 0.f);
-			GhostLoopComponent = nullptr;
-		}
-		return;
-	}
-	if (!HasActiveAudio())
-	{
-		return;
-	}
-	if (USoundBase* Sound = GetOrLoadSound(TEXT("SFX_VT_GhostHover")))
-	{
-		UAudioComponent* Comp = UGameplayStatics::CreateSound2D(GetWorld(), Sound, 1.f, 1.f, 0.f, nullptr, false, false);
-		if (Comp)
-		{
-			Comp->FadeIn(0.25f, Volume);
-			GhostLoopComponent = Comp;
-		}
 	}
 }
 
@@ -264,14 +221,6 @@ namespace VTAudio
 		if (UVTAudioSubsystem* Sub = GetSubsystemFromContext(WorldContext))
 		{
 			Sub->PlayAmbience(SoundName, Volume, FadeSeconds);
-		}
-	}
-
-	void SetGhostLoop(const UObject* WorldContext, bool bActive, float Volume)
-	{
-		if (UVTAudioSubsystem* Sub = GetSubsystemFromContext(WorldContext))
-		{
-			Sub->SetGhostLoop(bActive, Volume);
 		}
 	}
 

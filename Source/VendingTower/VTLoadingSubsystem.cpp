@@ -145,7 +145,6 @@ TArray<FSoftObjectPath> UVTLoadingSubsystem::GetManifestForMap(const FString& Ma
 		TEXT("/Game/VendingTower/Audio/SFX_VT_VendingDispense.SFX_VT_VendingDispense"),
 		TEXT("/Game/VendingTower/Audio/SFX_VT_CraneDrop.SFX_VT_CraneDrop"),
 		TEXT("/Game/VendingTower/Audio/SFX_VT_AnchorConfirm.SFX_VT_AnchorConfirm"),
-		TEXT("/Game/VendingTower/Audio/SFX_VT_GhostHover.SFX_VT_GhostHover"),
 		TEXT("/Game/VendingTower/Audio/SFX_VT_Grade_Perfect.SFX_VT_Grade_Perfect"),
 		TEXT("/Game/VendingTower/Audio/SFX_VT_Grade_Good.SFX_VT_Grade_Good"),
 		TEXT("/Game/VendingTower/Audio/SFX_VT_Grade_Risky.SFX_VT_Grade_Risky"),
