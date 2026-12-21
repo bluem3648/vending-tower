@@ -55,6 +55,8 @@ protected:
     float CraneClearance = 250.f;
 
 private:
+    friend class FVTCraneDropTest;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter=SetTower, ReplicatedUsing=OnRep_Tower,
         Category="VT|Crane", meta=(ExposeOnSpawn="true", AllowPrivateAccess="true"))
     TObjectPtr<AVTTower> Tower;

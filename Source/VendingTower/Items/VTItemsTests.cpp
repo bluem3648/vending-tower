@@ -6,6 +6,8 @@
 #include "VTTower.h"
 #include "../VTPlayerController.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "Misc/ScopeExit.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTItemLandingTest, "VendingTower.Items.LandingBoundaries",
@@ -70,6 +72,12 @@ bool FVTTowerStateTest::RunTest(const FString& Parameters)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     if (!TestNotNull(TEXT("Test world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        GEngine->DestroyWorldContext(World);
+        World->DestroyWorld(false);
+    };
 
     AVTPlayerController* Owner = World->SpawnActor<AVTPlayerController>();
     AVTPlayerController* Opponent = World->SpawnActor<AVTPlayerController>();
@@ -80,7 +88,6 @@ bool FVTTowerStateTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("Owner controller"), Owner) || !TestNotNull(TEXT("Opponent controller"), Opponent) ||
         !TestNotNull(TEXT("Tower"), Tower))
     {
-        World->DestroyWorld(false);
         return false;
     }
 
@@ -125,7 +132,6 @@ bool FVTTowerStateTest::RunTest(const FString& Parameters)
             TestEqual(TEXT("Height after final item"), Tower->GetTopZ(), 110.f);
         }
     }
-    World->DestroyWorld(false);
     return true;
 }
 

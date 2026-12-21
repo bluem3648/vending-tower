@@ -5,6 +5,7 @@
 #include "../Items/VTTower.h"
 #include "../Items/VTStackItem.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -19,7 +20,14 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     {
         return false;
     }
-    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        GEngine->DestroyWorldContext(World);
+        World->DestroyWorld(false);
+    };
+    // AActor::ProcessEvent skips the ServerAttack RPC in an uninitialized test world.
+    World->InitializeActorsForPlay(FURL());
 
     AVTPlayerController* AttackerPC = World->SpawnActor<AVTPlayerController>();
     AVTPlayerController* DefenderPC = World->SpawnActor<AVTPlayerController>();
