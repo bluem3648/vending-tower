@@ -662,6 +662,77 @@ if "SRC_Throw" in actions:
 for k in [k for k in actions if k.startswith("SRC_")]:
     bpy.data.actions.remove(actions.pop(k))
 
+# ---- emotes: face the front, stay on the floor, twerk hands on the knees
+def _capture():
+    return {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
+def _mesh_min_z():
+    ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    z = min((ev.matrix_world @ v.co).z for v in me.vertices)
+    ev.to_mesh_clear()
+    return z
+def _side():
+    s = arm.pose.bones["LeftUpLeg"].head - arm.pose.bones["RightUpLeg"].head
+    s.z = 0
+    return s.normalized()
+assign(arm, None)
+for _pb in arm.pose.bones:
+    _pb.matrix_basis.identity()
+bpy.context.view_layer.update()
+REST_MIN_Z = _mesh_min_z()
+
+def fix_emote(name, face_front=False, hands_to_knees=False, ground=False):
+    if name not in actions:
+        return
+    old = actions[name]
+    poses = clip_poses(old)
+    bpy.data.actions.remove(old)
+    assign(arm, None)
+    if face_front:
+        # the hips' average heading over the clip turned onto +X (left hip toward +Y)
+        sx = sy = 0.0
+        for p in poses:
+            set_pose(p); s = _side()
+            yaw = math.atan2(s.y, s.x) - math.pi / 2
+            sx += math.cos(yaw); sy += math.sin(yaw)
+        turn = Matrix.Rotation(-math.atan2(sy, sx), 4, "Z")
+        out = []
+        for p in poses:
+            set_pose(p); _hp.matrix = turn @ _hp.matrix; bpy.context.view_layer.update(); out.append(_capture())
+        poses = out
+        log("emote", name, "turned to the front by", round(math.degrees(math.atan2(sy, sx)), 1), "deg")
+    if hands_to_knees:
+        # our arms are longer than the source's: bend them so the hands rest on the knees
+        out = []
+        for p in poses:
+            set_pose(p)
+            s = _side()
+            fwd = Vector((s.y, -s.x, 0.0))
+            for side, sign in (("Left", 1.0), ("Right", -1.0)):
+                knee = arm.pose.bones[side + "Leg"].head
+                two_bone(side, knee + fwd * 0.07 + Vector((0, 0, 0.03)), s * sign + Vector((0, 0, 0.4)))
+            out.append(_capture())
+        poses = out
+    if ground:
+        # lift the whole body wherever the mesh dips under the floor (feet, the box in a headspin)
+        out, top = [], 0.0
+        for p in poses:
+            set_pose(p)
+            dz = max(0.0, REST_MIN_Z - _mesh_min_z())
+            if dz > 0:
+                M = _hp.matrix.copy(); M.translation.z += dz; _hp.matrix = M
+                bpy.context.view_layer.update()
+            top = max(top, dz)
+            out.append(_capture())
+        poses = out
+        log("emote", name, "lifted off the floor up to cm", round(top * 100, 1))
+    actions[name] = write_action(name, poses)
+    clip_ranges[name] = (1, len(poses))
+
+fix_emote("A_VT_Emote1", face_front=True)
+fix_emote("A_VT_Emote2", hands_to_knees=True, ground=True)
+fix_emote("A_VT_Emote3", ground=True)
+
 
 # ---------------------------------------------------------------- hit frames
 scene = bpy.context.scene
