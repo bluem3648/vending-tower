@@ -1,4 +1,8 @@
 #include "VTGameMode.h"
+#include "Items/VTTower.h"
+#include "Pawns/VTGhostPawn.h"
+#include "Pawns/VTCranePawn.h"
+#include "Combat/VTVendingCharacter.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
@@ -19,6 +23,10 @@ AVTGameMode::AVTGameMode()
 	PlayerControllerClass = AVTPlayerController::StaticClass();
 	// 단계마다 폰을 직접 만들어 빙의시키므로 기본 폰은 없다
 	DefaultPawnClass = nullptr;
+	GhostPawnClass = AVTGhostPawn::StaticClass();
+	CranePawnClass = AVTCranePawn::StaticClass();
+	TowerClass = AVTTower::StaticClass();
+	CharacterClass = AVTVendingCharacter::StaticClass();
 	SpectatorClass = ASpectatorPawn::StaticClass();
 }
 
@@ -206,6 +214,10 @@ void AVTGameMode::StartStack()
 		if (PS)
 		{
 			PS->Tower = Tower;
+			if (AVTTower* Stack = Cast<AVTTower>(Tower))
+			{
+				Stack->OnHeightChanged.AddUniqueDynamic(PS, &AVTPlayerState::SetTowerHeight);
+			}
 			PS->TowerAnchor = Anchor;
 			PS->ForceNetUpdate();
 		}
@@ -213,7 +225,11 @@ void AVTGameMode::StartStack()
 		// ④⑤ 고스트를 지우고 탑 위에 크레인
 		const TSubclassOf<APawn> Class = CranePawnClass ? CranePawnClass : TSubclassOf<APawn>(ASpectatorPawn::StaticClass());
 		const FRotator LookDown(-60.f, Ghost ? Ghost->GetActorRotation().Yaw : 0.f, 0.f);
-		SwapPawn(PC, Class, Anchor + FVector(0, 0, CraneHeightAboveTower), CranePawnClass ? FRotator::ZeroRotator : LookDown);
+		APawn* NewCrane = SwapPawn(PC, Class, Anchor + FVector(0, 0, CraneHeightAboveTower), CranePawnClass ? FRotator::ZeroRotator : LookDown);
+		if (AVTCranePawn* Crane = Cast<AVTCranePawn>(NewCrane))
+		{
+			Crane->SetTower(Cast<AVTTower>(Tower));
+		}
 
 		UE_LOG(LogVendingTower, Log, TEXT("[Match] %s 탑 위치 %s"), PS ? *PS->GetPlayerName() : TEXT("?"), *Anchor.ToCompactString());
 	}

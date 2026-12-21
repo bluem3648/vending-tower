@@ -45,6 +45,10 @@ void AVTGameState::OnRep_CurrentPhase()
 		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
 		{
 			AVTPlayerController* PC = Cast<AVTPlayerController>(It->Get());
+			if (PC && HasAuthority() && !PC->IsLocalController())
+			{
+				PC->SetGameplayPhase(CurrentPhase);
+			}
 			if (PC && PC->IsLocalController())
 			{
 				PC->HandlePhaseChanged(CurrentPhase);

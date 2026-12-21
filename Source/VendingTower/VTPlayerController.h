@@ -5,12 +5,14 @@
 #include "VTTypes.h"
 #include "VTPlayerController.generated.h"
 
+class UInputAction;
+class UInputMappingContext;
 class UVTHUDWidget;
 class UVTResultWidget;
 
 /**
  * 매치 중 플레이어 컨트롤러.
- * A: UI 생성·갱신 / B: 단계별 입력 매핑 교체 (OnPhaseChanged 를 BP 에서 구현)
+ * A: UI 생성·갱신 / B: 단계별 입력 매핑 교체
  * 블루프린트 자식: BP_VT_PlayerController
  */
 UCLASS()
@@ -32,7 +34,7 @@ public:
 	TObjectPtr<UVTResultWidget> ResultWidget;
 
 	/**
-	 * 단계가 바뀌면 이 기기에서 한 번 (로컬 컨트롤러만). 팀원 B가 BP 에서 입력·카메라를 바꾼다.
+	 * 단계가 바뀌면 이 기기에서 한 번 (로컬 컨트롤러만). C++ 입력 전환 뒤 BP 연출을 추가할 수 있다.
 	 * UI 처리는 C++ 에서 이미 끝난 뒤에 불리므로 Parent 호출이 필요 없다.
 	 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "VT")
@@ -52,7 +54,47 @@ public:
 	/** GameState 가 부른다 */
 	void HandlePhaseChanged(EVTMatchPhase NewPhase);
 
+    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT")
+    void SetGameplayPhase(EVTMatchPhase NewPhase);
+
+    UFUNCTION(BlueprintPure, Category="VT")
+    EVTMatchPhase GetGameplayPhase() const { return GameplayPhase; }
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> MoveAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> LookAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> MouseLookAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> JumpAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> FlyUpDownAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> ConfirmAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> DropAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> PunchAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Input")
+    TObjectPtr<UInputAction> KickAction;
+
 protected:
+    virtual void PostInitializeComponents() override;
+    UPROPERTY(EditDefaultsOnly, Category="VT|Input")
+    TMap<EVTMatchPhase, TObjectPtr<UInputMappingContext>> PhaseMappings;
+
+    EVTMatchPhase GameplayPhase = EVTMatchPhase::WaitingForPlayers;
+    void RefreshPhase();
+
 	virtual void BeginPlay() override;
 
 	UFUNCTION(Client, Reliable)
