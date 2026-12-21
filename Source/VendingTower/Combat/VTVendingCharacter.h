@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
 #include "VTVendingCharacter.generated.h"
 
@@ -9,6 +10,7 @@ class AVTPlayerController;
 class UAnimMontage;
 class UAnimSequence;
 class UMaterialInterface;
+class UPointLightComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
@@ -58,12 +60,13 @@ class VENDINGTOWER_API AVTVendingCharacter : public ACharacter
     GENERATED_BODY()
 
 public:
-    AVTVendingCharacter();
+    AVTVendingCharacter(const FObjectInitializer& ObjectInitializer);
+    bool IsHitStunned() const;
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+    virtual bool CanJumpInternal_Implementation() const override;
     virtual void Tick(float DeltaSeconds) override;
-    virtual void Landed(const FHitResult& Hit) override;
     virtual void UnPossessed() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode) override;
@@ -85,7 +88,8 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> IdleAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> WalkAnim;
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpStartAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> RunAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpAirAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLoopAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLandAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> KickAnim;
@@ -116,6 +120,7 @@ protected:
 private:
     friend class UVTAnimNotify_Hit;
     friend class FVTCombatFallbackTest;
+    friend class FVTCharacterMotionTest;
 
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);
@@ -129,20 +134,25 @@ private:
     UFUNCTION(NetMulticast, Reliable)
     void MulticastPlayAttack(EVTAttackType AttackType, uint8 Stage);
 
-    UFUNCTION(NetMulticast, Unreliable)
-    void MulticastHitReact();
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastHitReact(FVector_NetQuantize ImpactLocation);
 
-    /** 시퀀스를 바꿔 끼운다 (바뀔 때만) */
-    void PlayArtAnim(UAnimSequence* Anim, bool bLoop);
+    void PlayArtAnim(UAnimSequence* Anim, bool bLoop, float PlayRate = 1.f, float StartPosition = 0.f);
     void UpdateArtAnim();
+    void UpdateHitFlash();
     void UpdateTeamMaterial();
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimSequence> CurrentArtAnim;
+    UPROPERTY(VisibleAnywhere, Category="VT|Art")
+    TObjectPtr<UPointLightComponent> HitFlash;
+
     double OneShotUntil = 0.0;
+    double HitStunUntil = 0.0;
     double LastPunchTime = -100.0;
     uint8 ComboStage = 0;
     bool bTeamMaterialSet = false;
+    bool bWasFalling = false;
 
     AVTPlayerController* GetFightController() const;
     const FVTAttackSettings* GetAttackSettings(EVTAttackType AttackType) const;
@@ -158,4 +168,16 @@ private:
     FTimerHandle FallbackHitTimer;
     double NextPunchTime = 0.0;
     double NextKickTime = 0.0;
+};
+
+UCLASS()
+class UVTVendingMovementComponent : public UCharacterMovementComponent
+{
+    GENERATED_BODY()
+
+    friend class FVTCombatFallbackTest;
+
+protected:
+    virtual FVector ConstrainInputAcceleration(const FVector& InputAcceleration) const override;
+    virtual void PhysicsRotation(float DeltaSeconds) override;
 };

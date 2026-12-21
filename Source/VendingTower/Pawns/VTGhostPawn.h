@@ -36,7 +36,7 @@ protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Explore")
     TObjectPtr<UStaticMeshComponent> AnchorPreview;
 
-    // Spawn-relative bounds shared by flight and placement.
+    // Spawn-relative fallback for maps without a VTExploreBounds trigger box.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore")
     FVector ExploreHalfExtent = FVector(2500.0, 2500.0, 1000.0);
 
@@ -54,7 +54,6 @@ private:
     bool TraceBelowPawn(FHitResult& Hit) const;
     bool IsBuildableHit(const FHitResult& Hit) const;
     bool ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const;
-    FBox GetExploreBounds() const;
 
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);
@@ -71,6 +70,7 @@ private:
     TObjectPtr<UMaterialInstanceDynamic> PreviewMaterial;
 
     FVector SpawnLocation = FVector::ZeroVector;
+    FBox ExploreBounds = FBox(ForceInit);
     TOptional<FVector> AnchorCandidate;
     TOptional<FVector> ConfirmedAnchor;
     double NextPreviewTime = 0.0;

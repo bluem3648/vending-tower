@@ -12,11 +12,23 @@
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Pawns/VTCranePawn.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "InputCoreTypes.h"
 
+void AVTPlayerController::UpdateHiddenComponents(const FVector& ViewLocation,
+    TSet<FPrimitiveComponentId>& HiddenComponents)
+{
+    Super::UpdateHiddenComponents(ViewLocation, HiddenComponents);
+
+    AVTCranePawn* Crane = Cast<AVTCranePawn>(GetPawn());
+    if (GetLocalPlayer() && GameplayPhase == EVTMatchPhase::Stack && Crane && GetViewTarget() == Crane)
+    {
+        Crane->AppendDropOccluders(ViewLocation, HiddenComponents);
+    }
+}
 
 void AVTPlayerController::PostInitializeComponents()
 {

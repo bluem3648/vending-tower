@@ -8,6 +8,7 @@
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -27,7 +28,15 @@
 #include "Materials/MaterialInterface.h"
 #include "../VTGameState.h"
 
-AVTVendingCharacter::AVTVendingCharacter()
+namespace
+{
+constexpr float HitStunDuration = 0.35f;
+constexpr float HitFlashDuration = 0.12f;
+constexpr float HitFlashIntensity = 2500.f;
+}
+
+AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer.SetDefaultSubobjectClass<UVTVendingMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
     bReplicates = true;
     SetReplicateMovement(true);
@@ -62,6 +71,14 @@ AVTVendingCharacter::AVTVendingCharacter()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     PlaceholderMesh->SetStaticMesh(Cube.Object);
 
+    HitFlash = CreateDefaultSubobject<UPointLightComponent>(TEXT("HitFlash"));
+    HitFlash->SetupAttachment(RootComponent);
+    HitFlash->SetMobility(EComponentMobility::Movable);
+    HitFlash->SetLightColor(FLinearColor(1.f, 0.42f, 0.15f));
+    HitFlash->SetAttenuationRadius(230.f);
+    HitFlash->SetCastShadows(false);
+    HitFlash->SetIntensity(0.f);
+
     PrimaryActorTick.bCanEverTick = true;
 
     // ---- 아트: 자판기 메시와 모션 ----
@@ -87,11 +104,16 @@ AVTVendingCharacter::AVTVendingCharacter()
     };
     IdleAnim = LoadAnim(TEXT("A_VT_Idle"));
     WalkAnim = LoadAnim(TEXT("A_VT_Walk"));
-    JumpStartAnim = LoadAnim(TEXT("A_VT_JumpStart"));
+    RunAnim = LoadAnim(TEXT("A_VT_Run"));
+    JumpAirAnim = LoadAnim(TEXT("A_VT_JumpAir"));
     JumpLoopAnim = LoadAnim(TEXT("A_VT_JumpLoop"));
     JumpLandAnim = LoadAnim(TEXT("A_VT_JumpLand"));
     KickAnim = LoadAnim(TEXT("A_VT_Kick"));
-    HitReactAnim = LoadAnim(TEXT("A_VT_HitReact"));
+    HitReactAnim = LoadAnim(TEXT("A_VT_HitImpact"));
+    if (!HitReactAnim)
+    {
+        HitReactAnim = LoadAnim(TEXT("A_VT_HitReact"));
+    }
     VictoryAnim = LoadAnim(TEXT("A_VT_Victory"));
     for (const TCHAR* Name : { TEXT("A_VT_Combo1"), TEXT("A_VT_Combo2"), TEXT("A_VT_Combo3"), TEXT("A_VT_Combo4") })
     {
@@ -154,7 +176,7 @@ void AVTVendingCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 void AVTVendingCharacter::Move(const FInputActionValue& Value)
 {
     const AVTPlayerController* PC = GetFightController();
-    if (!PC)
+    if (!PC || IsHitStunned())
     {
         return;
     }
@@ -177,9 +199,35 @@ void AVTVendingCharacter::Look(const FInputActionValue& Value)
 
 void AVTVendingCharacter::StartJump()
 {
-    if (GetFightController())
+    if (GetFightController() && !IsHitStunned())
     {
         Jump();
+    }
+}
+
+bool AVTVendingCharacter::CanJumpInternal_Implementation() const
+{
+    return !IsHitStunned() && Super::CanJumpInternal_Implementation();
+}
+
+bool AVTVendingCharacter::IsHitStunned() const
+{
+    return GetWorld() && GetWorld()->GetTimeSeconds() < HitStunUntil;
+}
+
+FVector UVTVendingMovementComponent::ConstrainInputAcceleration(const FVector& InputAcceleration) const
+{
+    const AVTVendingCharacter* Vending = Cast<AVTVendingCharacter>(CharacterOwner);
+    return Vending && Vending->IsHitStunned()
+        ? FVector::ZeroVector : Super::ConstrainInputAcceleration(InputAcceleration);
+}
+
+void UVTVendingMovementComponent::PhysicsRotation(float DeltaSeconds)
+{
+    const AVTVendingCharacter* Vending = Cast<AVTVendingCharacter>(CharacterOwner);
+    if (!Vending || !Vending->IsHitStunned())
+    {
+        Super::PhysicsRotation(DeltaSeconds);
     }
 }
 
@@ -219,7 +267,7 @@ void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
 {
     AVTPlayerController* Attacker = GetFightController();
     const FVTAttackSettings* Attack = GetAttackSettings(AttackType);
-    if (!HasAuthority() || !Attacker || !Attack || PendingAttacker.IsValid())
+    if (!HasAuthority() || !Attacker || !Attack || IsHitStunned() || PendingAttacker.IsValid())
     {
         return;
     }
@@ -411,7 +459,8 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                 AffectedActors.Add(Opponent);
                 Opponent->LaunchCharacter(Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp,
                     true, true);
-                Opponent->MulticastHitReact();
+                const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;
+                Opponent->MulticastHitReact(Impact);
             }
         }
     }
@@ -440,34 +489,53 @@ void AVTVendingCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 // ---------------------------------------------------------------- 아트 애니메이션
 
-void AVTVendingCharacter::MulticastHitReact_Implementation()
+void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize ImpactLocation)
 {
+    const double Now = GetWorld()->GetTimeSeconds();
+    HitStunUntil = Now + HitStunDuration;
+    OneShotUntil = HitStunUntil;
+    ConsumeMovementInputVector();
+    StopJumping();
+    if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+    {
+        AnimInstance->Montage_Stop(0.f);
+    }
+    if (HasAuthority())
+    {
+        CancelPendingHit();
+    }
+
     if (HitReactAnim)
     {
         CurrentArtAnim = nullptr;
-        PlayArtAnim(HitReactAnim, false);
-        OneShotUntil = GetWorld()->GetTimeSeconds() + HitReactAnim->GetPlayLength();
+        PlayArtAnim(HitReactAnim, false, HitReactAnim->GetPlayLength() / HitStunDuration);
+    }
+
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        HitFlash->SetWorldLocation(ImpactLocation);
+        HitFlash->SetIntensity(HitFlashIntensity);
     }
 }
 
-void AVTVendingCharacter::Landed(const FHitResult& Hit)
+void AVTVendingCharacter::UpdateHitFlash()
 {
-    Super::Landed(Hit);
-    if (JumpLandAnim && GetWorld()->GetTimeSeconds() >= OneShotUntil)
+    if (HitFlash->Intensity > 0.f)
     {
-        PlayArtAnim(JumpLandAnim, false);
-        OneShotUntil = GetWorld()->GetTimeSeconds() + FMath::Min(JumpLandAnim->GetPlayLength(), 0.35f);
+        const double TimeLeft = HitStunUntil - GetWorld()->GetTimeSeconds() - (HitStunDuration - HitFlashDuration);
+        HitFlash->SetIntensity(HitFlashIntensity * FMath::Clamp(TimeLeft / HitFlashDuration, 0.0, 1.0));
     }
 }
 
 void AVTVendingCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    UpdateHitFlash();
     UpdateTeamMaterial();
     UpdateArtAnim();
 }
 
-void AVTVendingCharacter::PlayArtAnim(UAnimSequence* Anim, bool bLoop)
+void AVTVendingCharacter::PlayArtAnim(UAnimSequence* Anim, bool bLoop, float PlayRate, float StartPosition)
 {
     USkeletalMeshComponent* SkelMesh = GetMesh();
     if (!Anim || !SkelMesh || !SkelMesh->GetSkeletalMeshAsset() || Anim == CurrentArtAnim)
@@ -476,11 +544,17 @@ void AVTVendingCharacter::PlayArtAnim(UAnimSequence* Anim, bool bLoop)
     }
     CurrentArtAnim = Anim;
     SkelMesh->PlayAnimation(Anim, bLoop);
+    SkelMesh->SetPlayRate(PlayRate);
+    SkelMesh->SetPosition(StartPosition, false);
 }
 
 void AVTVendingCharacter::UpdateArtAnim()
 {
     const double Now = GetWorld()->GetTimeSeconds();
+    const UCharacterMovementComponent* Movement = GetCharacterMovement();
+    const bool bFalling = Movement->IsFalling();
+    const bool bJustLanded = bWasFalling && Movement->IsMovingOnGround();
+    bWasFalling = bFalling;
 
     // 결과 단계: 이긴 쪽은 승리 춤
     if (const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>())
@@ -498,13 +572,39 @@ void AVTVendingCharacter::UpdateArtAnim()
         return;
     }
 
-    const UCharacterMovementComponent* Movement = GetCharacterMovement();
-    if (Movement && Movement->IsFalling())
+    if (bFalling)
     {
-        PlayArtAnim(GetVelocity().Z > 50.f && JumpStartAnim ? JumpStartAnim.Get() : JumpLoopAnim.Get(), GetVelocity().Z <= 50.f);
+        if (JumpAirAnim)
+        {
+            PlayArtAnim(JumpAirAnim, false, 0.f);
+            const float JumpSpeed = FMath::Max(1.f, Movement->JumpZVelocity);
+            const float Progress = FMath::Clamp((JumpSpeed - GetVelocity().Z) / (2.f * JumpSpeed), 0.0, 1.0);
+            const float Position = Progress * JumpAirAnim->GetPlayLength();
+            // Keep the pose at the end of long falls and avoid rewinding on network corrections.
+            GetMesh()->SetPosition(FMath::Max(GetMesh()->GetPosition(), Position), false);
+        }
+        else
+        {
+            PlayArtAnim(JumpLoopAnim, false);
+        }
         return;
     }
-    PlayArtAnim(GetVelocity().Size2D() > 30.f ? WalkAnim.Get() : IdleAnim.Get(), true);
+    if (bJustLanded && JumpLandAnim)
+    {
+        PlayArtAnim(JumpLandAnim, false);
+        OneShotUntil = Now + FMath::Min(JumpLandAnim->GetPlayLength(), 0.35f);
+        return;
+    }
+
+    const float GroundSpeed = GetVelocity().Size2D();
+    // Hysteresis keeps small corrections from switching repeatedly between walk and run.
+    const float RunThreshold = CurrentArtAnim == RunAnim ? 240.f : 290.f;
+    UAnimSequence* Locomotion = GroundSpeed <= 30.f ? IdleAnim.Get()
+        : RunAnim && GroundSpeed >= RunThreshold ? RunAnim.Get() : WalkAnim.Get();
+    const float PlayRate = GroundSpeed <= 30.f ? 1.f
+        : FMath::Clamp(GroundSpeed / (Locomotion == RunAnim ? 500.f : 190.f), 0.55f, 1.35f);
+    PlayArtAnim(Locomotion, true, PlayRate);
+    GetMesh()->SetPlayRate(PlayRate);
 }
 
 void AVTVendingCharacter::UpdateTeamMaterial()

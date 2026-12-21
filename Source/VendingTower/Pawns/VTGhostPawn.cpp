@@ -4,6 +4,8 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/TriggerBox.h"
+#include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -16,6 +18,7 @@
 namespace
 {
     const FName BuildableTag(TEXT("Buildable"));
+    const FName ExploreBoundsTag(TEXT("VTExploreBounds"));
     const FName PreviewColorParameter(TEXT("Color"));
     constexpr double PreviewInterval = 0.1;
     constexpr double CandidateInterval = 0.2;
@@ -78,6 +81,19 @@ void AVTGhostPawn::BeginPlay()
 {
     Super::BeginPlay();
     SpawnLocation = GetActorLocation();
+    ExploreBounds = FBox::BuildAABB(SpawnLocation, ExploreHalfExtent.GetAbs());
+    for (TActorIterator<ATriggerBox> It(GetWorld()); It; ++It)
+    {
+        if (It->ActorHasTag(ExploreBoundsTag))
+        {
+            const FBox MapBounds = It->GetComponentsBoundingBox(true);
+            if (MapBounds.IsValid)
+            {
+                ExploreBounds = MapBounds;
+                break;
+            }
+        }
+    }
 
     // The listen server still has every authoritative ghost, including BP visuals.
     TInlineComponentArray<UPrimitiveComponent*> Primitives(this);
@@ -155,11 +171,6 @@ void AVTGhostPawn::FlyUpDown(const FInputActionValue& Value)
     }
 }
 
-FBox AVTGhostPawn::GetExploreBounds() const
-{
-    return FBox::BuildAABB(SpawnLocation, ExploreHalfExtent.GetAbs());
-}
-
 void AVTGhostPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -170,7 +181,7 @@ void AVTGhostPawn::Tick(float DeltaSeconds)
     }
 
     const FVector Location = GetActorLocation();
-    const FVector ClampedLocation = GetExploreBounds().GetClosestPointTo(Location);
+    const FVector ClampedLocation = ExploreBounds.GetClosestPointTo(Location);
     if (Location != ClampedLocation)
     {
         SetActorLocation(ClampedLocation);
@@ -229,7 +240,7 @@ bool AVTGhostPawn::IsBuildableHit(const FHitResult& Hit) const
         && IsValid(Floor)
         && Floor->ActorHasTag(BuildableTag)
         && Hit.ImpactNormal.Z >= MinFloorNormalZ
-        && GetExploreBounds().IsInsideOrOn(Hit.ImpactPoint);
+        && ExploreBounds.IsInsideOrOn(Hit.ImpactPoint);
 }
 
 bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const
@@ -240,14 +251,13 @@ bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLoc
     }
 
     // Allow the small discrepancy introduced by network quantization at the bounds.
-    const FBox Bounds = GetExploreBounds();
-    if (!Bounds.ExpandBy(0.1).IsInsideOrOn(Location))
+    if (!ExploreBounds.ExpandBy(0.1).IsInsideOrOn(Location))
     {
         return false;
     }
 
     FHitResult Hit;
-    const FVector Sample = Bounds.GetClosestPointTo(Location);
+    const FVector Sample = ExploreBounds.GetClosestPointTo(Location);
     const FVector Probe = FVector::UpVector * SurfaceTolerance;
     if (!TraceFloor(Sample + Probe, Sample - Probe, Hit) || !IsBuildableHit(Hit))
     {
