@@ -12,20 +12,6 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
-namespace
-{
-    FVector2D GetPlaceholderSize(EVTItemKind Kind)
-    {
-        switch (Kind)
-        {
-        case EVTItemKind::Snack: return FVector2D(70.0, 25.0);
-        case EVTItemKind::PetBottle: return FVector2D(30.0, 80.0);
-        case EVTItemKind::GlassBottle: return FVector2D(30.0, 75.0);
-        default: return FVector2D(40.0, 50.0);
-        }
-    }
-}
-
 AVTCranePawn::AVTCranePawn()
 {
     bReplicates = true;
@@ -65,7 +51,6 @@ void AVTCranePawn::BeginPlay()
 {
     Super::BeginPlay();
     OnRep_Tower();
-    OnRep_NextItemKind();
     if (HasAuthority() && !bCanDrop)
     {
         Reload();
@@ -158,6 +143,7 @@ void AVTCranePawn::UpdateCranePosition()
 void AVTCranePawn::OnRep_Tower()
 {
     UpdateCranePosition();
+    OnRep_NextItemKind();
     UpdatePreviewVisibility();
 }
 
@@ -170,18 +156,17 @@ void AVTCranePawn::UpdatePreviewVisibility()
 
 void AVTCranePawn::OnRep_NextItemKind()
 {
-    const FName RowName(*StaticEnum<EVTItemKind>()->GetNameStringByValue(static_cast<int64>(NextItemKind)));
-    const FVTItemType* Row = ItemTypes
-        ? ItemTypes->FindRow<FVTItemType>(RowName, TEXT("Crane preview"), false) : nullptr;
-    if (Row && Row->Mesh)
+    FVTItemType Preview;
+    if (!IsValid(Tower) || !Tower->GetItemType(NextItemKind, Preview)) return;
+    if (Preview.Mesh)
     {
-        HangingItem->SetStaticMesh(Row->Mesh);
+        HangingItem->SetStaticMesh(Preview.Mesh);
         HangingItem->SetRelativeScale3D(FVector::OneVector);
         PreviewHeightOffset = 0.f;
     }
     else
     {
-        const FVector2D Size = Row ? FVector2D(Row->Width, Row->Height) : GetPlaceholderSize(NextItemKind);
+        const FVector2D Size(Preview.Width, Preview.Height);
         HangingItem->SetStaticMesh(NextItemKind == EVTItemKind::Snack ? BoxPreviewMesh : CylinderPreviewMesh);
         HangingItem->SetRelativeScale3D(FVector(Size.X / 100.0, Size.X / 100.0, Size.Y / 100.0));
         PreviewHeightOffset = Size.Y * 0.5;

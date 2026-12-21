@@ -21,7 +21,7 @@ public:
     AVTCranePawn();
     virtual void Tick(float DeltaSeconds) override;
 
-    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Crane")
+    UFUNCTION(BlueprintSetter, BlueprintAuthorityOnly, Category="VT|Crane")
     void SetTower(AVTTower* NewTower);
 
 protected:
@@ -41,9 +41,6 @@ protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Camera")
     TObjectPtr<UCameraComponent> Camera;
-
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Crane")
-    TObjectPtr<UDataTable> ItemTypes;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Crane", meta=(ClampMin="0"))
     float SwingAmplitude = 60.f;

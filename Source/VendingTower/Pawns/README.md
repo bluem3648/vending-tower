@@ -18,7 +18,7 @@ UE 5.8에서 Items와 Pawns를 함께 빌드한 뒤 `BP_VT_GhostPawn`의 부모�
 ## 크레인
 
 - 서버에서 탑의 Actor Owner를 해당 플레이어 컨트롤러로 설정한다. 크레인 Spawn Actor 노드의 `Tower` 핀으로 탑을 전달하거나 스폰 직후 서버의 `SetTower`를 호출한다.
-- 크레인 BP의 `ItemTypes`에 탑과 같은 `DT_VT_ItemTypes`를 연결한다. 행 타입은 `FVTItemType`이며 행 이름은 `Can`, `Snack`, `PetBottle`, `GlassBottle`이다. 메시의 피벗을 바닥 면 중앙에 둔다. 테이블이나 메시가 준비되기 전에는 엔진 기본 박스와 실린더를 쓴다.
+- 탑 BP의 `ItemTypes`에 `DT_VT_ItemTypes`를 연결한다. 크레인도 해당 탑에서 미리보기 데이터를 읽는다. 행 타입은 `FVTItemType`이며 행 이름은 `Can`, `Snack`, `PetBottle`, `GlassBottle`이다. 메시의 피벗을 바닥 면 중앙에 둔다. 테이블이나 메시가 준비되기 전에는 엔진 기본 박스와 실린더를 쓴다.
 - `CraneMesh`에 아트 메시를 지정할 때는 기본 박스용 상대 스케일과 위치를 메시 규격에 맞춘다. `HangingItem`은 종류의 복제 갱신에 맞춰 교체된다. 카메라의 화면 좌우는 Y축이며 `SpringArm`과 `Camera`에서 구도를 조절한다.
 - 기본값은 흔들림 ±60cm, 주기 1.6초, 재장전 0.8초, 드롭 높이는 탑 상단에서 250cm다. 크레인 위치는 각 피어에서 복제된 탑을 기준으로 산출한다. 탑의 `GetTopZ()`는 클라이언트에서도 복제된 상태를 읽을 수 있어야 한다.
 

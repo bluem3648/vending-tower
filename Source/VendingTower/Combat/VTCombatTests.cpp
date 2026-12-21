@@ -2,6 +2,8 @@
 
 #include "VTVendingCharacter.h"
 #include "../VTPlayerController.h"
+#include "../Items/VTTower.h"
+#include "../Items/VTStackItem.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/AutomationTest.h"
@@ -37,6 +39,19 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     Attacker->ServerAttack(EVTAttackType::Punch);
     TestFalse(TEXT("Waiting phase rejects attack"), Attacker->PendingAttacker.IsValid());
 
+    // Both cans intersect the same punch sweep. Only the upper one should take damage.
+    DefenderPC->SetGameplayPhase(EVTPhase::Stack);
+    FActorSpawnParameters Spawn;
+    Spawn.Owner = DefenderPC;
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    AVTTower* Target = World->SpawnActor<AVTTower>(FVector(100.f, 30.f, -60.f), FRotator::ZeroRotator, Spawn);
+    if (!TestNotNull(TEXT("Defender tower"), Target)) return false;
+    Target->AddItem(EVTItemKind::Can, 0.f, 250.f);
+    AVTStackItem* Lower = Target->GetTopItem();
+    Target->AddItem(EVTItemKind::Can, 0.f, 300.f);
+    AVTStackItem* Upper = Target->GetTopItem();
+    if (!TestTrue(TEXT("Two distinct cans"), Lower && Upper && Lower != Upper)) return false;
+
     AttackerPC->SetGameplayPhase(EVTPhase::Fight);
     DefenderPC->SetGameplayPhase(EVTPhase::Fight);
     Attacker->ServerAttack(EVTAttackType::Punch);
@@ -49,6 +64,8 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     // Invoke the timer callback explicitly so this synchronous test does not depend on frame ticks.
     UCharacterMovementComponent* DefenderMovement = Defender->GetCharacterMovement();
     Attacker->ResolvePendingHit();
+    TestEqual(TEXT("Multi-hit sweep damages top once"), Upper->GetCurrentHP(), 35.f);
+    TestEqual(TEXT("Bottom can is untouched"), Lower->GetCurrentHP(), 45.f);
     TestTrue(TEXT("Punch launches the opponent"), DefenderMovement->HandlePendingLaunch());
     TestTrue(TEXT("Punch launch uses 300 forward and 100 up"),
         DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f)));
@@ -62,6 +79,7 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Result disables movement"), Attacker->GetCharacterMovement()->MovementMode == MOVE_None);
     TestFalse(TEXT("Result clears the queued fallback"), Attacker->FallbackHitTimer.IsValid());
     Attacker->ResolvePendingHit();
+    TestEqual(TEXT("Late kick cannot damage tower"), Upper->GetCurrentHP(), 35.f);
     TestFalse(TEXT("Late callback after Result cannot launch"), DefenderMovement->HandlePendingLaunch());
     return true;
 }
