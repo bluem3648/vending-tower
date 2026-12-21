@@ -418,70 +418,56 @@ void AVTGameMode::StartFight()
 	}
 
 	SetPhase(EVTMatchPhase::Fight, FightDuration, &AVTGameMode::StartResult);
-	if (PlayersToStart == 1 && Players.Num() == 1)
+	if (Players.Num() == PlayersToStart && (PlayersToStart == 1 || PlayersToStart == 2))
 	{
-		SpawnPracticeDummy();
-	}
-	else if (PlayersToStart == 2 && Players.Num() == 2)
-	{
-		SpawnPracticeStack();
+		SpawnPracticeTargets();
 	}
 }
 
-void AVTGameMode::SpawnPracticeStack()
+void AVTGameMode::SpawnPracticeTargets()
 {
-	if (PracticeStack.IsValid() || !TowerClass || !TowerClass->IsChildOf(AVTTower::StaticClass())) return;
+	if (PracticeDummy.IsValid() || PracticeStack.IsValid()
+		|| !CharacterClass || !CharacterClass->IsChildOf(AVTVendingCharacter::StaticClass())
+		|| !TowerClass || !TowerClass->IsChildOf(AVTTower::StaticClass())) return;
 
-	// Mirror the solo target across the fountain. Keep clear of player towers and pawns.
 	constexpr int32 CanCount = 5;
 	const auto* Defaults = TowerClass->GetDefaultObject<AVTTower>();
 	FVTItemType Can;
 	if (!Defaults->GetItemType(EVTItemKind::Can, Can)) return;
 	const FVector Extent = Defaults->GetPracticeStackExtent(Can, CanCount);
 	const FCollisionShape Bounds = FCollisionShape::MakeBox(Extent);
-	for (const FVector& Spot : {-PracticeDummySpot, FVector(185, 420, 0), FVector(65, 560, 0)})
-	{
-		const FVector Ground = ProjectToGround(Spot + FVector::UpVector * 250.f, nullptr);
-		if (Ground.Z > 10.f || GetWorld()->OverlapBlockingTestByChannel(
-			Ground + FVector::UpVector * (Extent.Z + 1.f), FQuat::Identity, ECC_Pawn, Bounds)) continue;
-
-		AVTTower* Stack = GetWorld()->SpawnActor<AVTTower>(TowerClass, Ground, FRotator::ZeroRotator);
-		if (!Stack) continue;
-		if (!Stack->BuildPracticeStack(CanCount))
-		{
-			Stack->Destroy();
-			continue;
-		}
-		PracticeStack = Stack;
-		UE_LOG(LogVendingTower, Log, TEXT("[Match] Practice stack: %d cans at %s"), Stack->GetItemCount(), *Ground.ToCompactString());
-		return;
-	}
-	UE_LOG(LogVendingTower, Warning, TEXT("[Match] Could not place practice stack"));
-}
-
-void AVTGameMode::SpawnPracticeDummy()
-{
-	if (PracticeDummy.IsValid() || !CharacterClass || !CharacterClass->IsChildOf(AVTVendingCharacter::StaticClass())) return;
-	const auto* Defaults = CharacterClass->GetDefaultObject<AVTVendingCharacter>();
-	const float Height = Defaults->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-
-	// L_Arena 중앙 분수(반경 250cm) 앞. 플레이어나 탑이 있으면 광장 다른 쪽을 사용한다.
+	const auto* Character = CharacterClass->GetDefaultObject<AVTVendingCharacter>();
+	const float Height = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
-	for (const FVector& Spot : {PracticeDummySpot, FVector(-420, 0, 0), FVector(0, 420, 0), FVector(420, 0, 0)})
+
+	// Keep the pair symmetric about the fountain even if a player or tower blocks one side.
+	const FVector Above = FVector::UpVector * 250.f;
+	for (const FVector& Spot : {PracticeDummySpot, FVector(-420, 0, 0), FVector(0, -560, 0), FVector(-560, 0, 0)})
 	{
-		const FVector Ground = ProjectToGround(Spot + FVector::UpVector * 250.f, nullptr);
-		if (Ground.Z > 10.f) continue;
-		const FVector Location = Ground + FVector::UpVector * (Height + 1.f);
-		if (AVTVendingCharacter* Dummy = GetWorld()->SpawnActor<AVTVendingCharacter>(CharacterClass, Location, Spot.Rotation(), Params))
+		const FVector DummyGround = ProjectToGround(Above + Spot, nullptr);
+		const FVector StackGround = ProjectToGround(Above - Spot, nullptr);
+		if (DummyGround.Z > 10.f || StackGround.Z > 10.f || GetWorld()->OverlapBlockingTestByChannel(
+			StackGround + FVector::UpVector * (Extent.Z + 1.f), FQuat::Identity, ECC_Pawn, Bounds)) continue;
+
+		const FVector Location = DummyGround + FVector::UpVector * (Height + 1.f);
+		AVTVendingCharacter* Dummy = GetWorld()->SpawnActor<AVTVendingCharacter>(CharacterClass, Location, Spot.Rotation(), Params);
+		if (!Dummy) continue;
+		AVTTower* Stack = GetWorld()->SpawnActor<AVTTower>(TowerClass, StackGround, FRotator::ZeroRotator);
+		if (!Stack || !Stack->BuildPracticeStack(CanCount))
 		{
-			Dummy->MakePracticeDummy();
-			PracticeDummy = Dummy;
-			UE_LOG(LogVendingTower, Log, TEXT("[Match] Practice dummy spawned at %s"), *Location.ToCompactString());
-			return;
+			if (Stack) Stack->Destroy();
+			Dummy->Destroy();
+			continue;
 		}
+		Dummy->MakePracticeDummy();
+		PracticeDummy = Dummy;
+		PracticeStack = Stack;
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] Practice dummy spawned at %s"), *Location.ToCompactString());
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] Practice stack: %d cans at %s"), Stack->GetItemCount(), *StackGround.ToCompactString());
+		return;
 	}
-	UE_LOG(LogVendingTower, Warning, TEXT("[Match] 중앙 광장에 연습용 허수아비를 배치할 공간이 없습니다"));
+	UE_LOG(LogVendingTower, Warning, TEXT("[Match] Could not place practice targets around the fountain"));
 }
 
 void AVTGameMode::StartResult()

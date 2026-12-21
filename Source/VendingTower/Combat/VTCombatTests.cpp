@@ -103,6 +103,14 @@ bool FVTPracticeDummyTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("No dummy on scoreboard"), State->PlayerArray.Num(), PlayerCount);
     TestNull(TEXT("Target has no controller"), Dummy->GetController());
     const FVector Start = Dummy->GetActorLocation();
+    AVTTower* SoloStack = nullptr;
+    for (TActorIterator<AVTTower> It(World); It; ++It)
+    {
+        if (It->IsPracticeStack()) SoloStack = *It;
+    }
+    if (!TestNotNull(TEXT("Solo stack alongside dummy"), SoloStack)) return false;
+    TestEqual(TEXT("Five cans in solo"), SoloStack->GetItemCount(), 5);
+    TestTrue(TEXT("Solo targets are opposite"), (Start + SoloStack->GetActorLocation()).Size2D() < .01);
     TestTrue(TEXT("On plaza outside fountain"), Start.Size2D() > 300.f && Start.Size2D() < 500.f);
     Player->SetActorLocationAndRotation(Start - FVector(130, 0, 0), FRotator::ZeroRotator);
     Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
@@ -121,6 +129,7 @@ bool FVTPracticeDummyTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Punch and kick both produce feedback"), Popups, 2);
     Mode->SkipPhase();
     TestNull(TEXT("Target removed at result"), FindDummy());
+    TestFalse(TEXT("Solo stack removed at result"), IsValid(SoloStack));
     Mode->ReturnToRoom();
     Mode->PlayersToStart = 2;
     Mode->SkipPhase();
@@ -170,7 +179,13 @@ bool FVTPracticeStackTest::RunTest(const FString& Parameters)
     }
     if (!TestNotNull(TEXT("Practice stack in duel"), Stack)) return false;
     TestEqual(TEXT("Five cans"), Stack->GetItemCount(), 5);
-    TestTrue(TEXT("Opposite the dummy"), Stack->GetActorLocation().Equals(FVector(65, 420, 0)));
+    AVTVendingCharacter* Dummy = nullptr;
+    for (TActorIterator<AVTVendingCharacter> It(World); It; ++It)
+    {
+        if (It->IsPracticeDummy()) Dummy = *It;
+    }
+    if (!TestNotNull(TEXT("Duel dummy alongside stack"), Dummy)) return false;
+    TestTrue(TEXT("Duel targets are opposite"), (Dummy->GetActorLocation() + Stack->GetActorLocation()).Size2D() < .01);
     if (!TestNotNull(TEXT("Top can"), Stack->GetTopItem())) return false;
     TestEqual(TEXT("Perfect can HP"), Stack->GetTopItem()->GetMaxHP(), 45.f);
     for (int32 Index = 0; Index < Players.Num(); ++Index)
@@ -197,6 +212,7 @@ bool FVTPracticeStackTest::RunTest(const FString& Parameters)
     TestNull(TEXT("No winner"), State->WinnerPlayerState.Get());
     Mode->SkipPhase();
     TestFalse(TEXT("Stack removed at result"), IsValid(Stack));
+    TestFalse(TEXT("Duel dummy removed at result"), IsValid(Dummy));
     return true;
 }
 

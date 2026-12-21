@@ -111,8 +111,7 @@ protected:
 	void StartExplore();
 	void StartStack();
 	void StartFight();
-	void SpawnPracticeDummy();
-	void SpawnPracticeStack();
+	void SpawnPracticeTargets();
 	TWeakObjectPtr<AVTTower> PracticeStack;
 	TWeakObjectPtr<AVTVendingCharacter> PracticeDummy;
 	void StartResult();
