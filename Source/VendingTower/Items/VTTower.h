@@ -24,6 +24,11 @@ public:
     virtual float GetTopItemMaxHP_Implementation() const override;
     virtual void SetOwner(AActor* NewOwner) override;
 
+    // Neutral target. Only the server needs this flag for hit validation.
+    FVector GetPracticeStackExtent(const FVTItemType& Can, int32 Count) const;
+    bool BuildPracticeStack(int32 Count);
+    bool IsPracticeStack() const { return bPracticeStack; }
+
     UFUNCTION(BlueprintPure, Category="VT|Items")
     float GetTopZ() const;
 
@@ -37,7 +42,7 @@ public:
     void AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ);
 
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
-    void ApplyDamageToTop(float Amount, AController* InstigatorController);
+    void ApplyDamageToTop(float Amount, AController* InstigatorController, bool bHeavy = false);
 
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
     EVTItemKind RollNextItemKind() const;
@@ -89,6 +94,8 @@ protected:
     float TowerHeight = 0.f;
 
 private:
+    bool bPracticeStack = false;
+    bool SpawnLandedItem(const FVTItemType& Type, float Offset, float DropZ, EVTLandingGrade Grade);
     void RefreshOwnerPlayerState();
     void RecalculateHeight();
 
@@ -99,7 +106,7 @@ private:
     void MulticastShowMiss(EVTItemKind Kind, FVector Location, float LateralDirection);
 
     UFUNCTION(NetMulticast, Unreliable)
-    void MulticastShowBreak(EVTItemKind Kind, FVector Location);
+    void MulticastShowBreak(EVTItemKind Kind, FVector Location, float ItemHeight);
 
     UPROPERTY()
     TObjectPtr<UStaticMesh> MissPrimitive;

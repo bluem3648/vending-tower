@@ -5,6 +5,7 @@
 #include "Pawns/VTCranePawn.h"
 #include "Combat/VTVendingCharacter.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -18,6 +19,11 @@
 #include "VTSessionSubsystem.h"
 #include "VTTowerAnchorProvider.h"
 #include "VendingTower.h"
+
+namespace
+{
+	const FVector PracticeDummySpot(-65, -420, 0);
+}
 
 AVTGameMode::AVTGameMode()
 {
@@ -268,6 +274,16 @@ void AVTGameMode::StartMatchInternal()
 
 void AVTGameMode::SetPhase(EVTMatchPhase Phase, float Duration, void (AVTGameMode::*Next)())
 {
+	if (Phase != EVTMatchPhase::Fight && PracticeStack.IsValid())
+	{
+		PracticeStack->Destroy();
+		PracticeStack.Reset();
+	}
+	if (Phase != EVTMatchPhase::Fight && PracticeDummy.IsValid())
+	{
+		PracticeDummy->Destroy();
+		PracticeDummy.Reset();
+	}
 	if (AVTGameState* GS = GetVTGameState())
 	{
 		GS->SetPhase(Phase, Duration);
@@ -398,7 +414,8 @@ void AVTGameMode::StartStack()
 
 void AVTGameMode::StartFight()
 {
-	for (APlayerController* PC : GetMatchPlayers())
+	const TArray<APlayerController*> Players = GetMatchPlayers();
+	for (APlayerController* PC : Players)
 	{
 		const AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
 		const FVector Anchor = PS ? PS->TowerAnchor : FVector::ZeroVector;
@@ -419,6 +436,56 @@ void AVTGameMode::StartFight()
 	}
 
 	SetPhase(EVTMatchPhase::Fight, FightDuration, &AVTGameMode::StartResult);
+	if (Players.Num() == PlayersToStart && (PlayersToStart == 1 || PlayersToStart == 2))
+	{
+		SpawnPracticeTargets();
+	}
+}
+
+void AVTGameMode::SpawnPracticeTargets()
+{
+	if (PracticeDummy.IsValid() || PracticeStack.IsValid()
+		|| !CharacterClass || !CharacterClass->IsChildOf(AVTVendingCharacter::StaticClass())
+		|| !TowerClass || !TowerClass->IsChildOf(AVTTower::StaticClass())) return;
+
+	constexpr int32 CanCount = 5;
+	const auto* Defaults = TowerClass->GetDefaultObject<AVTTower>();
+	FVTItemType Can;
+	if (!Defaults->GetItemType(EVTItemKind::Can, Can)) return;
+	const FVector Extent = Defaults->GetPracticeStackExtent(Can, CanCount);
+	const FCollisionShape Bounds = FCollisionShape::MakeBox(Extent);
+	const auto* Character = CharacterClass->GetDefaultObject<AVTVendingCharacter>();
+	const float Height = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+
+	// Keep the pair symmetric about the fountain even if a player or tower blocks one side.
+	const FVector Above = FVector::UpVector * 250.f;
+	for (const FVector& Spot : {PracticeDummySpot, FVector(-420, 0, 0), FVector(0, -560, 0), FVector(-560, 0, 0)})
+	{
+		const FVector DummyGround = ProjectToGround(Above + Spot, nullptr);
+		const FVector StackGround = ProjectToGround(Above - Spot, nullptr);
+		if (DummyGround.Z > 10.f || StackGround.Z > 10.f || GetWorld()->OverlapBlockingTestByChannel(
+			StackGround + FVector::UpVector * (Extent.Z + 1.f), FQuat::Identity, ECC_Pawn, Bounds)) continue;
+
+		const FVector Location = DummyGround + FVector::UpVector * (Height + 1.f);
+		AVTVendingCharacter* Dummy = GetWorld()->SpawnActor<AVTVendingCharacter>(CharacterClass, Location, Spot.Rotation(), Params);
+		if (!Dummy) continue;
+		AVTTower* Stack = GetWorld()->SpawnActor<AVTTower>(TowerClass, StackGround, FRotator::ZeroRotator);
+		if (!Stack || !Stack->BuildPracticeStack(CanCount))
+		{
+			if (Stack) Stack->Destroy();
+			Dummy->Destroy();
+			continue;
+		}
+		Dummy->MakePracticeDummy();
+		PracticeDummy = Dummy;
+		PracticeStack = Stack;
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] Practice dummy spawned at %s"), *Location.ToCompactString());
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] Practice stack: %d cans at %s"), Stack->GetItemCount(), *StackGround.ToCompactString());
+		return;
+	}
+	UE_LOG(LogVendingTower, Warning, TEXT("[Match] Could not place practice targets around the fountain"));
 }
 
 void AVTGameMode::StartResult()

@@ -15,6 +15,7 @@ namespace VTUserSettings
 	float GetMouseSensitivity();
 	void SetMouseSensitivity(float Value);
 	float GetMasterVolume();
+	int32 GetImpactShake();
 	void SetMasterVolume(float Value);
 	/** 저장된 소리 크기를 이 월드의 오디오에 적용한다. 메뉴·매치 시작 때 부른다 */
 	void ApplyAudio(const UObject* WorldContext);
@@ -24,7 +25,7 @@ DECLARE_MULTICAST_DELEGATE(FVTOnMenuClosed);
 
 /**
  * ESC 메뉴: 계속하기 / 설정 / 메인 메뉴로 나가기 / 게임 종료.
- * 설정 화면: 화면 모드, 그래픽 품질, 마우스 감도, 소리 크기, 뒤로.
+ * 설정 화면: 화면 모드, 그래픽 품질, 타격 반동, 마우스 감도, 소리 크기, 뒤로.
  * 매치는 멈추지 않는다 (온라인 1:1). 메뉴가 열려 있는 동안 캐릭터 입력만 막힌다.
  * 메인 메뉴의 "설정" 버튼은 bSettingsOnly 로 설정 화면만 연다.
  */
@@ -59,6 +60,7 @@ protected:
 	UFUNCTION() void HandleBack();
 	UFUNCTION() void HandleWindowMode();
 	UFUNCTION() void HandleQuality();
+	UFUNCTION() void HandleImpactShake();
 	UFUNCTION() void HandleSensitivity(float Value);
 	UFUNCTION() void HandleVolume(float Value);
 	UFUNCTION() void HandleButtonHovered();
@@ -71,6 +73,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UButton> BackButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> WindowModeButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> QualityButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> ImpactShakeButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> ImpactShakeText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> WindowModeText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> QualityText;
 	UPROPERTY(Transient) TObjectPtr<USlider> SensitivitySlider;

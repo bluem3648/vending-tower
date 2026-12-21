@@ -59,10 +59,14 @@ protected:
 
 private:
     friend class AVTTower;
+    friend class FVTItemImpactTest;
 
     void InitializeItem(const FVTItemType& Type, float Offset, float DropZ, float InitialHP);
     bool ApplyStackDamage(float Amount);
-    void ApplyDropVisual();
+    void UpdateMeshVisual();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastImpact(FVector_NetQuantizeNormal Direction, bool bHeavy);
 
     UFUNCTION()
     void OnRep_CurrentHP();
@@ -91,6 +95,10 @@ private:
 
     FVector RestMeshLocation = FVector::ZeroVector;
     float DropElapsed = 0.f;
-    float LastObservedHP = -1.f;
+    FQuat RestMeshRotation = FQuat::Identity;
+    FVector ImpactDirection = FVector::ForwardVector;
+    float ImpactElapsed = 0.f;
+    float ImpactDuration = 0.f;
+    float ImpactStrength = 0.f;
     bool bLandSoundPlayed = false;
 };

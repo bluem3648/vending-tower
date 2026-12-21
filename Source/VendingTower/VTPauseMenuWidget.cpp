@@ -57,6 +57,7 @@ namespace
 
 float VTUserSettings::GetMouseSensitivity() { return FMath::Clamp(ReadFloat(TEXT("MouseSensitivity"), 1.f), 0.2f, 3.f); }
 void VTUserSettings::SetMouseSensitivity(float Value) { WriteFloat(TEXT("MouseSensitivity"), FMath::Clamp(Value, 0.2f, 3.f)); }
+int32 VTUserSettings::GetImpactShake() { return FMath::Clamp(FMath::RoundToInt(ReadFloat(TEXT("ImpactShake"), 2.f)), 0, 2); }
 float VTUserSettings::GetMasterVolume() { return FMath::Clamp(ReadFloat(TEXT("MasterVolume"), 1.f), 0.f, 1.f); }
 void VTUserSettings::SetMasterVolume(float Value) { WriteFloat(TEXT("MasterVolume"), FMath::Clamp(Value, 0.f, 1.f)); }
 
@@ -191,6 +192,11 @@ void UVTPauseMenuWidget::BuildDefaultLayout()
 	QualityButton = Tmp;
 	QualityText = LabelOf(Tmp);
 
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("ImpactShakeRow"), LOCTEXT("ImpactShake", "타격 반동"),
+		MakePillButton(WidgetTree, TEXT("ImpactShakeButton"), FText::GetEmpty(), CreamSoft, Navy, 17, 46.f, 0.f, Tmp, TEXT("Bold"), 14.f, 16.f, 4.f)), 12.f);
+	ImpactShakeButton = Tmp;
+	ImpactShakeText = LabelOf(Tmp);
+
 	SensitivitySlider = MakeSlider(WidgetTree, TEXT("SensitivitySlider"), SensMin, SensMax, 0.1f);
 	SensitivityText = MakeCartoonText(WidgetTree, TEXT("SensitivityValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 	SensitivityText->SetJustification(ETextJustify::Right);
@@ -217,6 +223,11 @@ void UVTPauseMenuWidget::NativeConstruct()
 	if (BackButton)       { BackButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBack); BackButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (WindowModeButton) { WindowModeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleWindowMode); WindowModeButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (QualityButton)    { QualityButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuality); QualityButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (ImpactShakeButton)
+	{
+		ImpactShakeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleImpactShake);
+		ImpactShakeButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
+	}
 	if (SensitivitySlider)
 	{
 		SensitivitySlider->SetValue(VTUserSettings::GetMouseSensitivity());
@@ -399,8 +410,20 @@ void UVTPauseMenuWidget::HandleVolume(float Value)
 	}
 }
 
+void UVTPauseMenuWidget::HandleImpactShake()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
+	WriteFloat(TEXT("ImpactShake"), (VTUserSettings::GetImpactShake() + 2) % 3);
+	RefreshSettingTexts();
+}
+
 void UVTPauseMenuWidget::RefreshSettingTexts()
 {
+	if (ImpactShakeText)
+	{
+		const FText Levels[] = { LOCTEXT("ShakeOff", "끄기"), LOCTEXT("ShakeLow", "약하게"), LOCTEXT("ShakeNormal", "기본") };
+		ImpactShakeText->SetText(Levels[VTUserSettings::GetImpactShake()]);
+	}
 	if (const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 	{
 		if (WindowModeText)

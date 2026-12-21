@@ -229,6 +229,98 @@ def noise_whoosh(dur, f_start, f_end, q=1.4, peak_pos=0.35, rng=None, sr=SR):
 
 # ------------------------------------------------------------------ SFX builders
 
+def make_impacts():
+    """Render player impacts separately so other sound effects keep their RNG sequence."""
+    rng = random.Random(73)
+    made = []
+
+    def render(name, buf, peak):
+        fade_ends(buf, 0.0008, 0.018)
+        samples = [soft_clip(x) for x in buf]
+        if name != "Guard":
+            # Tame the brittle edge introduced by saturation.
+            rolloff = Biquad("lp", 1040, .7)
+            samples = [rolloff.proc(x) for x in samples]
+        made.append(write_wav_mono("SFX_VT_Impact_" + name, samples, SR, peak))
+
+    def thud(duration, pitch, decay, seed):
+        # Fast pressure drop, a noisy midrange slap and a short, muffled body.
+        # The second partial keeps the punch audible on laptop speakers.
+        noise = random.Random(seed)
+        body = Biquad("bp", 235 * pitch, .72)
+        slap = Biquad("bp", 620 * pitch, .8)
+        edge = Biquad("lp", 2100 * pitch, .68)
+        rumble_cut = Biquad("hp", 44, .7)
+        out = []
+        phase = 0.0
+        for i in range(int(duration * SR)):
+            t = i / SR
+            phase += TWO_PI * pitch * (83 + 146 * math.exp(-t / .013)) / SR
+            sample = noise.uniform(-1, 1)
+            bass = math.sin(phase) + .38 * math.sin(2.03 * phase + .35)
+            pressure = (1.32 * bass + 5.0 * body.proc(sample)) * env_ad(t, .003, decay)
+            strike = 3.8 * slap.proc(sample) * env_ad(t, .0015, .021)
+            out.append(rumble_cut.proc(edge.proc(pressure + strike)))
+        return out
+
+    render("Light", thud(.215, 1.12, .049, 13), .95)
+    render("Kick", thud(.35, .97, .069, 17), .96)
+    heavy = thud(.46, .88, .083, 29)
+    # Only the finisher has a quiet, delayed vending-machine rattle.
+    for delay, freq in [(.135, 1410), (.21, 1780), (.29, 1530)]:
+        mix_into(heavy, delay, modal_ring(.105, [(freq, .055, .021)], rng))
+    render("Heavy", heavy, .97)
+
+    guard = modal_ring(.145, [(1050, .5, .036), (1820, .43, .04), (2940, .25, .027),
+                               (4420, .16, .018)], rng, .85, .005, 4200)
+    mix_into(guard, 0, tone_burst(.08, 490, 260, .017, .001), .46)
+    render("Guard", guard, .76)
+    return made
+
+
+def tower_strike(kind, resonance, heavy):
+    """Layer a short contact, the container resonance and material-specific aftersounds."""
+    rng = random.Random(900 + int(heavy))
+    out = [0.0] * int(SR * (.46 if heavy else .32))
+    pitch = .84 if heavy else 1.
+    mix_into(out, 0, resonance, .48 if heavy else .58)
+    mix_into(out, 0, tone_burst(.24, 192 * pitch, 61, .064 if heavy else .038, .001),
+             .94 if heavy else .64)
+
+    def crack(at, freq, level, decay):
+        filt = Biquad("bp", freq * pitch, .95)
+        burst = [filt.proc(rng.uniform(-1, 1)) * env_ad(i / SR, .0006, decay)
+                 for i in range(int(5 * decay * SR))]
+        mix_into(out, at, burst, level)
+
+    crack(0, 810, 2.2, .013)
+    if kind == "Can":
+        # A dent, then the rim rattles against the shell.
+        for t, f, amp in [(0, 415, .71), (.039, 695, .42), (.096, 1030, .2)]:
+            mix_into(out, t, modal_ring(.23, [(f*pitch, amp, .049), (f*2.61, amp*.45, .032)],
+                                        rng, amp, .006, 2950))
+        if heavy:
+            crack(.061, 1780, 1.6, .026)
+    elif kind == "Snack":
+        # Foil rustle interspersed with short, irregular dry crunches.
+        for i in range(17 if heavy else 11):
+            t = i * .014 + rng.uniform(0, .009)
+            crack(t, rng.uniform(1800, 5800), rng.uniform(.5, 1.7) * (1 - t*2), .005)
+            crack(t, rng.uniform(480, 1200), .9, .008)
+    elif kind == "PetBottle":
+        # A hollow snap followed by the wall springing back up in pitch.
+        for t, f, g in [(0, 490, .78), (.063, 342, .67), (.118, 620, .36)]:
+            mix_into(out, t, tone_burst(.085, f*pitch, f*.48, .015, .0008, "tri", g))
+            crack(t, 1360, g*2, .009)
+        mix_into(out, .115, tone_burst(.12, 210, 535, .035, .002, "sin", .28))
+    else:
+        # Intact glass sustains two inharmonic partials. Shattering is reserved for breakage.
+        mix_into(out, 0, modal_ring(len(out)/SR, [(1120*pitch, .52, .115),
+                 (2545*pitch, .31, .085), (3760*pitch, .11, .052)], rng))
+        mix_into(out, .046, tone_burst(.24, 1630*pitch, decay=.064, gain=.21))
+    return out
+
+
 def make_sfx():
     rng = random.Random(20261221)
     made = []
@@ -419,25 +511,30 @@ def make_sfx():
         mix_into(buf, t0, modal_ring(0.12, [(fbase, 0.28, 0.028), (fbase * 1.41, 0.20, 0.022)], rng), 0.45)
     save("SFX_VT_Hit_Character", buf, 0.90)
 
+    def save_tower(kind, resonance):
+        for heavy in (False, True):
+            name = ("SFX_VT_Heavy_Tower_" if heavy else "SFX_VT_Hit_Tower_") + kind
+            save(name, tower_strike(kind, resonance, heavy), .96 if heavy else .9)
+
     # 24-27. Hit Tower Item (Can, Snack, PetBottle, GlassBottle)
     buf = modal_ring(0.24, [(520, 0.7, 0.05), (1260, 0.58, 0.045), (2290, 0.36, 0.032)], rng, 0.75, 0.008, 2400)
     mix_into(buf, 0.0, tone_burst(0.11, 200, 75, 0.03, 0.001, "sin", 0.7))
-    save("SFX_VT_Hit_Tower_Can", buf, 0.86)
+    save_tower("Can", buf)
 
     buf = [0.0] * int(0.22 * SR)
     mix_into(buf, 0.0, tone_burst(0.13, 175, 65, 0.04, 0.002, "sin", 0.85))
     flt = Biquad("bp", 3100, 1.0, SR)
     mix_into(buf, 0.0, [flt.proc(rng.uniform(-1.0, 1.0)) * env_ad(i / SR, 0.002, 0.05) for i in range(int(0.18 * SR))], 0.85)
-    save("SFX_VT_Hit_Tower_Snack", buf, 0.85)
+    save_tower("Snack", buf)
 
     buf = [0.0] * int(0.24 * SR)
     mix_into(buf, 0.0, tone_burst(0.16, 320, 120, 0.05, 0.001, "sin", 0.85))
     mix_into(buf, 0.0, modal_ring(0.18, [(480, 0.5, 0.045), (890, 0.32, 0.03)], rng, 0.55, 0.007, 1500), 0.8)
-    save("SFX_VT_Hit_Tower_PetBottle", buf, 0.85)
+    save_tower("PetBottle", buf)
 
     buf = modal_ring(0.26, [(1750, 0.62, 0.065), (2980, 0.52, 0.058), (4410, 0.38, 0.045)], rng, 0.55, 0.006, 3900)
     mix_into(buf, 0.0, tone_burst(0.08, 320, 150, 0.025, 0.001, "sin", 0.45))
-    save("SFX_VT_Hit_Tower_GlassBottle", buf, 0.86)
+    save_tower("GlassBottle", buf)
 
     # 28-31. Break Item (Can, Snack, PetBottle, GlassBottle)
     buf = [0.0] * int(0.50 * SR)
@@ -555,6 +652,7 @@ def make_sfx():
     mix_into(buf, 0.0, tone_burst(0.13, midi_hz(79), midi_hz(64), 0.06, 0.004, "sin", 0.58))
     save("SFX_VT_PauseClose", buf, 0.74)
 
+    made.extend(make_impacts())
     return made
 
 

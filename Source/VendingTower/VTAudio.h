@@ -68,7 +68,7 @@ namespace VTAudio
 	void SetGhostLoop(const UObject* WorldContext, bool bActive, float Volume = 0.16f);
 
 	FName ItemLandSound(EVTItemKind Kind);
-	FName ItemHitSound(EVTItemKind Kind);
+	FName ItemHitSound(EVTItemKind Kind, bool bHeavy = false);
 	FName ItemBreakSound(EVTItemKind Kind);
 	FName LandingGradeSound(EVTLandingGrade Grade);
 }

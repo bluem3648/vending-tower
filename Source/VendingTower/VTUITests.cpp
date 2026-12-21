@@ -139,6 +139,7 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 	CheckAllTextBlocksUseFont(*this, Pause, Nanum, TEXT("Pause"));
 
 	// 주요 컨트롤 존재 및 메인 메뉴에서 인라인 MatchList 제거 확인
+	TestNotNull(TEXT("Pause impact shake setting"), Pause->WidgetTree->FindWidget(TEXT("ImpactShakeButton")));
 	TestNotNull(TEXT("MainMenu CreateButton"), MainMenu->WidgetTree->FindWidget(TEXT("CreateButton")));
 	TestNotNull(TEXT("MainMenu FindButton"), MainMenu->WidgetTree->FindWidget(TEXT("FindButton")));
 	TestNull(TEXT("MainMenu no inline MatchList"), MainMenu->WidgetTree->FindWidget(TEXT("MatchList")));

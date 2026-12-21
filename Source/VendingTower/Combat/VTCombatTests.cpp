@@ -2,6 +2,10 @@
 
 #include "VTVendingCharacter.h"
 #include "../VTPlayerController.h"
+#include "../VTGameMode.h"
+#include "../VTGameState.h"
+#include "../VTPlayerState.h"
+#include "../VTPauseMenuWidget.h"
 #include "../Items/VTTower.h"
 #include "../Items/VTStackItem.h"
 #include "Animation/AnimSequence.h"
@@ -11,11 +15,206 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Engine/Texture.h"
+#include "Sound/SoundWave.h"
+#include "Camera/CameraTypes.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Engine.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputActionValue.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTImpactProfileTest, "VendingTower.Combat.ImpactProfiles",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTImpactProfileTest::RunTest(const FString& Parameters)
+{
+    const EVTHitWord Expected[] = { EVTHitWord::Pow, EVTHitWord::Bam, EVTHitWord::Wham, EVTHitWord::Kaboom };
+    for (uint8 Stage = 0; Stage < 4; ++Stage)
+    {
+        const auto& Combo = VTImpact::Get(VTImpact::Select(false, Stage));
+        TestEqual(TEXT("Combo word"), Combo.Word, Expected[Stage]);
+        TestEqual(TEXT("Standalone kick ignores previous combo"), VTImpact::Select(true, Stage), EVTImpact::Kick);
+    }
+    TestEqual(TEXT("Standalone kick shows WHAM"), VTImpact::Get(EVTImpact::Kick).Word, EVTHitWord::Wham);
+    TestTrue(TEXT("Standalone kick is stronger than front kick"),
+        VTImpact::Get(EVTImpact::Kick).TargetDegrees > VTImpact::Get(EVTImpact::FrontKick).TargetDegrees);
+    TestEqual(TEXT("Block keeps defender camera stable"), VTImpact::Get(EVTImpact::Guard).TargetDegrees, 0.f);
+    for (const auto& Profile : VTImpact::Profiles)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/VendingTower/Audio/%s.%s"), Profile.Sound, Profile.Sound);
+        TestNotNull(TEXT("Impact sound loads"), LoadObject<USoundWave>(nullptr, *Path));
+        TestTrue(TEXT("Single impulse peaks within 20ms"), VTImpact::Pulse(.02f, Profile.RecoilSeconds) > .9f);
+        const float Rebound = VTImpact::Pulse(Profile.RecoilSeconds * .59f, Profile.RecoilSeconds);
+        if (Profile.Word == EVTHitWord::Block)
+            TestTrue(TEXT("Guard has no reverse shake"), Rebound >= 0.f);
+        else
+            TestTrue(TEXT("Impact has a smaller reverse shake"), Rebound < 0.f && Rebound > -.3f);
+        TestEqual(TEXT("No residual camera shift"), VTImpact::Pulse(Profile.RecoilSeconds, Profile.RecoilSeconds), 0.f);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTPracticeDummyTest, "VendingTower.Combat.SoloPracticeDummy",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTPracticeDummyTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("Practice world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        GEngine->DestroyWorldContext(World);
+        World->DestroyWorld(false);
+    };
+    World->InitializeActorsForPlay(FURL());
+    AVTGameMode* Mode = World->SpawnActor<AVTGameMode>();
+    AVTGameState* State = World->SpawnActor<AVTGameState>();
+    Mode->GameState = State;
+    World->SetGameState(State);
+    AVTPlayerController* PC = World->SpawnActor<AVTPlayerController>();
+    AVTPlayerState* PS = World->SpawnActor<AVTPlayerState>();
+    PC->PlayerState = PS;
+    PS->SetOwner(PC);
+    State->PlayerArray.AddUnique(PS);
+
+    const auto FindDummy = [World]()
+    {
+        for (TActorIterator<AVTVendingCharacter> It(World); It; ++It)
+        {
+            if (It->IsPracticeDummy()) return *It;
+        }
+        return static_cast<AVTVendingCharacter*>(nullptr);
+    };
+
+    Mode->PlayersToStart = 1;
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    TestNull(TEXT("No target during stacking"), FindDummy());
+    const int32 PlayerCount = State->PlayerArray.Num();
+    Mode->SkipPhase();
+    AVTVendingCharacter* Dummy = FindDummy();
+    AVTVendingCharacter* Player = Cast<AVTVendingCharacter>(PC->GetPawn());
+    if (!TestNotNull(TEXT("Solo target"), Dummy) || !TestNotNull(TEXT("Player"), Player)) return false;
+    TestEqual(TEXT("No dummy on scoreboard"), State->PlayerArray.Num(), PlayerCount);
+    TestNull(TEXT("Target has no controller"), Dummy->GetController());
+    const FVector Start = Dummy->GetActorLocation();
+    AVTTower* SoloStack = nullptr;
+    for (TActorIterator<AVTTower> It(World); It; ++It)
+    {
+        if (It->IsPracticeStack()) SoloStack = *It;
+    }
+    if (!TestNotNull(TEXT("Solo stack alongside dummy"), SoloStack)) return false;
+    TestEqual(TEXT("Five cans in solo"), SoloStack->GetItemCount(), 5);
+    TestTrue(TEXT("Solo targets are opposite"), (Start + SoloStack->GetActorLocation()).Size2D() < .01);
+    TestTrue(TEXT("On plaza outside fountain"), Start.Size2D() > 300.f && Start.Size2D() < 500.f);
+    Player->SetActorLocationAndRotation(Start - FVector(130, 0, 0), FRotator::ZeroRotator);
+    Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    for (EVTAttackType Type : {EVTAttackType::Punch, EVTAttackType::Kick})
+    {
+        Player->ServerAttack(Type);
+        Player->ResolvePendingHit();
+        TestTrue(TEXT("Dummy reacts to attacks"), Dummy->IsHitStunned());
+        TestNotNull(TEXT("Dummy shows impact overlay"), Dummy->GetMesh()->GetOverlayMaterial());
+        TestFalse(TEXT("No knockback queued"), Dummy->GetCharacterMovement()->HandlePendingLaunch());
+        TestTrue(TEXT("Dummy remains fixed"), Dummy->GetActorLocation().Equals(Start)
+            && Dummy->GetCharacterMovement()->MovementMode == MOVE_None);
+    }
+    int32 Popups = 0;
+    for (TActorIterator<AVTHitPopup> It(World); It; ++It) ++Popups;
+    TestEqual(TEXT("Punch and kick both produce feedback"), Popups, 2);
+    Mode->SkipPhase();
+    TestNull(TEXT("Target removed at result"), FindDummy());
+    TestFalse(TEXT("Solo stack removed at result"), IsValid(SoloStack));
+    Mode->ReturnToRoom();
+    Mode->PlayersToStart = 2;
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    TestNull(TEXT("A two-player room with one player is not solo practice"), FindDummy());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTPracticeStackTest, "VendingTower.Combat.DuelPracticeStack",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTPracticeStackTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("Duel world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        GEngine->DestroyWorldContext(World);
+        World->DestroyWorld(false);
+    };
+    World->InitializeActorsForPlay(FURL());
+    AVTGameMode* Mode = World->SpawnActor<AVTGameMode>();
+    AVTGameState* State = World->SpawnActor<AVTGameState>();
+    Mode->GameState = State;
+    World->SetGameState(State);
+    TArray<AVTPlayerController*> Players;
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        AVTPlayerController* PC = World->SpawnActor<AVTPlayerController>();
+        AVTPlayerState* PS = World->SpawnActor<AVTPlayerState>();
+        PC->PlayerState = PS;
+        PS->SetOwner(PC);
+        State->PlayerArray.AddUnique(PS);
+        Players.Add(PC);
+    }
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    AVTTower* Stack = nullptr;
+    for (TActorIterator<AVTTower> It(World); It; ++It)
+    {
+        if (!It->IsPracticeStack()) continue;
+        TestNull(TEXT("Only one neutral stack"), Stack);
+        Stack = *It;
+    }
+    if (!TestNotNull(TEXT("Practice stack in duel"), Stack)) return false;
+    TestEqual(TEXT("Five cans"), Stack->GetItemCount(), 5);
+    AVTVendingCharacter* Dummy = nullptr;
+    for (TActorIterator<AVTVendingCharacter> It(World); It; ++It)
+    {
+        if (It->IsPracticeDummy()) Dummy = *It;
+    }
+    if (!TestNotNull(TEXT("Duel dummy alongside stack"), Dummy)) return false;
+    TestTrue(TEXT("Duel targets are opposite"), (Dummy->GetActorLocation() + Stack->GetActorLocation()).Size2D() < .01);
+    if (!TestNotNull(TEXT("Top can"), Stack->GetTopItem())) return false;
+    TestEqual(TEXT("Perfect can HP"), Stack->GetTopItem()->GetMaxHP(), 45.f);
+    for (int32 Index = 0; Index < Players.Num(); ++Index)
+    {
+        auto* Player = Cast<AVTVendingCharacter>(Players[Index]->GetPawn());
+        if (!TestNotNull(TEXT("Duel character"), Player)) return false;
+        Player->SetActorLocationAndRotation(Stack->GetActorLocation() + FVector(Index ? 130 : -130, 0, 90),
+            FRotator(0, Index ? 180 : 0, 0));
+        Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        Player->ServerAttack(EVTAttackType::Punch);
+        Player->ResolvePendingHit();
+        TestEqual(TEXT("Tower hits leave the camera still"), Player->RecoilDuration, 0.f);
+        TestEqual(TEXT("One hit per player, even through multiple cans"),
+            Stack->GetTopItem()->GetCurrentHP(), Index ? 25.f : 35.f);
+    }
+    for (int32 Remaining = 4; Remaining >= 0; --Remaining)
+    {
+        Stack->ApplyDamageToTop(100.f, Players[0]);
+        TestEqual(TEXT("One can breaks"), Stack->GetItemCount(), Remaining);
+        if (Remaining && Stack->GetTopItem())
+            TestEqual(TEXT("Next can has full HP"), Stack->GetTopItem()->GetCurrentHP(), 45.f);
+    }
+    TestEqual(TEXT("Neutral collapse does not end duel"), State->CurrentPhase, EVTMatchPhase::Fight);
+    TestNull(TEXT("No winner"), State->WinnerPlayerState.Get());
+    Mode->SkipPhase();
+    TestFalse(TEXT("Stack removed at result"), IsValid(Stack));
+    TestFalse(TEXT("Duel dummy removed at result"), IsValid(Dummy));
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTCombatFallbackTest, "VendingTower.Combat.FallbackAndResult",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -69,6 +268,11 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
 
     AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    // The isolated world has no LocalPlayer or NetDriver. Simulate both owning views.
+    AttackerPC->SetAsLocalPlayerController();
+    DefenderPC->SetAsLocalPlayerController();
+    AttackerPC->SetViewTarget(Attacker);
+    DefenderPC->SetViewTarget(Defender);
     Attacker->ServerAttack(EVTAttackType::Punch);
     TestTrue(TEXT("Missing montage schedules timer"), World->GetTimerManager().TimerExists(Attacker->FallbackHitTimer));
     // 아트 콤보가 있으면 1단(왼손 잽)의 타격 시점, 없으면 FallbackHitDelay
@@ -93,6 +297,36 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Punch launches the opponent"), DefenderMovement->HandlePendingLaunch());
     TestTrue(TEXT("Punch launch uses 300 forward and 100 up"),
         DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f)));
+    const auto HasPopup = [World](FName TextureName)
+    {
+        for (TActorIterator<AVTHitPopup> It(World); It; ++It)
+        {
+            const auto* Card = It->FindComponentByClass<UStaticMeshComponent>();
+            auto* Material = Card ? Cast<UMaterialInstanceDynamic>(Card->GetMaterial(0)) : nullptr;
+            const UTexture* Texture = Material ? Material->K2_GetTextureParameterValue(TEXT("Tex")) : nullptr;
+            if (Texture && Texture->GetFName() == TextureName) return true;
+        }
+        return false;
+    };
+    Attacker->ResolvePendingHit();
+    int32 PopupCount = 0;
+    for (TActorIterator<AVTHitPopup> It(World); It; ++It) ++PopupCount;
+    TestEqual(TEXT("Repeated resolution produces only one popup"), PopupCount, 1);
+    TestTrue(TEXT("First punch shows POW"), HasPopup(TEXT("T_VT_Hit_Pow")));
+    const float ShakeScale = .5f * VTUserSettings::GetImpactShake();
+    TestEqual(TEXT("Attacker receives local jab recoil"), Attacker->RecoilDegrees, .32f * ShakeScale);
+    TestEqual(TEXT("Target receives local jab recoil"), Defender->RecoilDegrees, .42f * ShakeScale);
+    const FRotator ControlBefore = AttackerPC->GetControlRotation();
+    FMinimalViewInfo StartView, PeakView, EndView;
+    Attacker->CalcCamera(0.f, StartView);
+    Attacker->RecoilStart -= .02;
+    Attacker->CalcCamera(.02f, PeakView);
+    Attacker->RecoilStart -= .10;
+    Attacker->CalcCamera(.10f, EndView);
+    TestTrue(TEXT("Camera peaks at configured strength"),
+        FMath::IsNearlyEqual(PeakView.Rotation.Pitch - StartView.Rotation.Pitch, .32 * ShakeScale, .0001));
+    TestTrue(TEXT("Camera returns to original rotation"), StartView.Rotation.Equals(EndView.Rotation));
+    TestTrue(TEXT("Camera leaves control rotation intact"), AttackerPC->GetControlRotation().Equals(ControlBefore));
     TestTrue(TEXT("Impact starts stun"), Defender->IsHitStunned());
     TestFalse(TEXT("Impact interrupts the defender's pending attack"), Defender->PendingAttacker.IsValid());
     TestFalse(TEXT("Impact clears the defender's fallback timer"), Defender->FallbackHitTimer.IsValid());
@@ -113,8 +347,13 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Stun rejects jump input"), Defender->bPressedJump);
     Defender->ServerAttack(EVTAttackType::Punch);
     TestFalse(TEXT("Stun rejects new attacks"), Defender->PendingAttacker.IsValid());
-    Defender->HitStunUntil = World->GetTimeSeconds();
+    TestNotNull(TEXT("Hit overlay active"), Defender->GetMesh()->GetOverlayMaterial());
+    TestNull(TEXT("Attacker retains original material"), Attacker->GetMesh()->GetOverlayMaterial());
+    Defender->FlashStart -= .1;
     Defender->UpdateHitFlash();
+    TestTrue(TEXT("Flash expires independently of stun"), Defender->IsHitStunned());
+    Defender->HitStunUntil = World->GetTimeSeconds();
+    TestNull(TEXT("Overlay expires during hit stop"), Defender->GetMesh()->GetOverlayMaterial());
     TestEqual(TEXT("Flash turns off after impact"), Defender->HitFlash->Intensity, 0.f);
     Defender->Move(MoveSideways);
     TestFalse(TEXT("Movement is restored after stun"), Defender->GetPendingMovementInputVector().IsNearlyZero());
@@ -198,6 +437,10 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Cannot attack while guarding"), Defender->PendingAttacker.IsValid());
     Attacker->ServerAttack(EVTAttackType::Punch);
     Attacker->ResolvePendingHit();
+    TestNotNull(TEXT("Guard rim active"), Defender->GetMesh()->GetOverlayMaterial());
+    TestEqual(TEXT("Guard has no orange light"), Defender->HitFlash->Intensity, 0.f);
+    TestTrue(TEXT("Guard shows BLOCK"), HasPopup(TEXT("T_VT_Hit_Block")));
+    TestFalse(TEXT("Guard prevents hit stun"), Defender->IsHitStunned());
     TestTrue(TEXT("Guarded punch still launches with reduced knockback"), DefenderMovement->HandlePendingLaunch());
     TestTrue(TEXT("Guard scales knockback by GuardKnockbackScale"),
         DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f) * Defender->GuardKnockbackScale));
@@ -212,6 +455,7 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Result);
     TestTrue(TEXT("Grounded Result disables movement immediately"), DefenderMovement->MovementMode == MOVE_None);
     TestFalse(TEXT("Result clears guarding"), Defender->IsGuarding());
+    TestNull(TEXT("Result removes guard overlay"), Defender->GetMesh()->GetOverlayMaterial());
 
     // Low object sitting flush on a Visibility-blocking floor (Snack: 10..22.5cm above ground)
     // must be hit by a grounded Punch, while a vertical wall between attacker and target still blocks.

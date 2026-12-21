@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
+#include "VTImpact.h"
 #include "VTVendingCharacter.generated.h"
 
 class AVTPlayerController;
@@ -61,6 +62,7 @@ class VENDINGTOWER_API AVTVendingCharacter : public ACharacter
 
 public:
     AVTVendingCharacter(const FObjectInitializer& ObjectInitializer);
+    virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
     UFUNCTION(BlueprintPure, Category="VT|Combat")
@@ -70,6 +72,8 @@ public:
     // Rooted while a punch or kick plays: no walking, no turning.
     bool IsAttackLocked() const;
     void StopForResult();
+    void MakePracticeDummy();
+    bool IsPracticeDummy() const { return bPracticeDummy; }
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -159,6 +163,8 @@ protected:
 
 private:
     friend class UVTAnimNotify_Hit;
+    friend class FVTPracticeDummyTest;
+    friend class FVTPracticeStackTest;
     friend class FVTCombatFallbackTest;
     friend class FVTCharacterMotionTest;
     friend class UVTVendingMovementComponent;
@@ -183,10 +189,10 @@ private:
     void MulticastPlayAttack(EVTAttackType AttackType, uint8 Stage);
 
     UFUNCTION(NetMulticast, Reliable)
-    void MulticastHitReact(FVector_NetQuantize ImpactLocation);
+    void MulticastHitReact(FVector_NetQuantize ImpactLocation, AVTVendingCharacter* Source, EVTImpact Kind);
 
     UFUNCTION(NetMulticast, Unreliable)
-    void MulticastGuardBlock();
+    void MulticastGuardBlock(FVector_NetQuantize ImpactLocation, AVTVendingCharacter* Source);
 
     // Hit stop: freeze this character for a moment at the impact (attacker and target both).
     UFUNCTION(NetMulticast, Reliable)
@@ -196,6 +202,12 @@ private:
 
     UFUNCTION()
     void OnRep_IsGuarding();
+
+    UPROPERTY(ReplicatedUsing=OnRep_PracticeDummy)
+    bool bPracticeDummy = false;
+
+    UFUNCTION()
+    void OnRep_PracticeDummy();
 
     void UpdateGuardMovement();
     void SetGuardingInternal(bool bNewGuarding);
@@ -208,8 +220,23 @@ private:
     /** 시퀀스를 바꿔 끼운다 (바뀔 때만) */
     void PlayArtAnim(UAnimSequence* Anim, bool bLoop, float PlayRate = 1.f, float StartPosition = 0.f);
     void UpdateArtAnim();
-    void UpdateHitFlash();
     void UpdateTeamMaterial();
+    void PlayImpact(const FVector& Location, AVTVendingCharacter* Source, EVTImpact Kind);
+    void StartImpactRecoil(float Degrees, float Duration, FVector Direction);
+    void UpdateHitFlash();
+    void ClearImpact();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> ImpactMaterial;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> ImpactOverlay;
+    double FlashStart = 0.0;
+    float FlashDuration = 0.f;
+    float FlashStrength = 0.f;
+    double RecoilStart = 0.0;
+    float RecoilDuration = 0.f;
+    float RecoilDegrees = 0.f;
+    FVector RecoilDirection = FVector::ZeroVector;
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimSequence> CurrentArtAnim;

@@ -18,13 +18,14 @@ namespace
     constexpr float PopupBaseSize = 1.3f;     // plane is 100cm: 130cm sticker
 
     // Art/Source/FX/HitPopups (T_VT_Hit_*), material M_VT_HitPopup: see vt_build_content.py "fx" step.
-    const TCHAR* HitPopupWords[] = {
+    constexpr const TCHAR* HitPopupWords[] = {
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Pow.T_VT_Hit_Pow"),
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Bam.T_VT_Hit_Bam"),
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Wham.T_VT_Hit_Wham"),
         TEXT("/Game/VendingTower/FX/T_VT_Hit_Kaboom.T_VT_Hit_Kaboom"),
+        TEXT("/Game/VendingTower/FX/T_VT_Hit_Block.T_VT_Hit_Block"),
     };
-    int32 HitPopupLastWord = INDEX_NONE;
+    static_assert(UE_ARRAY_COUNT(HitPopupWords) == static_cast<int32>(EVTHitWord::Block) + 1);
 }
 
 AVTHitPopup::AVTHitPopup()
@@ -42,15 +43,14 @@ AVTHitPopup::AVTHitPopup()
     }
 }
 
-void AVTHitPopup::Spawn(const UObject* WorldContext, const FVector& Location)
+void AVTHitPopup::Spawn(const UObject* WorldContext, const FVector& Location, EVTHitWord Word)
 {
     UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
     if (!World || World->GetNetMode() == NM_DedicatedServer) return;
 
     UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/VendingTower/FX/M_VT_HitPopup.M_VT_HitPopup"));
-    int32 Index = FMath::RandRange(0, UE_ARRAY_COUNT(HitPopupWords) - 1);
-    if (Index == HitPopupLastWord) Index = (Index + 1) % UE_ARRAY_COUNT(HitPopupWords);
-    HitPopupLastWord = Index;
+    const int32 Index = static_cast<int32>(Word);
+    if (Index >= UE_ARRAY_COUNT(HitPopupWords)) return;
     UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, HitPopupWords[Index]);
     if (!Base || !Texture) return;
 
@@ -64,7 +64,7 @@ void AVTHitPopup::Spawn(const UObject* WorldContext, const FVector& Location)
     Popup->Material->SetScalarParameterValue(TEXT("Fade"), 1.f);
     Popup->Card->SetMaterial(0, Popup->Material);
     Popup->Roll = FMath::FRandRange(-18.f, 18.f);
-    Popup->Size = Index == 3 ? 1.25f : 1.f;   // KABOOM is a wider word
+    Popup->Size = Word == EVTHitWord::Kaboom ? 1.25f : 1.f;   // KABOOM is a wider word
     Popup->Origin = Location + FVector(0.0, 0.0, 60.0);
     Popup->Card->SetWorldScale3D(FVector(0.01f));
     Popup->SetLifeSpan(PopupLife + 0.05f);
