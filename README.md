@@ -218,10 +218,17 @@
 
 ## 개발 환경 세팅
 
+- **엔진:** Unreal Engine **5.8** (Epic Games Launcher에서 설치)
+- **C++ 프로젝트**라서 컴파일러가 필요하다 (아트 담당 포함 전원).
+  - Windows: Visual Studio 2022 + "C++를 사용한 게임 개발" 워크로드
+  - Mac: Xcode
+- 시작 템플릿: Third Person (블루프린트 템플릿 에셋 + 빈 C++ 모듈 `VendingTower`)
+- Steam: Online Subsystem Steam 켜짐, 테스트 AppID `480`
+
 1. [Git LFS](https://git-lfs.com) 설치 후 `git lfs install` 한 번 실행
 2. 클론: `git clone https://github.com/bluem3648/vending-tower.git` (또는 GitHub Desktop에서 Clone)
-3. `.uproject` 파일 우클릭 → **Generate Project Files** (C++ 프로젝트인 경우)
-4. `.uproject` 열기
+3. `VendingTower.uproject` 더블클릭 → "모듈을 다시 빌드할까요?"에 **예** (첫 실행 때 C++ 모듈을 컴파일한다)
+4. 코드를 고칠 때는 `.uproject` 우클릭 → **Generate Project Files** 로 VS/Xcode 프로젝트를 만든다
 
 ### 협업 규칙
 
