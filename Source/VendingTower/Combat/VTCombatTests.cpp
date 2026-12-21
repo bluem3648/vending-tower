@@ -170,6 +170,16 @@ bool FVTPracticeStackTest::RunTest(const FString& Parameters)
     Mode->SkipPhase();
     Mode->SkipPhase();
     Mode->SkipPhase();
+    for (TActorIterator<AVTTower> It(World); It; ++It)
+    {
+        TestFalse(TEXT("Multiplayer rooms get no practice stack"), It->IsPracticeStack());
+    }
+    for (TActorIterator<AVTVendingCharacter> It(World); It; ++It)
+    {
+        TestFalse(TEXT("Multiplayer rooms get no practice dummy"), It->IsPracticeDummy());
+    }
+    // the rest checks the targets themselves: place them by hand
+    Mode->SpawnPracticeTargets();
     AVTTower* Stack = nullptr;
     for (TActorIterator<AVTTower> It(World); It; ++It)
     {

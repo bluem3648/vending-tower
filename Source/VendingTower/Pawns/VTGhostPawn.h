@@ -62,6 +62,7 @@ private:
     bool TraceFloor(const FVector& Start, const FVector& End, FHitResult& Hit) const;
     bool TraceBelowPawn(FHitResult& Hit) const;
     bool IsBuildableHit(const FHitResult& Hit) const;
+    bool HasFighterRoom(const FVector& Anchor) const;
     bool ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const;
 
     void Move(const FInputActionValue& Value);

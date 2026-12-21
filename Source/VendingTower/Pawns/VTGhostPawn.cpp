@@ -307,7 +307,39 @@ bool AVTGhostPawn::IsBuildableHit(const FHitResult& Hit) const
             Hit.ImpactPoint + FVector(0.f, 0.f, GhostTowerClearanceLift + GhostTowerClearance.Z),
             FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
             FCollisionShape::MakeBox(GhostTowerClearance),
-            FCollisionQueryParams(SCENE_QUERY_STAT(VTGhostClearance), false, this));   // overlapping a wall
+            FCollisionQueryParams(SCENE_QUERY_STAT(VTGhostClearance), false, this))    // overlapping a wall
+        && HasFighterRoom(Hit.ImpactPoint);
+}
+
+bool AVTGhostPawn::HasFighterRoom(const FVector& Anchor) const
+{
+    // A fighter has to be able to stand right next to the tower (to stack it and to attack it).
+    // A gap between containers the character can't squeeze into is no tower spot.
+    constexpr float FighterRadius = 52.f;      // character capsule 50 x 90, plus a hair
+    constexpr float FighterHalfHeight = 90.f;
+    const float Reach = GhostTowerClearance.X + FighterRadius + 8.f;
+    FCollisionObjectQueryParams Blockers(ECC_WorldStatic);
+    Blockers.AddObjectTypesToQuery(ECC_WorldDynamic);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(VTGhostFighterRoom), false, this);
+    for (int32 Step = 0; Step < 8; ++Step)
+    {
+        const float Angle = Step * UE_PI / 4.f;
+        const FVector Spot = Anchor + FVector(FMath::Cos(Angle) * Reach, FMath::Sin(Angle) * Reach, 0.f);
+        // ground to stand on, about level with the tower
+        FHitResult Ground;
+        if (!GetWorld()->LineTraceSingleByChannel(Ground, Spot + FVector(0, 0, 60), Spot - FVector(0, 0, 80), ECC_Visibility, Query)
+            || Ground.ImpactNormal.Z < 0.7f)
+        {
+            continue;
+        }
+        const FVector Body = Ground.ImpactPoint + FVector(0.f, 0.f, FighterHalfHeight + 8.f);
+        if (!GetWorld()->OverlapAnyTestByObjectType(Body, FQuat::Identity, Blockers,
+            FCollisionShape::MakeCapsule(FighterRadius, FighterHalfHeight), Query))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const

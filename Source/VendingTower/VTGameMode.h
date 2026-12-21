@@ -112,6 +112,7 @@ protected:
 	void StartStack();
 	void StartFight();
 	void SpawnPracticeTargets();
+	friend class FVTPracticeStackTest;
 	TWeakObjectPtr<AVTTower> PracticeStack;
 	TWeakObjectPtr<AVTVendingCharacter> PracticeDummy;
 	void StartResult();

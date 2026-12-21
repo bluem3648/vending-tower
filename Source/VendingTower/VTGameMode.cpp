@@ -435,7 +435,8 @@ void AVTGameMode::StartFight()
 	}
 
 	SetPhase(EVTMatchPhase::Fight, FightDuration, &AVTGameMode::StartResult);
-	if (Players.Num() == PlayersToStart && (PlayersToStart == 1 || PlayersToStart == 2))
+	// 연습 대상(캐릭터·물건 더미)은 혼자 하는 방에서만: 1대1, 1대1대1 같은 멀티 방에는 없다
+	if (Players.Num() == 1 && PlayersToStart == 1)
 	{
 		SpawnPracticeTargets();
 	}
