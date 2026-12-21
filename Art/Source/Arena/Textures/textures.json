@@ -1,0 +1,74 @@
+﻿[
+    {
+        "color":  "road",
+        "id":  "asphalt_02"
+    },
+    {
+        "color":  "tile",
+        "id":  "patterned_paving"
+    },
+    {
+        "color":  "dirt",
+        "id":  "dirt"
+    },
+    {
+        "color":  "asphalt",
+        "id":  "worn_asphalt"
+    },
+    {
+        "color":  "grass",
+        "id":  "leafy_grass"
+    },
+    {
+        "color":  "stone",
+        "id":  "granite_tile"
+    },
+    {
+        "color":  "wall",
+        "id":  "concrete_block_wall"
+    },
+    {
+        "color":  "building",
+        "id":  "plastered_wall_03"
+    },
+    {
+        "color":  "terrace",
+        "id":  "concrete_pavers"
+    },
+    {
+        "color":  "stairs",
+        "id":  "concrete_floor_02"
+    },
+    {
+        "color":  "scaffold",
+        "id":  "weathered_planks"
+    },
+    {
+        "color":  "concrete",
+        "id":  "concrete_wall_008"
+    },
+    {
+        "color":  "sand",
+        "id":  "playground_sand"
+    },
+    {
+        "color":  "hedge",
+        "id":  "forest_leaves_02"
+    },
+    {
+        "color":  "wood",
+        "id":  "wood_planks"
+    },
+    {
+        "color":  "rail",
+        "id":  "metal_plate"
+    },
+    {
+        "color":  "container",
+        "id":  "corrugated_iron_02"
+    },
+    {
+        "color":  "roof",
+        "id":  "clay_roof_tiles"
+    }
+]

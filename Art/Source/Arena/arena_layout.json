@@ -243,7 +243,8 @@
     40,
     60
    ],
-   "color": "stone"
+   "color": "stone",
+   "mesh": "-"
   },
   {
    "name": "Fountain_Rim_1",
@@ -258,7 +259,8 @@
     40,
     60
    ],
-   "color": "stone"
+   "color": "stone",
+   "mesh": "-"
   },
   {
    "name": "Fountain_Rim_2",
@@ -273,7 +275,8 @@
     420,
     60
    ],
-   "color": "stone"
+   "color": "stone",
+   "mesh": "-"
   },
   {
    "name": "Fountain_Rim_3",
@@ -288,7 +291,8 @@
     420,
     60
    ],
-   "color": "stone"
+   "color": "stone",
+   "mesh": "-"
   },
   {
    "name": "Fountain_Pillar",
@@ -303,7 +307,20 @@
     120,
     260
    ],
-   "color": "stone"
+   "color": "stone",
+   "mesh": "fountain",
+   "mesh_box": {
+    "c": [
+     0,
+     0
+    ],
+    "z": 0,
+    "s": [
+     500,
+     500,
+     260
+    ]
+   }
   },
   {
    "name": "Kiosk",
@@ -318,7 +335,8 @@
     220,
     280
    ],
-   "color": "prop"
+   "color": "prop",
+   "mesh": "kiosk"
   },
   {
    "name": "Billboard_Plaza_A",
@@ -333,7 +351,8 @@
     400,
     300
    ],
-   "color": "prop"
+   "color": "prop",
+   "mesh": "billboard"
   },
   {
    "name": "Billboard_Plaza_B",
@@ -348,7 +367,8 @@
     40,
     300
    ],
-   "color": "prop"
+   "color": "prop",
+   "mesh": "billboard"
   },
   {
    "name": "Bench_0",
@@ -363,7 +383,20 @@
     50,
     45
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "bench",
+   "mesh_box": {
+    "c": [
+     -380,
+     -380
+    ],
+    "z": 0,
+    "s": [
+     160,
+     60,
+     85
+    ]
+   }
   },
   {
    "name": "Bench_1",
@@ -378,7 +411,20 @@
     50,
     45
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "bench",
+   "mesh_box": {
+    "c": [
+     420,
+     -150
+    ],
+    "z": 0,
+    "s": [
+     160,
+     60,
+     85
+    ]
+   }
   },
   {
    "name": "Bench_2",
@@ -393,7 +439,20 @@
     50,
     45
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "bench",
+   "mesh_box": {
+    "c": [
+     -150,
+     420
+    ],
+    "z": 0,
+    "s": [
+     160,
+     60,
+     85
+    ]
+   }
   },
   {
    "name": "Vending_Plaza_0",
@@ -408,7 +467,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Plaza_1",
@@ -423,7 +483,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Plaza_2",
@@ -438,7 +499,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Plaza_3",
@@ -453,7 +515,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Plaza_4",
@@ -468,7 +531,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Plaza_5",
@@ -483,7 +547,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Market_Shop_1",
@@ -498,7 +563,8 @@
     700,
     450
    ],
-   "color": "building"
+   "color": "building",
+   "mesh": "shop"
   },
   {
    "name": "Market_Shop_1_Awning",
@@ -528,7 +594,8 @@
     900,
     500
    ],
-   "color": "building"
+   "color": "building",
+   "mesh": "shop"
   },
   {
    "name": "Market_Shop_2_Awning",
@@ -558,7 +625,8 @@
     900,
     600
    ],
-   "color": "building"
+   "color": "building",
+   "mesh": "store"
   },
   {
    "name": "Market_Shop_3_Awning",
@@ -588,7 +656,8 @@
     600,
     420
    ],
-   "color": "building"
+   "color": "building",
+   "mesh": "store"
   },
   {
    "name": "Market_Shop_4_Awning",
@@ -612,16 +681,77 @@
     1950,
     -1700
    ],
-   "z": 0,
+   "z": 280,
    "s": [
     600,
     500,
-    300
+    20
    ],
    "color": "terrace",
    "tags": [
     "Buildable"
-   ]
+   ],
+   "deck": true
+  },
+  {
+   "name": "Market_Terrace_Post_0",
+   "zone": "Market",
+   "c": [
+    1665,
+    -1935
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "terrace"
+  },
+  {
+   "name": "Market_Terrace_Post_1",
+   "zone": "Market",
+   "c": [
+    2235,
+    -1935
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "terrace"
+  },
+  {
+   "name": "Market_Terrace_Post_2",
+   "zone": "Market",
+   "c": [
+    1665,
+    -1465
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "terrace"
+  },
+  {
+   "name": "Market_Terrace_Post_3",
+   "zone": "Market",
+   "c": [
+    2235,
+    -1465
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "terrace"
   },
   {
    "name": "Market_Terrace_Stairs_01",
@@ -801,7 +931,8 @@
     120,
     120
    ],
-   "color": "crate"
+   "color": "crate",
+   "mesh": "crate"
   },
   {
    "name": "Market_Stall_0",
@@ -816,7 +947,20 @@
     140,
     110
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "stall",
+   "mesh_box": {
+    "c": [
+     700,
+     -2000
+    ],
+    "z": 0,
+    "s": [
+     260,
+     180,
+     235
+    ]
+   }
   },
   {
    "name": "Market_Stall_0_Awning",
@@ -831,7 +975,8 @@
     180,
     15
    ],
-   "color": "awning"
+   "color": "awning",
+   "mesh": "-"
   },
   {
    "name": "Market_Stall_1",
@@ -846,7 +991,20 @@
     140,
     110
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "stall",
+   "mesh_box": {
+    "c": [
+     1500,
+     -2850
+    ],
+    "z": 0,
+    "s": [
+     260,
+     180,
+     235
+    ]
+   }
   },
   {
    "name": "Market_Stall_1_Awning",
@@ -861,7 +1019,8 @@
     180,
     15
    ],
-   "color": "awning"
+   "color": "awning",
+   "mesh": "-"
   },
   {
    "name": "Market_Stall_2",
@@ -876,7 +1035,20 @@
     140,
     110
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "stall",
+   "mesh_box": {
+    "c": [
+     1650,
+     -700
+    ],
+    "z": 0,
+    "s": [
+     260,
+     180,
+     235
+    ]
+   }
   },
   {
    "name": "Market_Stall_2_Awning",
@@ -891,7 +1063,8 @@
     180,
     15
    ],
-   "color": "awning"
+   "color": "awning",
+   "mesh": "-"
   },
   {
    "name": "Market_Stall_3",
@@ -906,7 +1079,20 @@
     140,
     110
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "stall",
+   "mesh_box": {
+    "c": [
+     2300,
+     -650
+    ],
+    "z": 0,
+    "s": [
+     260,
+     180,
+     235
+    ]
+   }
   },
   {
    "name": "Market_Stall_3_Awning",
@@ -921,7 +1107,8 @@
     180,
     15
    ],
-   "color": "awning"
+   "color": "awning",
+   "mesh": "-"
   },
   {
    "name": "Market_Stall_4",
@@ -936,7 +1123,20 @@
     140,
     110
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "stall",
+   "mesh_box": {
+    "c": [
+     900,
+     -650
+    ],
+    "z": 0,
+    "s": [
+     260,
+     180,
+     235
+    ]
+   }
   },
   {
    "name": "Market_Stall_4_Awning",
@@ -951,7 +1151,8 @@
     180,
     15
    ],
-   "color": "awning"
+   "color": "awning",
+   "mesh": "-"
   },
   {
    "name": "Vending_Market_0",
@@ -966,7 +1167,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Market_1",
@@ -981,7 +1183,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Market_2",
@@ -996,7 +1199,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Market_3",
@@ -1011,7 +1215,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Vending_Market_4",
@@ -1026,7 +1231,8 @@
     100,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   },
   {
    "name": "Market_Truck",
@@ -1041,7 +1247,8 @@
     600,
     300
    ],
-   "color": "truck"
+   "color": "truck",
+   "mesh": "truck"
   },
   {
    "name": "Constr_Scaffold_L1",
@@ -1143,16 +1350,77 @@
     1700,
     2450
    ],
-   "z": 0,
+   "z": 280,
    "s": [
     400,
     400,
-    300
+    20
    ],
    "color": "scaffold",
    "tags": [
     "Buildable"
-   ]
+   ],
+   "deck": true
+  },
+  {
+   "name": "Constr_Scaffold_L2_Post_0",
+   "zone": "Construction",
+   "c": [
+    1515,
+    2265
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "scaffold"
+  },
+  {
+   "name": "Constr_Scaffold_L2_Post_1",
+   "zone": "Construction",
+   "c": [
+    1885,
+    2265
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "scaffold"
+  },
+  {
+   "name": "Constr_Scaffold_L2_Post_2",
+   "zone": "Construction",
+   "c": [
+    1515,
+    2635
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "scaffold"
+  },
+  {
+   "name": "Constr_Scaffold_L2_Post_3",
+   "zone": "Construction",
+   "c": [
+    1885,
+    2635
+   ],
+   "z": 0,
+   "s": [
+    30,
+    30,
+    280
+   ],
+   "color": "scaffold"
   },
   {
    "name": "Constr_Scaffold_L2_Stairs_01",
@@ -1332,7 +1600,20 @@
     180,
     120
    ],
-   "color": "pipe"
+   "color": "pipe",
+   "mesh": "pipes",
+   "mesh_box": {
+    "c": [
+     800,
+     1200
+    ],
+    "z": 0,
+    "s": [
+     400,
+     180,
+     180
+    ]
+   }
   },
   {
    "name": "Constr_Pipes_0_Top",
@@ -1347,7 +1628,8 @@
     100,
     60
    ],
-   "color": "pipe"
+   "color": "pipe",
+   "mesh": "-"
   },
   {
    "name": "Constr_Pipes_1",
@@ -1362,7 +1644,20 @@
     180,
     120
    ],
-   "color": "pipe"
+   "color": "pipe",
+   "mesh": "pipes",
+   "mesh_box": {
+    "c": [
+     1200,
+     800
+    ],
+    "z": 0,
+    "s": [
+     400,
+     180,
+     180
+    ]
+   }
   },
   {
    "name": "Constr_Pipes_1_Top",
@@ -1377,7 +1672,8 @@
     100,
     60
    ],
-   "color": "pipe"
+   "color": "pipe",
+   "mesh": "-"
   },
   {
    "name": "Constr_Pipes_2",
@@ -1392,7 +1688,20 @@
     180,
     120
    ],
-   "color": "pipe"
+   "color": "pipe",
+   "mesh": "pipes",
+   "mesh_box": {
+    "c": [
+     2200,
+     2900
+    ],
+    "z": 0,
+    "s": [
+     400,
+     180,
+     180
+    ]
+   }
   },
   {
    "name": "Constr_Pipes_2_Top",
@@ -1407,7 +1716,8 @@
     100,
     60
    ],
-   "color": "pipe"
+   "color": "pipe",
+   "mesh": "-"
   },
   {
    "name": "Constr_Sand_0",
@@ -1440,7 +1750,7 @@
    "color": "sand"
   },
   {
-   "name": "Constr_Container",
+   "name": "Constr_OpenContainer_Floor",
    "zone": "Construction",
    "c": [
     2500,
@@ -1450,9 +1760,100 @@
    "s": [
     600,
     250,
-    260
+    10
    ],
-   "color": "container"
+   "color": "container_open",
+   "interior": true
+  },
+  {
+   "name": "Constr_OpenContainer_Roof",
+   "zone": "Construction",
+   "c": [
+    2500,
+    1300
+   ],
+   "z": 250,
+   "s": [
+    600,
+    250,
+    10
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Constr_OpenContainer_Wall+x",
+   "zone": "Construction",
+   "c": [
+    2795,
+    1300
+   ],
+   "z": 0,
+   "s": [
+    10,
+    250,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Constr_OpenContainer_Wall+y",
+   "zone": "Construction",
+   "c": [
+    2500,
+    1420
+   ],
+   "z": 0,
+   "s": [
+    600,
+    10,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Constr_OpenContainer_Wall-y",
+   "zone": "Construction",
+   "c": [
+    2500,
+    1180
+   ],
+   "z": 0,
+   "s": [
+    600,
+    10,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Constr_OpenContainer_DoorA",
+   "zone": "Construction",
+   "c": [
+    2262,
+    1165
+   ],
+   "z": 0,
+   "s": [
+    125,
+    10,
+    240
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Constr_OpenContainer_DoorB",
+   "zone": "Construction",
+   "c": [
+    2262,
+    1435
+   ],
+   "z": 0,
+   "s": [
+    125,
+    10,
+    240
+   ],
+   "color": "container_open"
   },
   {
    "name": "Constr_Mixer",
@@ -1467,25 +1868,117 @@
     220,
     280
    ],
-   "color": "truck"
+   "color": "truck",
+   "mesh": "mixer"
   },
   {
-   "name": "Constr_Cabin",
+   "name": "Constr_Cabin_Floor",
    "zone": "Construction",
    "c": [
-    2900,
-    2900
+    2850,
+    2850
    ],
    "z": 0,
    "s": [
     300,
     300,
-    280
+    10
+   ],
+   "color": "building",
+   "interior": true
+  },
+  {
+   "name": "Constr_Cabin_Roof",
+   "zone": "Construction",
+   "c": [
+    2850,
+    2850
+   ],
+   "z": 270,
+   "s": [
+    300,
+    300,
+    10
    ],
    "color": "building"
   },
   {
-   "name": "Yard_Container_00",
+   "name": "Constr_Cabin_Wall+x",
+   "zone": "Construction",
+   "c": [
+    2995,
+    2850
+   ],
+   "z": 0,
+   "s": [
+    10,
+    300,
+    270
+   ],
+   "color": "building"
+  },
+  {
+   "name": "Constr_Cabin_Wall-x",
+   "zone": "Construction",
+   "c": [
+    2705,
+    2850
+   ],
+   "z": 0,
+   "s": [
+    10,
+    300,
+    270
+   ],
+   "color": "building"
+  },
+  {
+   "name": "Constr_Cabin_Wall+y",
+   "zone": "Construction",
+   "c": [
+    2850,
+    2995
+   ],
+   "z": 0,
+   "s": [
+    300,
+    10,
+    270
+   ],
+   "color": "building"
+  },
+  {
+   "name": "Constr_Cabin_Wall-yA",
+   "zone": "Construction",
+   "c": [
+    2740,
+    2705
+   ],
+   "z": 0,
+   "s": [
+    80,
+    10,
+    270
+   ],
+   "color": "building"
+  },
+  {
+   "name": "Constr_Cabin_Wall-yB",
+   "zone": "Construction",
+   "c": [
+    2960,
+    2705
+   ],
+   "z": 0,
+   "s": [
+    80,
+    10,
+    270
+   ],
+   "color": "building"
+  },
+  {
+   "name": "Yard_OpenContainer_00_Floor",
    "zone": "Yard",
    "c": [
     -900,
@@ -1495,9 +1988,100 @@
    "s": [
     250,
     600,
-    260
+    10
    ],
-   "color": "container"
+   "color": "container_open",
+   "interior": true
+  },
+  {
+   "name": "Yard_OpenContainer_00_Roof",
+   "zone": "Yard",
+   "c": [
+    -900,
+    -800
+   ],
+   "z": 250,
+   "s": [
+    250,
+    600,
+    10
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_00_Wall+x",
+   "zone": "Yard",
+   "c": [
+    -780,
+    -800
+   ],
+   "z": 0,
+   "s": [
+    10,
+    600,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_00_Wall-x",
+   "zone": "Yard",
+   "c": [
+    -1020,
+    -800
+   ],
+   "z": 0,
+   "s": [
+    10,
+    600,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_00_Wall-y",
+   "zone": "Yard",
+   "c": [
+    -900,
+    -1095
+   ],
+   "z": 0,
+   "s": [
+    250,
+    10,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_00_DoorA",
+   "zone": "Yard",
+   "c": [
+    -1035,
+    -562
+   ],
+   "z": 0,
+   "s": [
+    10,
+    125,
+    240
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_00_DoorB",
+   "zone": "Yard",
+   "c": [
+    -765,
+    -562
+   ],
+   "z": 0,
+   "s": [
+    10,
+    125,
+    240
+   ],
+   "color": "container_open"
   },
   {
    "name": "Yard_Container_01",
@@ -1512,7 +2096,8 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
    "name": "Yard_Container_02",
@@ -1527,7 +2112,8 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
    "name": "Yard_Container_03",
@@ -1542,7 +2128,8 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
    "name": "Yard_Container_04",
@@ -1557,10 +2144,11 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
-   "name": "Yard_Container_05",
+   "name": "Yard_OpenContainer_05_Floor",
    "zone": "Yard",
    "c": [
     -1600,
@@ -1570,9 +2158,100 @@
    "s": [
     250,
     600,
-    260
+    10
    ],
-   "color": "container"
+   "color": "container_open",
+   "interior": true
+  },
+  {
+   "name": "Yard_OpenContainer_05_Roof",
+   "zone": "Yard",
+   "c": [
+    -1600,
+    -2700
+   ],
+   "z": 250,
+   "s": [
+    250,
+    600,
+    10
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_05_Wall+x",
+   "zone": "Yard",
+   "c": [
+    -1480,
+    -2700
+   ],
+   "z": 0,
+   "s": [
+    10,
+    600,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_05_Wall-x",
+   "zone": "Yard",
+   "c": [
+    -1720,
+    -2700
+   ],
+   "z": 0,
+   "s": [
+    10,
+    600,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_05_Wall-y",
+   "zone": "Yard",
+   "c": [
+    -1600,
+    -2995
+   ],
+   "z": 0,
+   "s": [
+    250,
+    10,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_05_DoorA",
+   "zone": "Yard",
+   "c": [
+    -1735,
+    -2462
+   ],
+   "z": 0,
+   "s": [
+    10,
+    125,
+    240
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_05_DoorB",
+   "zone": "Yard",
+   "c": [
+    -1465,
+    -2462
+   ],
+   "z": 0,
+   "s": [
+    10,
+    125,
+    240
+   ],
+   "color": "container_open"
   },
   {
    "name": "Yard_Container_06",
@@ -1587,10 +2266,11 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
-   "name": "Yard_Container_07",
+   "name": "Yard_OpenContainer_07_Floor",
    "zone": "Yard",
    "c": [
     -2400,
@@ -1600,9 +2280,100 @@
    "s": [
     250,
     600,
-    260
+    10
    ],
-   "color": "container"
+   "color": "container_open",
+   "interior": true
+  },
+  {
+   "name": "Yard_OpenContainer_07_Roof",
+   "zone": "Yard",
+   "c": [
+    -2400,
+    -1500
+   ],
+   "z": 250,
+   "s": [
+    250,
+    600,
+    10
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_07_Wall+x",
+   "zone": "Yard",
+   "c": [
+    -2280,
+    -1500
+   ],
+   "z": 0,
+   "s": [
+    10,
+    600,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_07_Wall-x",
+   "zone": "Yard",
+   "c": [
+    -2520,
+    -1500
+   ],
+   "z": 0,
+   "s": [
+    10,
+    600,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_07_Wall-y",
+   "zone": "Yard",
+   "c": [
+    -2400,
+    -1795
+   ],
+   "z": 0,
+   "s": [
+    250,
+    10,
+    250
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_07_DoorA",
+   "zone": "Yard",
+   "c": [
+    -2535,
+    -1262
+   ],
+   "z": 0,
+   "s": [
+    10,
+    125,
+    240
+   ],
+   "color": "container_open"
+  },
+  {
+   "name": "Yard_OpenContainer_07_DoorB",
+   "zone": "Yard",
+   "c": [
+    -2265,
+    -1262
+   ],
+   "z": 0,
+   "s": [
+    10,
+    125,
+    240
+   ],
+   "color": "container_open"
   },
   {
    "name": "Yard_Container_08",
@@ -1617,7 +2388,8 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
    "name": "Yard_Container_09",
@@ -1632,7 +2404,8 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
    "name": "Yard_Container_Stack",
@@ -1647,7 +2420,8 @@
     600,
     260
    ],
-   "color": "container"
+   "color": "container",
+   "mesh": "container"
   },
   {
    "name": "Yard_Deck",
@@ -1815,7 +2589,8 @@
     120,
     100
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "pallets"
   },
   {
    "name": "Yard_Pallets_1",
@@ -1830,7 +2605,8 @@
     120,
     100
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "pallets"
   },
   {
    "name": "Yard_Pallets_2",
@@ -1845,7 +2621,8 @@
     120,
     100
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "pallets"
   },
   {
    "name": "Yard_Pallets_3",
@@ -1860,7 +2637,8 @@
     120,
     100
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "pallets"
   },
   {
    "name": "Yard_Pallets_4",
@@ -1875,7 +2653,8 @@
     120,
     100
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "pallets"
   },
   {
    "name": "Yard_Forklift_0",
@@ -1890,7 +2669,8 @@
     120,
     220
    ],
-   "color": "truck"
+   "color": "truck",
+   "mesh": "forklift"
   },
   {
    "name": "Yard_Forklift_1",
@@ -1905,7 +2685,8 @@
     120,
     220
    ],
-   "color": "truck"
+   "color": "truck",
+   "mesh": "forklift"
   },
   {
    "name": "Park_Hill_0",
@@ -1974,7 +2755,20 @@
     50,
     320
    ],
-   "color": "trunk"
+   "color": "trunk",
+   "mesh": "tree",
+   "mesh_box": {
+    "c": [
+     -2200,
+     2200
+    ],
+    "z": 120,
+    "s": [
+     380,
+     380,
+     520
+    ]
+   }
   },
   {
    "name": "Park_Hill_Tree_Canopy",
@@ -1989,7 +2783,8 @@
     380,
     200
    ],
-   "color": "leaves"
+   "color": "leaves",
+   "mesh": "-"
   },
   {
    "name": "Park_Hedge_0",
@@ -2124,7 +2919,20 @@
     50,
     300
    ],
-   "color": "trunk"
+   "color": "trunk",
+   "mesh": "tree",
+   "mesh_box": {
+    "c": [
+     -900,
+     1250
+    ],
+    "z": 0,
+    "s": [
+     320,
+     320,
+     520
+    ]
+   }
   },
   {
    "name": "Park_Tree_0_Canopy",
@@ -2139,7 +2947,8 @@
     320,
     220
    ],
-   "color": "leaves"
+   "color": "leaves",
+   "mesh": "-"
   },
   {
    "name": "Park_Tree_1_Trunk",
@@ -2154,7 +2963,20 @@
     50,
     300
    ],
-   "color": "trunk"
+   "color": "trunk",
+   "mesh": "tree",
+   "mesh_box": {
+    "c": [
+     -1700,
+     900
+    ],
+    "z": 0,
+    "s": [
+     320,
+     320,
+     520
+    ]
+   }
   },
   {
    "name": "Park_Tree_1_Canopy",
@@ -2169,7 +2991,8 @@
     320,
     220
    ],
-   "color": "leaves"
+   "color": "leaves",
+   "mesh": "-"
   },
   {
    "name": "Park_Tree_2_Trunk",
@@ -2184,7 +3007,20 @@
     50,
     300
    ],
-   "color": "trunk"
+   "color": "trunk",
+   "mesh": "tree",
+   "mesh_box": {
+    "c": [
+     -2900,
+     1500
+    ],
+    "z": 0,
+    "s": [
+     320,
+     320,
+     520
+    ]
+   }
   },
   {
    "name": "Park_Tree_2_Canopy",
@@ -2199,7 +3035,8 @@
     320,
     220
    ],
-   "color": "leaves"
+   "color": "leaves",
+   "mesh": "-"
   },
   {
    "name": "Park_Tree_3_Trunk",
@@ -2214,7 +3051,20 @@
     50,
     300
    ],
-   "color": "trunk"
+   "color": "trunk",
+   "mesh": "tree",
+   "mesh_box": {
+    "c": [
+     -1600,
+     2900
+    ],
+    "z": 0,
+    "s": [
+     320,
+     320,
+     520
+    ]
+   }
   },
   {
    "name": "Park_Tree_3_Canopy",
@@ -2229,7 +3079,8 @@
     320,
     220
    ],
-   "color": "leaves"
+   "color": "leaves",
+   "mesh": "-"
   },
   {
    "name": "Park_Tree_4_Trunk",
@@ -2244,7 +3095,20 @@
     50,
     300
    ],
-   "color": "trunk"
+   "color": "trunk",
+   "mesh": "tree",
+   "mesh_box": {
+    "c": [
+     -600,
+     2900
+    ],
+    "z": 0,
+    "s": [
+     320,
+     320,
+     520
+    ]
+   }
   },
   {
    "name": "Park_Tree_4_Canopy",
@@ -2259,7 +3123,8 @@
     320,
     220
    ],
-   "color": "leaves"
+   "color": "leaves",
+   "mesh": "-"
   },
   {
    "name": "Park_Tree_5_Trunk",
@@ -2274,7 +3139,20 @@
     50,
     300
    ],
-   "color": "trunk"
+   "color": "trunk",
+   "mesh": "tree",
+   "mesh_box": {
+    "c": [
+     -2900,
+     2900
+    ],
+    "z": 0,
+    "s": [
+     320,
+     320,
+     520
+    ]
+   }
   },
   {
    "name": "Park_Tree_5_Canopy",
@@ -2289,7 +3167,8 @@
     320,
     220
    ],
-   "color": "leaves"
+   "color": "leaves",
+   "mesh": "-"
   },
   {
    "name": "Park_Gazebo_Post_0",
@@ -2304,7 +3183,8 @@
     30,
     260
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "-"
   },
   {
    "name": "Park_Gazebo_Post_1",
@@ -2319,7 +3199,8 @@
     30,
     260
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "-"
   },
   {
    "name": "Park_Gazebo_Post_2",
@@ -2334,7 +3215,8 @@
     30,
     260
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "-"
   },
   {
    "name": "Park_Gazebo_Post_3",
@@ -2349,7 +3231,8 @@
     30,
     260
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "-"
   },
   {
    "name": "Park_Gazebo_Roof",
@@ -2364,7 +3247,20 @@
     460,
     40
    ],
-   "color": "roof"
+   "color": "roof",
+   "mesh": "gazebo",
+   "mesh_box": {
+    "c": [
+     -1000,
+     2200
+    ],
+    "z": 0,
+    "s": [
+     460,
+     460,
+     300
+    ]
+   }
   },
   {
    "name": "Park_Gazebo_Floor",
@@ -2397,7 +3293,20 @@
     50,
     45
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "bench",
+   "mesh_box": {
+    "c": [
+     -700,
+     1600
+    ],
+    "z": 0,
+    "s": [
+     160,
+     60,
+     85
+    ]
+   }
   },
   {
    "name": "Park_Bench_1",
@@ -2412,7 +3321,20 @@
     50,
     45
    ],
-   "color": "wood"
+   "color": "wood",
+   "mesh": "bench",
+   "mesh_box": {
+    "c": [
+     -2000,
+     1300
+    ],
+    "z": 0,
+    "s": [
+     160,
+     60,
+     85
+    ]
+   }
   },
   {
    "name": "Vending_Park_0",
@@ -2427,7 +3349,8 @@
     90,
     190
    ],
-   "color": "vending"
+   "color": "vending",
+   "mesh": "vending"
   }
  ],
  "player_starts": [
@@ -2583,6 +3506,11 @@
    0.5,
    0.25,
    0.2
+  ],
+  "container_open": [
+   0.2,
+   0.5,
+   0.6
   ]
  }
 }

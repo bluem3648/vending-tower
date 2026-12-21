@@ -53,6 +53,51 @@ def platform(name, zone, c, s, top, color, base=0):
     return B(name, zone, c, base, (s[0], s[1], top - base), color, buildable=True)
 
 
+def deck(name, zone, c, s, top, color, thick=20, post=30):
+    """Walkable deck on corner posts: the space under it is a hiding spot (top - thick high)."""
+    d = B(name, zone, c, top - thick, (s[0], s[1], thick), color, buildable=True)
+    d["deck"] = True
+    for i, (fx, fy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        B("%s_Post_%d" % (name, i), zone, (c[0] + fx * (s[0] - post) / 2, c[1] + fy * (s[1] - post) / 2), 0,
+          (post, post, top - thick), color)
+    return d
+
+
+def hollow(name, zone, c, s, open_side, color, doors=True, t=10, gap=140):   # gap: capsule radius 42 needs > 84
+    """Box you can walk into: floor, roof and walls, one side open.
+    doors=True: the open end has two door leaves swung back against the side walls (shipping container).
+    doors=False: the open side is a wall with a door gap (site cabin)."""
+    cx, cy = c
+    sx, sy, sz = s
+    B(name + "_Floor", zone, c, 0, (sx, sy, t), color)["interior"] = True
+    B(name + "_Roof", zone, c, sz - t, (sx, sy, t), color)
+    walls = {"+x": ((cx + sx / 2 - t / 2, cy), (t, sy)), "-x": ((cx - sx / 2 + t / 2, cy), (t, sy)),
+             "+y": ((cx, cy + sy / 2 - t / 2), (sx, t)), "-y": ((cx, cy - sy / 2 + t / 2), (sx, t))}
+    for side, (wc, ws) in walls.items():
+        if side != open_side:
+            B("%s_Wall%s" % (name, side), zone, wc, 0, (ws[0], ws[1], sz - t), color)
+        elif not doors:                                  # wall with a centred door gap
+            along = 0 if side[1] == "y" else 1
+            full = ws[along]
+            part = (full - gap) / 2
+            for k, sgn in (("A", -1), ("B", 1)):
+                off = sgn * (gap / 2 + part / 2)
+                pc = (wc[0] + off, wc[1]) if along == 0 else (wc[0], wc[1] + off)
+                psz = (part, ws[1]) if along == 0 else (ws[0], part)
+                B("%s_Wall%s%s" % (name, side, k), zone, pc, 0, (psz[0], psz[1], sz - t), color)
+    if doors:                                            # leaves folded back along the outside of the side walls
+        leaf = (sy if open_side[1] == "x" else sx) / 2
+        sgn = 1 if open_side[0] == "+" else -1
+        for k, side in (("A", -1), ("B", 1)):
+            if open_side[1] == "y":
+                lc = (cx + side * (sx / 2 + t), cy + sgn * (sy / 2 - leaf / 2))
+                ls = (t, leaf)
+            else:
+                lc = (cx + sgn * (sx / 2 - leaf / 2), cy + side * (sy / 2 + t))
+                ls = (leaf, t)
+            B("%s_Door%s" % (name, k), zone, lc, 0, (ls[0], ls[1], sz - 2 * t), color)
+
+
 # ------------------------------------------------------------------ ground and bounds
 B("Floor_Main", "Ground", (0, 0), -20, (2 * HALF + 400, 2 * HALF + 400, 20), "road", buildable=True)
 for n, c, s in (("N", (HALF + 100, 0), (200, 2 * HALF + 400, 700)), ("S", (-HALF - 100, 0), (200, 2 * HALF + 400, 700)),
@@ -85,7 +130,7 @@ for name, c, s in (("Shop_1", (1050, -1150), (700, 700, 450)), ("Shop_2", (1050,
     # awning over the shop front facing the alley (overhead, walk under)
     B("Market_%s_Awning" % name, Z, (c[0], c[1] + s[1] / 2 + 100), 250, (s[0] - 100, 200, 20), "awning")
 # terrace (3m) with stairs; open underneath? no: solid, the shade is the awning row beside it
-t = platform("Market_Terrace", Z, (1950, -1700), (600, 500), 300, "terrace")
+t = deck("Market_Terrace", Z, (1950, -1700), (600, 500), 300, "terrace")   # shade underneath
 stairs_to("Market_Terrace_Stairs", Z, (1950 - 300, -1720), (1, 0), 160, 0, 300)   # climbs +X onto the west edge
 B("Market_Terrace_Rail_N", Z, (2240, -1700), 300, (20, 500, 100), "rail")
 B("Market_Terrace_Crates", Z, (2100, -1850), 300, (120, 120, 120), "crate")           # cover on top
@@ -100,7 +145,7 @@ B("Market_Truck", Z, (2850, -1700), 0, (250, 600, 300), "truck")
 Z = "Construction"
 platform("Constr_Scaffold_L1", Z, (1500, 2000), (800, 500), 150, "scaffold")
 stairs_to("Constr_Scaffold_L1_Stairs", Z, (1500 - 400, 1850), (1, 0), 160, 0, 150)
-platform("Constr_Scaffold_L2", Z, (1700, 2450), (400, 400), 300, "scaffold")
+deck("Constr_Scaffold_L2", Z, (1700, 2450), (400, 400), 300, "scaffold")
 stairs_to("Constr_Scaffold_L2_Stairs", Z, (1600, 2250), (0, 1), 160, 150, 300)        # from L1 north side up to L2
 B("Constr_Scaffold_L2_Rail", Z, (1900, 2450), 300, (20, 400, 100), "rail")
 for i, (c, s) in enumerate((((2500, 900), (800, 40, 260)), ((2900, 1300), (40, 800, 260)), ((2500, 1700), (500, 40, 260)),
@@ -111,17 +156,22 @@ for i, c in enumerate(((800, 1200), (1200, 800), (2200, 2900))):
     B("Constr_Pipes_%d_Top" % i, Z, c, 120, (400, 100, 60), "pipe")
 for i, c in enumerate(((2400, 2100), (800, 2300))):
     B("Constr_Sand_%d" % i, Z, c, 0, (300, 300, 70), "sand")
-B("Constr_Container", Z, (2500, 1300), 0, (600, 250, 260), "container")
+hollow("Constr_OpenContainer", Z, (2500, 1300), (600, 250, 260), "-x", "container_open")
 B("Constr_Mixer", Z, (1300, 2900), 0, (500, 220, 280), "truck")
-B("Constr_Cabin", Z, (2900, 2900), 0, (300, 300, 280), "building")
+hollow("Constr_Cabin", Z, (2850, 2850), (300, 300, 280), "-y", "building", doors=False)
 
 # ------------------------------------------------------------------ yard (-X, -Y)
 Z = "Yard"
+OPEN = {(-900, -800): "+y", (-1600, -2700): "+y", (-2400, -1500): "+y"}   # walk-in containers, doors open
 rows = [(-900, (-800, -1600, -2400)), (-1600, (-900, -1700, -2700)), (-2400, (-800, -1500)), (-2900, (-2200, -2900))]
 k = 0
 for x, ys in rows:
     for y in ys:
-        B("Yard_Container_%02d" % k, Z, (x, y), 0, (250, 600, 260), "container"); k += 1
+        if (x, y) in OPEN:
+            hollow("Yard_OpenContainer_%02d" % k, Z, (x, y), (250, 600, 260), OPEN[(x, y)], "container_open")
+        else:
+            B("Yard_Container_%02d" % k, Z, (x, y), 0, (250, 600, 260), "container")
+        k += 1
 # stacked pair (high, not reachable: not Buildable)
 B("Yard_Container_Stack", Z, (-1600, -1700), 260, (250, 600, 260), "container")
 # container deck: two containers side by side with a walkable top, stairs from the south
@@ -167,8 +217,44 @@ colors = {
     "stairs": [0.95, 0.85, 0.20], "rail": [0.35, 0.35, 0.38], "crate": [0.60, 0.42, 0.25], "truck": [0.25, 0.45, 0.75],
     "scaffold": [0.80, 0.55, 0.15], "concrete": [0.62, 0.62, 0.60], "pipe": [0.45, 0.50, 0.55], "sand": [0.85, 0.75, 0.50],
     "container": [0.20, 0.50, 0.60], "trunk": [0.40, 0.28, 0.18], "leaves": [0.18, 0.45, 0.20], "hedge": [0.15, 0.40, 0.18],
-    "roof": [0.50, 0.25, 0.20],
+    "roof": [0.50, 0.25, 0.20], "container_open": [0.20, 0.50, 0.60],
 }
+
+# ------------------------------------------------------------------ dressing
+# "mesh": the prop model that replaces this box's look (Art/Source/Arena/Props, SM_VT_Prop_<key>).
+# "mesh_box": where the model goes when it should cover more than the box itself (c, z, s).
+# "mesh": "-" means the box keeps only its collision: a neighbouring model already shows it.
+# Boxes without "mesh" are drawn as textured surfaces (colour -> Poly Haven texture in build_arena_art.py).
+# Collision always stays the box: the walk check above and in-game movement don't change.
+import re
+RULES = [(r"Market_Shop_[12]$", "shop"), (r"Market_Shop_[34]$", "store"), (r"Market_Stall_\d$", "stall"),
+         (r"Market_Stall_\d_Awning$", "-"), (r"Vending_", "vending"), (r"Market_Truck$", "truck"),
+         (r"Constr_Mixer$", "mixer"), (r"Yard_Forklift_", "forklift"), (r"Market_Terrace_Crates$", "crate"),
+         (r"Yard_Pallets_", "pallets"), (r"Constr_Pipes_\d$", "pipes"), (r"Constr_Pipes_\d_Top$", "-"),
+         (r"(Constr_Container|Yard_Container_)", "container"), (r"Constr_Cabin$", "cabin"), (r"Kiosk$", "kiosk"),
+         (r"Billboard_", "billboard"), (r"(^Bench_|Park_Bench_)", "bench"), (r"Fountain_Rim_", "-"),
+         (r"Fountain_Pillar$", "fountain"), (r"Tree_\d_Canopy$|Hill_Tree_Canopy$", "-"),
+         (r"Tree_\d_Trunk$|Hill_Tree_Trunk$", "tree"), (r"Gazebo_Post_", "-"), (r"Gazebo_Roof$", "gazebo")]
+by_name = {b["name"]: b for b in boxes}
+for b in boxes:
+    for pat, key in RULES:
+        if re.search(pat, b["name"]):
+            b["mesh"] = key
+            break
+    if b.get("mesh") == "stall":
+        aw = by_name[b["name"] + "_Awning"]
+        b["mesh_box"] = {"c": b["c"], "z": 0, "s": [aw["s"][0], aw["s"][1], aw["z"] + aw["s"][2]]}
+    elif b.get("mesh") == "pipes":
+        b["mesh_box"] = {"c": b["c"], "z": 0, "s": [b["s"][0], b["s"][1], 180]}
+    elif b.get("mesh") == "fountain":
+        b["mesh_box"] = {"c": b["c"], "z": 0, "s": [500, 500, 260]}
+    elif b.get("mesh") == "tree":
+        cn = by_name[b["name"].replace("Trunk", "Canopy")]
+        b["mesh_box"] = {"c": b["c"], "z": b["z"], "s": [cn["s"][0], cn["s"][1], cn["z"] + cn["s"][2] - b["z"]]}
+    elif b.get("mesh") == "gazebo":
+        b["mesh_box"] = {"c": b["c"], "z": 0, "s": [460, 460, 300]}
+    elif b.get("mesh") == "bench":
+        b["mesh_box"] = {"c": b["c"], "z": 0, "s": [b["s"][0], b["s"][1] + 10, 85]}
 
 # ------------------------------------------------------------------ walk check (20cm grid)
 CELL, STEP, OVERHEAD, BODY = 20, 45, 200, 2   # 20cm grid (finer than a 40cm stair step); BODY: 40cm clearance
@@ -182,7 +268,7 @@ for i in range(N):
         x, y = cell_xy(i, j)
         h = 0
         for b in solid:
-            if b["z"] >= OVERHEAD:           # awnings, canopies, roofs: walk under them
+            if b["z"] >= OVERHEAD and not b.get("deck"):   # awnings, canopies, roofs: walk under them (decks count as solid: their top is checked)
                 continue
             if abs(x - b["c"][0]) <= b["s"][0] / 2 and abs(y - b["c"][1]) <= b["s"][1] / 2:   # <=: step edges fall on cell centres
                 h = max(h, b["z"] + b["s"][2])
@@ -218,6 +304,10 @@ for b in boxes:
              if abs(cell_xy(i, j)[0] - b["c"][0]) < b["s"][0] / 2 and abs(cell_xy(i, j)[1] - b["c"][1]) < b["s"][1] / 2)
     if not ok:
         problems.append("Buildable not reachable: " + b["name"])
+for b in boxes:
+    if b.get("interior") and to_cell(*b["c"]) not in seen:
+        problems.append("can not walk into " + b["name"][:-len("_Floor")])
+inside = sum(1 for b in boxes if b.get("interior"))
 reach_pct = 100 * len(seen) / (N * N)
 
 L = {"_doc": __doc__.strip().splitlines()[0] + " Generated by gen_arena.py; edit that, not this file.",
@@ -228,6 +318,7 @@ for b in boxes:
     zones[b["zone"]] = zones.get(b["zone"], 0) + 1
 print("[VT] boxes", len(boxes), zones)
 print("[VT] walkable area reached %.0f%%" % reach_pct)
+print("[VT] walk-in spots", inside, "+ under decks", sum(1 for b in boxes if b.get("deck")))
 print("[VT] buildable", sum(1 for b in boxes if "Buildable" in b.get("tags", [])))
 for p in problems:
     print("[VT] PROBLEM", p)
