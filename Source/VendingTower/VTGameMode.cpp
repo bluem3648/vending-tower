@@ -184,11 +184,11 @@ void AVTGameMode::Logout(AController* Exiting)
 		return;
 	}
 
-	// 판 도중 이탈: 2명 이상 남아 있으면 계속 진행하고, 1명 이하가 되면 즉시 결과를 낸다
+	// 판 도중 이탈: 탈락하지 않은 사람이 2명 이상 남아 있으면 계속 진행하고, 1명 이하가 되면 즉시 결과를 낸다
 	TArray<APlayerController*> RemainingPlayers;
 	for (APlayerController* PC : GetMatchPlayers())
 	{
-		if (PC != Exiting && PC->PlayerState != Leaving)
+		if (PC != Exiting && PC->PlayerState != Leaving && !IsEliminated(PC->PlayerState))
 		{
 			RemainingPlayers.Add(PC);
 		}
@@ -363,6 +363,7 @@ void AVTGameMode::StartExplore()
 		GS->WinnerPlayerState = nullptr;
 		GS->bWonByCollapse = false;
 	}
+	EliminatedPlayers.Reset();
 	SetPhase(EVTMatchPhase::Explore, ExploreDuration, &AVTGameMode::StartStack);
 }
 
@@ -518,41 +519,40 @@ void AVTGameMode::HandleTowerCollapsed(AVTTower* CollapsedTower)
 			CollapsedPS = OwnerController->GetPlayerState<APlayerState>();
 		}
 	}
-	if (!CollapsedPS)
+	if (!CollapsedPS || IsEliminated(CollapsedPS))
 	{
 		return;
 	}
+	EliminatedPlayers.Add(const_cast<APlayerState*>(CollapsedPS));
+	UE_LOG(LogVendingTower, Log, TEXT("[Match] 탑 붕괴: %s 탈락"), *CollapsedPS->GetPlayerName());
 
-	// 먼저 탑이 다 무너진 사람을 제외하고 승자를 정한다 (1대1이면 남은 상대가 즉시 승리)
-	const AVTPlayerState* Best = nullptr;
-	bool bTie = false;
+	// 탈락하지 않은 사람이 한 명만 남을 때까지 싸움은 계속된다 (1대1이면 바로, 1대1대1이면 두 번째 붕괴에서 끝)
+	APlayerState* LastStanding = nullptr;
 	int32 Survivors = 0;
 	for (APlayerState* PSBase : GS->PlayerArray)
 	{
 		const AVTPlayerState* PS = Cast<AVTPlayerState>(PSBase);
-		if (!PS || PS->IsOnlyASpectator() || PS == CollapsedPS)
+		if (!PS || PS->IsOnlyASpectator() || IsEliminated(PS))
 		{
 			continue;
 		}
 		++Survivors;
-		if (!Best || PS->TowerHeight > Best->TowerHeight)
-		{
-			Best = PS;
-			bTie = false;
-		}
-		else if (FMath::IsNearlyEqual(PS->TowerHeight, Best->TowerHeight))
-		{
-			bTie = true;
-		}
+		LastStanding = PSBase;
 	}
 
-	if (Survivors == 0)
+	if (Survivors == 1)
 	{
-		return;
+		EnterResult(LastStanding, true);
 	}
+	else if (Survivors > 1)
+	{
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] 남은 플레이어 %d명, 싸움 계속"), Survivors);
+	}
+}
 
-	UE_LOG(LogVendingTower, Log, TEXT("[Match] 탑 붕괴: %s 패배"), *CollapsedPS->GetPlayerName());
-	EnterResult(bTie ? nullptr : const_cast<AVTPlayerState*>(Best), true);
+bool AVTGameMode::IsEliminated(const APlayerState* PS) const
+{
+	return PS && EliminatedPlayers.ContainsByPredicate([PS](const TWeakObjectPtr<APlayerState>& Out) { return Out.Get() == PS; });
 }
 
 void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
@@ -572,7 +572,7 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
 		for (APlayerState* PSBase : GS->PlayerArray)
 		{
 			const AVTPlayerState* PS = Cast<AVTPlayerState>(PSBase);
-			if (!PS || PS->IsOnlyASpectator())
+			if (!PS || PS->IsOnlyASpectator() || IsEliminated(PS))   // 시간이 끝나면 탈락하지 않은 사람끼리 높이 비교
 			{
 				continue;
 			}

@@ -363,6 +363,78 @@ bool FVTTowerCollapseEndsMatchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTThreeWayLastStandingTest, "VendingTower.Flow.ThreeWayLastStanding",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTThreeWayLastStandingTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CreateUITestWorld();
+	if (!TestNotNull(TEXT("Test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+
+	AVTGameMode* GM = World->SpawnActor<AVTGameMode>();
+	AVTGameState* GS = World->SpawnActor<AVTGameState>();
+	if (!TestNotNull(TEXT("GameMode"), GM) || !TestNotNull(TEXT("GameState"), GS))
+	{
+		return false;
+	}
+	GM->PlayerStateClass = AVTPlayerState::StaticClass();
+	GM->GameState = GS;
+	World->SetGameState(GS);
+
+	AVTPlayerState* States[3] = {};
+	AVTPlayerController* Controllers[3] = {};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		AVTPlayerController* PC = World->SpawnActor<AVTPlayerController>();
+		AVTPlayerState* PS = World->SpawnActor<AVTPlayerState>();
+		if (!TestNotNull(TEXT("Controller"), PC) || !TestNotNull(TEXT("PlayerState"), PS))
+		{
+			return false;
+		}
+		PC->PlayerState = PS;
+		PS->SetOwner(PC);
+		GS->PlayerArray.AddUnique(PS);
+		States[i] = PS;
+		Controllers[i] = PC;
+	}
+
+	GM->SkipPhase();
+	GM->SkipPhase();
+	AVTTower* Towers[3] = {};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		Towers[i] = Cast<AVTTower>(States[i]->Tower);
+		if (!TestNotNull(TEXT("Tower spawned"), Towers[i]))
+		{
+			return false;
+		}
+		Towers[i]->AddItem(EVTItemKind::Snack, 0.f, 200.f);
+	}
+	GM->SkipPhase();
+	TestEqual(TEXT("Entered Fight"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+
+	// first collapse only knocks P2 out: P1 and P3 keep fighting
+	Towers[1]->ApplyDamageToTop(100.f, Controllers[2]);
+	TestEqual(TEXT("P2 tower collapsed"), Towers[1]->GetItemCount(), 0);
+	TestEqual(TEXT("Fight continues with two left"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+	TestNull(TEXT("No winner yet"), GS->WinnerPlayerState.Get());
+
+	// second collapse leaves P3 as the last one standing
+	Towers[0]->ApplyDamageToTop(100.f, Controllers[2]);
+	TestEqual(TEXT("Result after second collapse"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
+	TestEqual(TEXT("Last one standing wins"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(States[2]));
+	TestTrue(TEXT("Won by collapse"), GS->bWonByCollapse);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTLoadingManifestTest, "VendingTower.UI.LoadingManifestAndWidget",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

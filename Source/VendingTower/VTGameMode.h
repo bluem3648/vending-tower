@@ -123,9 +123,13 @@ protected:
 	/** 승자를 정하고 결과 단계로. ForcedWinner 가 있으면 그 사람이 이긴다 (상대가 나가거나 탑이 먼저 무너진 경우) */
 	void EnterResult(APlayerState* ForcedWinner, bool bByCollapse = false);
 
-	/** 싸움 중 누군가의 탑이 완전히 무너지면 그 플레이어의 패배로 즉시 결과를 낸다 */
+	/** 싸움 중 탑이 완전히 무너진 플레이어는 탈락. 마지막 한 명만 남으면 그 사람이 이기고 결과로 (1대1이면 바로, 1대1대1이면 두 명이 탈락해야) */
 	UFUNCTION()
 	void HandleTowerCollapsed(AVTTower* CollapsedTower);
+
+	/** 이번 판에서 탑이 무너져 탈락한 플레이어 */
+	TArray<TWeakObjectPtr<APlayerState>> EliminatedPlayers;
+	bool IsEliminated(const APlayerState* PS) const;
 
 	AVTGameState* GetVTGameState() const;
 	TArray<APlayerController*> GetMatchPlayers() const;
