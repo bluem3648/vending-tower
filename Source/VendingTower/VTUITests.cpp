@@ -156,6 +156,14 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("Room PrimaryButton"), Room->WidgetTree->FindWidget(TEXT("RoomPrimaryButton")));
 	TestNotNull(TEXT("Room LeaveButton"), Room->WidgetTree->FindWidget(TEXT("RoomLeaveButton")));
 	TestNotNull(TEXT("HUD TopHPBar"), HUD->WidgetTree->FindWidget(TEXT("TopHPBar")));
+	// 싸움 UI: 왼쪽 아래 HP 명판 + 스킬 칸 (SHIFT, Q, E), 맞았을 때 화면 테두리
+	TestNotNull(TEXT("HUD FighterPanel"), HUD->WidgetTree->FindWidget(TEXT("FighterPanel")));
+	TestNotNull(TEXT("HUD fighter HPBar"), HUD->WidgetTree->FindWidget(TEXT("HPBar")));
+	TestNotNull(TEXT("HUD fighter HPLagBar"), HUD->WidgetTree->FindWidget(TEXT("HPLagBar")));
+	TestNotNull(TEXT("HUD dash slot"), HUD->WidgetTree->FindWidget(TEXT("Skill0Slot")));
+	TestNotNull(TEXT("HUD throw slot"), HUD->WidgetTree->FindWidget(TEXT("Skill1Slot")));
+	TestNotNull(TEXT("HUD hook slot"), HUD->WidgetTree->FindWidget(TEXT("Skill2Slot")));
+	TestNotNull(TEXT("HUD hit vignette"), HUD->WidgetTree->FindWidget(TEXT("HitVignette")));
 	TestNotNull(TEXT("Result ReturnButton"), Result->WidgetTree->FindWidget(TEXT("ResultReturnButton")));
 	return true;
 }

@@ -6,12 +6,23 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
+#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Combat/VTVendingCharacter.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
 #include "Items/VTStackItem.h"
 #include "Items/VTTower.h"
 #include "Styling/SlateTypes.h"
@@ -26,6 +37,75 @@
 
 using namespace VTCartoon;
 
+namespace
+{
+	// 스킬 칸 순서 (왼쪽부터 키보드 순서): SHIFT 돌진(0), Q 갈고리(2), E 던지기(1)
+	constexpr int32 FighterSkillOrder[3] = { 0, 2, 1 };
+	const TCHAR* FighterSkillIcons[3] = { TEXT("T_VT_Skill_Dash"), TEXT("T_VT_Skill_Throw"), TEXT("T_VT_Skill_Hook") };
+	const TCHAR* FighterSkillKeyNames[3] = { TEXT("SHIFT"), TEXT("E"), TEXT("Q") };
+
+	constexpr float FighterSkillTile = 78.f;     // 스킬 그림 한 변
+	constexpr float FighterSkillInset = 7.f;     // 그림 안쪽 색 판까지 (흰 테두리 두께)
+	constexpr float FighterPortraitSize = 96.f;
+	constexpr float FighterHPBarWidth = 248.f;
+	constexpr float FighterSkillPopTime = 0.24f;
+
+	const FLinearColor FighterInk = FLinearColor::FromSRGBColor(FColor(0x1B, 0x22, 0x3D));
+	const FLinearColor FighterHitRed = FLinearColor::FromSRGBColor(FColor(0xFF, 0x2A, 0x2A));
+
+	FLinearColor FighterTeamColor(int32 Team)
+	{
+		switch (Team % 3)
+		{
+		case 1:  return Sky;
+		case 2:  return Mint;
+		default: return CoralDark;
+		}
+	}
+
+	const TCHAR* FighterTeamPortrait(int32 Team)
+	{
+		switch (Team % 3)
+		{
+		case 1:  return TEXT("T_VT_Portrait_Blue");
+		case 2:  return TEXT("T_VT_Portrait_Green");
+		default: return TEXT("T_VT_Portrait_Red");
+		}
+	}
+}
+
+UTexture2D* UVTHUDWidget::LoadUITexture(const FString& Name)
+{
+	// 쿠킹된 애셋 (vt_build_content.py, VT_STEPS=ui)
+	const FString AssetPath = FString::Printf(TEXT("/Game/VendingTower/UI/%s.%s"), *Name, *Name);
+	if (UTexture2D* Asset = LoadObject<UTexture2D>(nullptr, *AssetPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		return Asset;
+	}
+
+	// 아직 임포트 전: 저장소의 원본 PNG 를 바로 읽는다 (에디터·개발 빌드용). 한 번 읽은 건 재사용
+	static TMap<FString, TWeakObjectPtr<UTexture2D>> Loaded;
+	if (const TWeakObjectPtr<UTexture2D>* Found = Loaded.Find(Name))
+	{
+		if (Found->IsValid())
+		{
+			return Found->Get();
+		}
+	}
+	const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("Art"), TEXT("Source"), TEXT("UI"), Name + TEXT(".png"));
+	if (!IFileManager::Get().FileExists(*File))
+	{
+		return nullptr;
+	}
+	UTexture2D* Texture = FImageUtils::ImportFileAsTexture2D(File);
+	if (Texture)
+	{
+		Texture->AddToRoot();   // 몇 장뿐인 UI 그림: 게임 끝날 때까지 둔다
+		Loaded.Add(Name, Texture);
+	}
+	return Texture;
+}
+
 bool UVTHUDWidget::Initialize()
 {
 	if (!Super::Initialize())
@@ -35,6 +115,14 @@ bool UVTHUDWidget::Initialize()
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
 		BuildDefaultLayout();
+	}
+	else if (WidgetTree && !FighterPanel)
+	{
+		// WBP 디자이너로 꾸민 HUD: 캔버스면 싸움 UI 만 덧붙인다
+		if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget))
+		{
+			BuildFighterLayout(Canvas);
+		}
 	}
 	return true;
 }
@@ -99,12 +187,15 @@ void UVTHUDWidget::BuildDefaultLayout()
 	TopHPText->SetJustification(ETextJustify::Left);
 	AddRow(Bottom, TopHPText, 6.f, HAlign_Left);
 
-	if (UCanvasPanelSlot* TowerSlot = Root->AddChildToCanvas(TowerCard))
+	// 탑 카드 아래에 싸움 때 HP 명판·스킬 칸이 쌓인다 (BuildFighterLayout)
+	LeftStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LeftStack"));
+	LeftStack->AddChildToVerticalBox(TowerCard)->SetHorizontalAlignment(HAlign_Left);
+	if (UCanvasPanelSlot* StackSlot = Root->AddChildToCanvas(LeftStack))
 	{
-		TowerSlot->SetAnchors(FAnchors(0.f, 1.f));
-		TowerSlot->SetAlignment(FVector2D(0.f, 1.f));
-		TowerSlot->SetPosition(FVector2D(28.f, -26.f));
-		TowerSlot->SetAutoSize(true);
+		StackSlot->SetAnchors(FAnchors(0.f, 1.f));
+		StackSlot->SetAlignment(FVector2D(0.f, 1.f));
+		StackSlot->SetPosition(FVector2D(28.f, -26.f));
+		StackSlot->SetAutoSize(true);
 	}
 
 	// ---- 오른쪽 아래: 현재 단계 조작 안내 알약
@@ -144,6 +235,251 @@ void UVTHUDWidget::BuildDefaultLayout()
 		GradeSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 		GradeSlot->SetAutoSize(true);
 	}
+
+	BuildFighterLayout(Root);
+}
+
+void UVTHUDWidget::BuildFighterLayout(UCanvasPanel* Root)
+{
+	if (!Root || FighterPanel)
+	{
+		return;
+	}
+
+	// ---- 화면 테두리 빨간 번쩍임 (맞았을 때). 맨 뒤에 깔아서 다른 UI 를 가리지 않는다
+	if (UTexture2D* VignetteTex = LoadUITexture(TEXT("T_VT_HitVignette")))
+	{
+		UImage* Image = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HitVignette"));
+		Image->SetBrushFromTexture(VignetteTex, false);
+		HitVignette = Image;
+	}
+	else
+	{
+		// 그림이 없으면 두꺼운 빨간 테두리로 대신한다
+		UBorder* Edge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HitVignette"));
+		Edge->SetBrush(RoundedBox(FLinearColor::Transparent, 0.f, FLinearColor(FighterHitRed.R, FighterHitRed.G, FighterHitRed.B, 0.7f), 34.f));
+		HitVignette = Edge;
+	}
+	HitVignette->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* VignetteSlot = Root->AddChildToCanvas(HitVignette))
+	{
+		VignetteSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		VignetteSlot->SetOffsets(FMargin(0.f));
+		VignetteSlot->SetZOrder(-100);
+	}
+
+	UVerticalBox* Panel = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("FighterPanel"));
+	FighterPanel = Panel;
+
+	// ---- HP 명판: 둥근 초상 스티커가 카드 왼쪽에 걸쳐 있다
+	UOverlay* Plate = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HPPlate"));
+	UBorder* PlateCard = MakeCard(WidgetTree, TEXT("HPPlateCard"), FLinearColor(Paper.R, Paper.G, Paper.B, 0.96f), 22.f, 3.5f,
+		FMargin(FighterPortraitSize * 0.5f + 14.f, 10.f, 18.f, 12.f));
+	UVerticalBox* PlateBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HPPlateBox"));
+	PlateCard->SetContent(PlateBox);
+
+	UHorizontalBox* NameRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HPNameRow"));
+	UTextBlock* BadgeText = nullptr;
+	NameBadge = MakeBadge(WidgetTree, TEXT("HPNameBadge"), FText::FromString(TEXT("HOT PUNCH")), CoralDark, FLinearColor::White, 14, BadgeText,
+		FMargin(12.f, 3.f), 2.5f);
+	NameText = BadgeText;
+	NameText->SetFont(VTWidgetUtils::MakeFont(14, TEXT("ExtraBold")));
+	NameRow->AddChildToHorizontalBox(NameBadge)->SetVerticalAlignment(VAlign_Center);
+	UHorizontalBoxSlot* GapSlot = NameRow->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("HPNameGap")));
+	GapSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	HPText = MakeCartoonText(WidgetTree, TEXT("HPText"), FText::GetEmpty(), 20, Navy, FLinearColor::White, 0, TEXT("ExtraBold"), 0.f);
+	HPText->SetJustification(ETextJustify::Right);
+	NameRow->AddChildToHorizontalBox(HPText)->SetVerticalAlignment(VAlign_Bottom);
+	AddRow(PlateBox, NameRow, 0.f);
+
+	// 막대: 남색 테두리 홈 안에 하얀 잔상 막대 + 색 막대 + 4칸 눈금 + 윗면 광택
+	UBorder* BarFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HPBarFrame"));
+	BarFrame->SetBrush(RoundedBox(FighterInk, 13.f, Navy, 3.f));
+	BarFrame->SetPadding(FMargin(4.f));
+	USizeBox* BarSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HPBarSize"));
+	BarSize->SetWidthOverride(FighterHPBarWidth);
+	BarSize->SetHeightOverride(18.f);
+	BarFrame->SetContent(BarSize);
+	UOverlay* BarStack = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HPBarStack"));
+	BarSize->SetContent(BarStack);
+
+	auto MakeBar = [this](const FName Name, const FLinearColor& Fill)
+	{
+		UProgressBar* Bar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), Name);
+		FProgressBarStyle Style;
+		Style.SetBackgroundImage(RoundedBox(FLinearColor::Transparent, 9.f, FLinearColor::Transparent, 0.f));
+		Style.SetFillImage(RoundedBox(FLinearColor::White, 9.f, FLinearColor::Transparent, 0.f));
+		Style.SetMarqueeImage(RoundedBox(FLinearColor::Transparent, 9.f, FLinearColor::Transparent, 0.f));
+		Bar->SetWidgetStyle(Style);
+		Bar->SetFillColorAndOpacity(Fill);
+		Bar->SetPercent(1.f);
+		return Bar;
+	};
+	HPLagBar = MakeBar(TEXT("HPLagBar"), Cream);
+	HPBar = MakeBar(TEXT("HPBar"), Mint);
+	for (UWidget* Layer : { static_cast<UWidget*>(HPLagBar), static_cast<UWidget*>(HPBar) })
+	{
+		UOverlaySlot* LayerSlot = BarStack->AddChildToOverlay(Layer);
+		LayerSlot->SetHorizontalAlignment(HAlign_Fill);
+		LayerSlot->SetVerticalAlignment(VAlign_Fill);
+	}
+	UHorizontalBox* Ticks = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HPTicks"));
+	for (int32 TickIndex = 0; TickIndex < 4; ++TickIndex)
+	{
+		UHorizontalBoxSlot* Space = Ticks->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass()));
+		Space->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		if (TickIndex < 3)
+		{
+			UBorder* Line = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+			Line->SetBrush(RoundedBox(FLinearColor(FighterInk.R, FighterInk.G, FighterInk.B, 0.45f), 1.f, FLinearColor::Transparent, 0.f));
+			USizeBox* LineSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+			LineSize->SetWidthOverride(2.f);
+			LineSize->SetContent(Line);
+			Ticks->AddChildToHorizontalBox(LineSize)->SetVerticalAlignment(VAlign_Fill);
+		}
+	}
+	UOverlaySlot* TickSlot = BarStack->AddChildToOverlay(Ticks);
+	TickSlot->SetHorizontalAlignment(HAlign_Fill);
+	TickSlot->SetVerticalAlignment(VAlign_Fill);
+	UBorder* Shine = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HPBarShine"));
+	Shine->SetBrush(RoundedBox(FLinearColor(1.f, 1.f, 1.f, 0.28f), 3.f, FLinearColor::Transparent, 0.f));
+	USizeBox* ShineSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	ShineSize->SetHeightOverride(5.f);
+	ShineSize->SetContent(Shine);
+	UOverlaySlot* ShineSlot = BarStack->AddChildToOverlay(ShineSize);
+	ShineSlot->SetHorizontalAlignment(HAlign_Fill);
+	ShineSlot->SetVerticalAlignment(VAlign_Top);
+	ShineSlot->SetPadding(FMargin(6.f, 2.f, 6.f, 0.f));
+	AddRow(PlateBox, BarFrame, 6.f);
+
+	UOverlaySlot* CardSlot = Plate->AddChildToOverlay(PlateCard);
+	CardSlot->SetVerticalAlignment(VAlign_Center);
+	CardSlot->SetPadding(FMargin(FighterPortraitSize * 0.5f, 0.f, 0.f, 0.f));
+
+	USizeBox* PortraitBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PortraitBox"));
+	PortraitBox->SetWidthOverride(FighterPortraitSize);
+	PortraitBox->SetHeightOverride(FighterPortraitSize);
+	UOverlay* PortraitStack = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PortraitStack"));
+	PortraitBox->SetContent(PortraitStack);
+	PortraitFallback = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PortraitFallback"));
+	PortraitFallback->SetBrush(RoundedBox(CoralDark, FighterPortraitSize * 0.5f, FighterInk, 5.f));
+	PortraitImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("PortraitImage"));
+	for (UWidget* Layer : { static_cast<UWidget*>(PortraitFallback), static_cast<UWidget*>(PortraitImage) })
+	{
+		UOverlaySlot* LayerSlot = PortraitStack->AddChildToOverlay(Layer);
+		LayerSlot->SetHorizontalAlignment(HAlign_Fill);
+		LayerSlot->SetVerticalAlignment(VAlign_Fill);
+	}
+	UOverlaySlot* PortraitSlot = Plate->AddChildToOverlay(PortraitBox);
+	PortraitSlot->SetHorizontalAlignment(HAlign_Left);
+	PortraitSlot->SetVerticalAlignment(VAlign_Center);
+	Panel->AddChildToVerticalBox(Plate)->SetHorizontalAlignment(HAlign_Left);
+
+	// ---- 스킬 칸: 그림 스티커 + 아래 키 이름표, 쿨타임 동안 아래부터 걷히는 그늘과 남은 초
+	UHorizontalBox* SkillRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SkillRow"));
+	SkillSlots.SetNum(3);
+	SkillShades.SetNum(3);
+	SkillSeconds.SetNum(3);
+	SkillKeys.SetNum(3);
+	SkillKeyTexts.SetNum(3);
+	SkillPop.Init(0.f, 3);
+	SkillWasReady.Init(true, 3);
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const int32 Skill = FighterSkillOrder[Index];
+		UWidget* SlotWidget = MakeSkillSlot(Skill, FighterSkillIcons[Skill], FText::FromString(FighterSkillKeyNames[Skill]));
+		UHorizontalBoxSlot* RowSlot = SkillRow->AddChildToHorizontalBox(SlotWidget);
+		RowSlot->SetPadding(FMargin(Index == 0 ? 6.f : 0.f, 0.f, 12.f, 0.f));
+	}
+	UVerticalBoxSlot* RowSlot = Panel->AddChildToVerticalBox(SkillRow);
+	RowSlot->SetHorizontalAlignment(HAlign_Left);
+	RowSlot->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
+
+	FighterPanel->SetVisibility(ESlateVisibility::Collapsed);
+	if (LeftStack)
+	{
+		UVerticalBoxSlot* PanelSlot = LeftStack->AddChildToVerticalBox(FighterPanel);
+		PanelSlot->SetHorizontalAlignment(HAlign_Left);
+		PanelSlot->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
+	}
+	else if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(FighterPanel))
+	{
+		PanelSlot->SetAnchors(FAnchors(0.f, 1.f));
+		PanelSlot->SetAlignment(FVector2D(0.f, 1.f));
+		PanelSlot->SetPosition(FVector2D(28.f, -26.f));
+		PanelSlot->SetAutoSize(true);
+	}
+}
+
+UWidget* UVTHUDWidget::MakeSkillSlot(int32 Skill, const FString& Icon, const FText& Key)
+{
+	const FString Prefix = FString::Printf(TEXT("Skill%d"), Skill);
+	USizeBox* SlotSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(Prefix + TEXT("Slot")));
+	SlotSize->SetWidthOverride(FighterSkillTile);
+	SlotSize->SetHeightOverride(FighterSkillTile + 14.f);
+	SlotSize->SetRenderTransformPivot(FVector2D(0.5f, 0.45f));
+	UOverlay* SlotStack = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), FName(Prefix + TEXT("Stack")));
+	SlotSize->SetContent(SlotStack);
+
+	USizeBox* TileSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(Prefix + TEXT("Tile")));
+	TileSize->SetWidthOverride(FighterSkillTile);
+	TileSize->SetHeightOverride(FighterSkillTile);
+	UOverlay* Tile = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), FName(Prefix + TEXT("TileStack")));
+	TileSize->SetContent(Tile);
+	UOverlaySlot* TileSlot = SlotStack->AddChildToOverlay(TileSize);
+	TileSlot->SetHorizontalAlignment(HAlign_Center);
+	TileSlot->SetVerticalAlignment(VAlign_Top);
+
+	if (UTexture2D* Texture = LoadUITexture(Icon))
+	{
+		UImage* Image = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), FName(Prefix + TEXT("Icon")));
+		Image->SetBrushFromTexture(Texture, false);
+		UOverlaySlot* ImageSlot = Tile->AddChildToOverlay(Image);
+		ImageSlot->SetHorizontalAlignment(HAlign_Fill);
+		ImageSlot->SetVerticalAlignment(VAlign_Fill);
+	}
+	else
+	{
+		static const FLinearColor Fallback[3] = { Coral, Honey, Sky };
+		UBorder* Plain = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(Prefix + TEXT("Icon")));
+		Plain->SetBrush(RoundedBox(Fallback[Skill % 3], 16.f, FighterInk, 4.f));
+		UOverlaySlot* PlainSlot = Tile->AddChildToOverlay(Plain);
+		PlainSlot->SetHorizontalAlignment(HAlign_Fill);
+		PlainSlot->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	// 그늘: 그림의 색 판 안쪽에 맞춰 둥글게, 아래에서부터 남은 쿨타임만큼 덮는다
+	USizeBox* Shade = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(Prefix + TEXT("Shade")));
+	UBorder* ShadeFill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(Prefix + TEXT("ShadeFill")));
+	ShadeFill->SetBrush(RoundedBox(FLinearColor(FighterInk.R, FighterInk.G, FighterInk.B, 0.68f), 12.f, FLinearColor::Transparent, 0.f));
+	Shade->SetContent(ShadeFill);
+	Shade->SetHeightOverride(0.f);
+	Shade->SetVisibility(ESlateVisibility::Collapsed);
+	UOverlaySlot* ShadeSlot = Tile->AddChildToOverlay(Shade);
+	ShadeSlot->SetHorizontalAlignment(HAlign_Fill);
+	ShadeSlot->SetVerticalAlignment(VAlign_Bottom);
+	ShadeSlot->SetPadding(FMargin(FighterSkillInset - 1.f));
+
+	UTextBlock* Seconds = MakeCartoonText(WidgetTree, FName(Prefix + TEXT("Seconds")), FText::GetEmpty(), 30, FLinearColor::White, FighterInk, 3, TEXT("ExtraBold"), 0.f);
+	Seconds->SetVisibility(ESlateVisibility::Collapsed);
+	UOverlaySlot* SecondsSlot = Tile->AddChildToOverlay(Seconds);
+	SecondsSlot->SetHorizontalAlignment(HAlign_Center);
+	SecondsSlot->SetVerticalAlignment(VAlign_Center);
+
+	UTextBlock* KeyText = nullptr;
+	UBorder* KeyBadge = MakeBadge(WidgetTree, FName(Prefix + TEXT("Key")), Key, Cream, Navy, 13, KeyText, FMargin(10.f, 1.f), 2.5f);
+	KeyText->SetFont(VTWidgetUtils::MakeFont(13, TEXT("ExtraBold")));
+	UOverlaySlot* KeySlot = SlotStack->AddChildToOverlay(KeyBadge);
+	KeySlot->SetHorizontalAlignment(HAlign_Center);
+	KeySlot->SetVerticalAlignment(VAlign_Bottom);
+
+	const int32 Index = Skill == 0 ? 0 : (Skill == 2 ? 1 : 2);   // FighterSkillOrder 의 역
+	SkillSlots[Index] = SlotSize;
+	SkillShades[Index] = Shade;
+	SkillSeconds[Index] = Seconds;
+	SkillKeys[Index] = KeyBadge;
+	SkillKeyTexts[Index] = KeyText;
+	return SlotSize;
 }
 
 void UVTHUDWidget::NativeConstruct()
@@ -166,6 +502,206 @@ void UVTHUDWidget::NativeDestruct()
 		World->GetTimerManager().ClearTimer(GradeTimer);
 	}
 	Super::NativeDestruct();
+}
+
+void UVTHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	TickFighter(InDeltaTime);
+}
+
+int32 UVTHUDWidget::GetLocalTeamIndex() const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	const APlayerState* PS = PC ? PC->GetPlayerState<APlayerState>() : nullptr;
+	const UWorld* World = GetWorld();
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	if (!PS || !GS)
+	{
+		return -1;
+	}
+	// AVTVendingCharacter::UpdateTeamMaterial 과 같은 규칙: PlayerId 가 작은 순서대로 빨강, 파랑, 초록
+	int32 Index = 0;
+	for (const APlayerState* Other : GS->PlayerArray)
+	{
+		if (Other && Other != PS && Other->GetPlayerId() < PS->GetPlayerId())
+		{
+			++Index;
+		}
+	}
+	return Index % 3;
+}
+
+void UVTHUDWidget::TickFighter(float DeltaSeconds)
+{
+	if (!FighterPanel)
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const AVTGameState* GS = World ? World->GetGameState<AVTGameState>() : nullptr;
+	const EVTMatchPhase Phase = GS ? GS->CurrentPhase : EVTMatchPhase::WaitingForPlayers;
+	const APlayerController* PC = GetOwningPlayer();
+	const AVTVendingCharacter* Me = PC ? Cast<AVTVendingCharacter>(PC->GetPawn()) : nullptr;
+	const bool bFight = Phase == EVTMatchPhase::Fight && Me;
+
+	FighterPanel->SetVisibility(bFight ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+
+	float LowHP = 0.f;
+	if (Me)
+	{
+		const float MaxHP = FMath::Max(1.f, Me->GetMaxHealth());
+		const float HP = FMath::Clamp(Me->GetHealth(), 0.f, MaxHP);
+
+		// 맞았다: HP 가 줄었으면 화면 테두리를 번쩍, 하얀 잔상은 잠깐 머물렀다 따라 내려온다
+		if (bFight && DisplayHealth >= 0.f && HP < DisplayHealth - 0.01f)
+		{
+			const float Lost = DisplayHealth - HP;
+			VignettePeak = FMath::Clamp(0.6f + Lost / MaxHP * 2.5f, 0.6f, 1.f);
+			VignetteAlpha = VignettePeak;
+			LagHold = 0.4f;
+		}
+		if (DisplayHealth < 0.f || HP > DisplayHealth || LagHealth < HP)
+		{
+			LagHealth = HP;   // 처음, 또는 부활로 다시 찼다
+		}
+		DisplayHealth = HP;
+		if (LagHold > 0.f)
+		{
+			LagHold -= DeltaSeconds;
+		}
+		else
+		{
+			LagHealth = FMath::Max(HP, LagHealth - MaxHP * 0.8f * DeltaSeconds);
+		}
+
+		const float Ratio = HP / MaxHP;
+		if (HPBar)
+		{
+			HPBar->SetPercent(Ratio);
+			const FLinearColor Fill = Ratio > 0.5f ? Mint : (Ratio > 0.25f ? Honey : Coral);
+			HPBar->SetFillColorAndOpacity(Fill);
+		}
+		if (HPLagBar)
+		{
+			HPLagBar->SetPercent(LagHealth / MaxHP);
+		}
+		if (HPText)
+		{
+			HPText->SetText(FText::Format(LOCTEXT("FighterHP", "{0} / {1}"), FText::AsNumber(FMath::CeilToInt(HP)), FText::AsNumber(FMath::RoundToInt(MaxHP))));
+			HPText->SetColorAndOpacity(FSlateColor(Ratio > 0.25f ? Navy : CoralDark));
+		}
+
+		// HP 가 바닥이면 테두리가 심장 뛰듯 은은하게
+		if (bFight && !Me->IsDead() && Ratio <= 0.3f)
+		{
+			LowHPTime += DeltaSeconds;
+			LowHP = 0.16f + 0.12f * FMath::Max(0.f, FMath::Sin(LowHPTime * 6.f));
+		}
+		else
+		{
+			LowHPTime = 0.f;
+		}
+
+		// 내 색 (빨강 HOT PUNCH / 파랑 ICE KICK / 초록)
+		const int32 Team = GetLocalTeamIndex();
+		if (Team >= 0 && Team != PortraitTeam)
+		{
+			PortraitTeam = Team;
+			const FLinearColor Color = FighterTeamColor(Team);
+			if (NameBadge)
+			{
+				NameBadge->SetBrush(PillBox(Color, Navy, 2.5f));
+			}
+			if (NameText)
+			{
+				NameText->SetText(Team == 0 ? LOCTEXT("TeamRed", "HOT PUNCH") : LOCTEXT("TeamBlue", "ICE KICK"));
+				NameText->SetColorAndOpacity(FSlateColor(Team == 2 ? Navy : FLinearColor::White));
+			}
+			UTexture2D* Portrait = LoadUITexture(FighterTeamPortrait(Team));
+			if (PortraitImage)
+			{
+				if (Portrait)
+				{
+					PortraitImage->SetBrushFromTexture(Portrait, false);
+				}
+				PortraitImage->SetVisibility(Portrait ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			}
+			if (PortraitFallback)
+			{
+				PortraitFallback->SetBrush(RoundedBox(Color, FighterPortraitSize * 0.5f, FighterInk, 5.f));
+				PortraitFallback->SetVisibility(Portrait ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			}
+		}
+		if (PortraitImage)
+		{
+			// 쓰러져 있는 동안은 초상이 흐려진다
+			PortraitImage->SetColorAndOpacity(Me->IsDead() ? FLinearColor(0.45f, 0.45f, 0.5f, 0.85f) : FLinearColor::White);
+		}
+
+		// 스킬 칸
+		for (int32 Index = 0; Index < SkillSlots.Num(); ++Index)
+		{
+			const int32 Skill = FighterSkillOrder[Index];
+			const float Wait = Me->GetSkillCooldownLeft(Skill);
+			const float Total = FMath::Max(0.01f, Me->GetSkillCooldown(Skill));
+			const bool bReady = Wait <= 0.f && !Me->IsDead();
+			if (bReady && !SkillWasReady[Index] && bFight)
+			{
+				SkillPop[Index] = FighterSkillPopTime;   // 다시 쓸 수 있다: 톡
+			}
+			SkillWasReady[Index] = bReady;
+
+			if (USizeBox* Shade = SkillShades[Index])
+			{
+				const float Frac = Me->IsDead() ? 1.f : FMath::Clamp(Wait / Total, 0.f, 1.f);
+				Shade->SetHeightOverride((FighterSkillTile - 2.f * (FighterSkillInset - 1.f)) * Frac);
+				Shade->SetVisibility(Frac > 0.f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			}
+			if (UTextBlock* Seconds = SkillSeconds[Index])
+			{
+				const bool bCounting = Wait > 0.f && !Me->IsDead();
+				Seconds->SetVisibility(bCounting ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+				if (bCounting)
+				{
+					Seconds->SetText(FText::AsNumber(FMath::CeilToInt(Wait)));
+				}
+			}
+			if (UBorder* Key = SkillKeys[Index])
+			{
+				Key->SetBrush(PillBox(bReady ? Cream : FLinearColor::FromSRGBColor(FColor(0xC9, 0xCD, 0xD8)), Navy, 2.5f));
+			}
+			if (UWidget* SlotWidget = SkillSlots[Index])
+			{
+				float Scale = 1.f;
+				if (SkillPop[Index] > 0.f)
+				{
+					SkillPop[Index] = FMath::Max(0.f, SkillPop[Index] - DeltaSeconds);
+					Scale += 0.16f * FMath::Sin(PI * (1.f - SkillPop[Index] / FighterSkillPopTime));
+				}
+				SlotWidget->SetRenderScale(FVector2D(Scale));
+			}
+		}
+	}
+	else
+	{
+		DisplayHealth = -1.f;
+		LagHealth = -1.f;
+		LowHPTime = 0.f;
+	}
+
+	// 화면 테두리: 맞은 번쩍임은 빠르게 빠지고, HP 바닥 박동이 그 아래 깔린다
+	if (VignetteAlpha > 0.f)
+	{
+		VignetteAlpha = FMath::Max(0.f, VignetteAlpha - DeltaSeconds * VignettePeak / FMath::Max(0.05f, HitVignetteSeconds));
+	}
+	if (HitVignette)
+	{
+		const float Hit = VignetteAlpha > 0.f ? FMath::InterpEaseOut(0.f, VignettePeak, VignetteAlpha / FMath::Max(0.01f, VignettePeak), 2.f) : 0.f;
+		const float Shown = (Phase == EVTMatchPhase::Fight) ? FMath::Max(Hit, LowHP) : 0.f;
+		HitVignette->SetRenderOpacity(Shown);
+		HitVignette->SetVisibility(Shown > 0.01f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 }
 
 FText UVTHUDWidget::GetControlsHint(EVTMatchPhase Phase) const

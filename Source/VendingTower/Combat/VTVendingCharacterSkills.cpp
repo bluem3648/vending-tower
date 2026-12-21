@@ -61,6 +61,11 @@ void AVTVendingCharacter::ApplyFighterDamage(float Amount, AVTVendingCharacter* 
 
     Health = FMath::Max(0.f, Health - Amount);
     ForceNetUpdate();
+    // the attacker's own camera shakes a little: the hit landed (skills hit harder)
+    if (IsValid(Source) && Source != this)
+    {
+        Source->ClientHitConfirm(FMath::Clamp(Amount / 20.f, .45f, 1.f) * (bKnockDown ? 1.2f : 1.f));
+    }
     if (bPracticeDummy)
     {
         // practice target: never dies and stays where it is; skills still knock it down

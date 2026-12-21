@@ -8,6 +8,7 @@ Or in an open editor with Python enabled: Tools > Execute Python Script.
 
 Safe to run again: existing assets are reimported in place; the map is rebuilt.
 Set VT_STEPS (env var) to a comma list to run only some steps: character,items,crane,arena
+(also fx, ui: VT_STEPS=ui imports the fight HUD art from Art/Source/UI)
 Use VT_STEPS=arena_art to refresh Arena assets in place without opening or saving a map.
 """
 import os, json, runpy
@@ -371,6 +372,18 @@ if STEPS & {"arena", "arena_art"}:
         missing_props = {b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")} - prop_mesh.keys()
         if missing_props:
             raise RuntimeError("Missing Arena prop exports: " + ", ".join(sorted(missing_props)))
+
+if "ui" in STEPS:
+    # Fight HUD art (Art/Source/UI, drawn by build_ui_art.py): skill tiles, fighter portraits, hit vignette.
+    # UVTHUDWidget loads /Game/VendingTower/UI/<name>; before this step it reads the PNGs from disk.
+    UI = "/Game/VendingTower/UI"
+    for n in ("T_VT_Skill_Dash", "T_VT_Skill_Throw", "T_VT_Skill_Hook",
+              "T_VT_Portrait_Red", "T_VT_Portrait_Blue", "T_VT_Portrait_Green", "T_VT_HitVignette"):
+        t = texture(os.path.join(ART, "UI", n + ".png"), UI, n)
+        t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)
+        t.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        eal.save_loaded_asset(t)
 
 if "fx" in STEPS:
     # Comic hit stickers (Art/Source/FX/HitPopups, used by AVTHitPopup): unlit translucent card, drawn over everything.

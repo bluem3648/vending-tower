@@ -726,6 +726,7 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                 AffectedActors.Add(Tower);
                 Tower->ApplyDamageToTop(Attack.Damage, Attacker, bHeavy);
                 if (Attacker) Attacker->MarkTowerHit(Tower);
+                ClientHitConfirm(bHeavy ? 0.85f : 0.5f);
             }
         }
         else if (AVTVendingCharacter* Opponent = Cast<AVTVendingCharacter>(Hit.GetActor()))
@@ -882,9 +883,49 @@ void AVTVendingCharacter::StartImpactRecoil(float Degrees, float Duration, FVect
     RecoilDirection = Direction;
 }
 
+void AVTVendingCharacter::ClientHitConfirm_Implementation(float Strength)
+{
+    PlayHitConfirmShake(Strength);
+}
+
+void AVTVendingCharacter::PlayHitConfirmShake(float Strength)
+{
+    const AVTPlayerController* PC = GetFightController();
+    if (!PC || !PC->IsLocalController() || PC->GetViewTarget() != this || !FMath::IsFinite(Strength)) return;
+    Strength = FMath::Clamp(Strength, 0.f, 1.5f) * .5f * VTUserSettings::GetImpactShake();
+    if (Strength <= 0.f) return;
+    const double Now = GetWorld()->GetRealTimeSeconds();
+    // a new hit only takes over when it is at least as strong as what is left of the last one
+    const float Left = ShakeDuration > 0.f ? ShakeStrength * FMath::Square(1.f - FMath::Clamp(static_cast<float>(Now - ShakeStart) / ShakeDuration, 0.f, 1.f)) : 0.f;
+    if (Strength < Left) return;
+    ShakeStart = Now;
+    ShakeStrength = Strength;
+    ShakeDuration = FMath::Lerp(.16f, .28f, FMath::Clamp(Strength, 0.f, 1.f));
+    ShakeSeed = FMath::FRandRange(0.f, 2.f * PI);
+}
+
 void AVTVendingCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime, OutResult);
+    if (ShakeDuration > 0.f)
+    {
+        // hit confirm: a short, quickly fading jitter of the view (never the pawn, boom or input)
+        const float Age = static_cast<float>(GetWorld()->GetRealTimeSeconds() - ShakeStart);
+        if (Age >= ShakeDuration || Age < 0.f)
+        {
+            ShakeDuration = 0.f;
+        }
+        else
+        {
+            const float Amp = ShakeStrength * FMath::Square(1.f - Age / ShakeDuration);
+            const float T = Age * 46.f + ShakeSeed;
+            const FRotationMatrix View(OutResult.Rotation);
+            OutResult.Location += View.GetUnitAxis(EAxis::Y) * (FMath::Sin(T) * 6.f * Amp)
+                + View.GetUnitAxis(EAxis::Z) * (FMath::Sin(T * 1.37f + 1.1f) * 4.5f * Amp);
+            OutResult.Rotation.Roll += FMath::Sin(T * .83f + 2.3f) * 1.6f * Amp;
+            OutResult.Rotation.Pitch += FMath::Sin(T * 1.21f) * .6f * Amp;
+        }
+    }
     if (RecoilDuration <= 0.f) return;
     const float Age = GetWorld()->GetTimeSeconds() - RecoilStart;
     const AVTPlayerController* PC = GetFightController();

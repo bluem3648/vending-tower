@@ -91,6 +91,8 @@ public:
     /** Server, from the grappling hook. */
     void OnHookHit(const FVector& Point, AActor* Target);
     void OnHookMissed();
+    /** Local view: one of my hits landed (a fighter or a tower item). Shakes my camera a little; Strength ~0.4..1.2. */
+    void PlayHitConfirmShake(float Strength);
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -241,6 +243,14 @@ private:
     // Hit stop: freeze this character for a moment at the impact (attacker and target both).
     UFUNCTION(NetMulticast, Reliable)
     void MulticastHitStop(float Duration);
+
+    // Hit confirm: the server tells the attacker's own machine that the hit landed, and its camera shakes.
+    UFUNCTION(Client, Unreliable)
+    void ClientHitConfirm(float Strength);
+    double ShakeStart = 0.0;     // real time, so hit stop and slow motion do not stretch it
+    float ShakeDuration = 0.f;
+    float ShakeStrength = 0.f;
+    float ShakeSeed = 0.f;
     void EndHitStop();
     FTimerHandle HitStopTimer;
 
