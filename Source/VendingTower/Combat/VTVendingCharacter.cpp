@@ -625,7 +625,8 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
         {
             AVTTower* Tower = Cast<AVTTower>(Item->GetOwner());
             const AVTPlayerController* TowerOwner = IsValid(Tower) ? Cast<AVTPlayerController>(Tower->GetOwner()) : nullptr;
-            if (IsValid(TowerOwner) && TowerOwner != Attacker && !AffectedActors.Contains(Tower))
+            const bool bOpponentTower = IsValid(TowerOwner) && TowerOwner != Attacker;
+            if (IsValid(Tower) && (bOpponentTower || Tower->IsPracticeStack()) && !AffectedActors.Contains(Tower))
             {
                 AffectedActors.Add(Tower);
                 Tower->ApplyDamageToTop(Attack.Damage, Attacker);

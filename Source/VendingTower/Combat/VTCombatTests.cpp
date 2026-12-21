@@ -130,6 +130,75 @@ bool FVTPracticeDummyTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTPracticeStackTest, "VendingTower.Combat.DuelPracticeStack",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTPracticeStackTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("Duel world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        GEngine->DestroyWorldContext(World);
+        World->DestroyWorld(false);
+    };
+    World->InitializeActorsForPlay(FURL());
+    AVTGameMode* Mode = World->SpawnActor<AVTGameMode>();
+    AVTGameState* State = World->SpawnActor<AVTGameState>();
+    Mode->GameState = State;
+    World->SetGameState(State);
+    TArray<AVTPlayerController*> Players;
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        AVTPlayerController* PC = World->SpawnActor<AVTPlayerController>();
+        AVTPlayerState* PS = World->SpawnActor<AVTPlayerState>();
+        PC->PlayerState = PS;
+        PS->SetOwner(PC);
+        State->PlayerArray.AddUnique(PS);
+        Players.Add(PC);
+    }
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    Mode->SkipPhase();
+    AVTTower* Stack = nullptr;
+    for (TActorIterator<AVTTower> It(World); It; ++It)
+    {
+        if (!It->IsPracticeStack()) continue;
+        TestNull(TEXT("Only one neutral stack"), Stack);
+        Stack = *It;
+    }
+    if (!TestNotNull(TEXT("Practice stack in duel"), Stack)) return false;
+    TestEqual(TEXT("Five cans"), Stack->GetItemCount(), 5);
+    TestTrue(TEXT("Opposite the dummy"), Stack->GetActorLocation().Equals(FVector(65, 420, 0)));
+    if (!TestNotNull(TEXT("Top can"), Stack->GetTopItem())) return false;
+    TestEqual(TEXT("Perfect can HP"), Stack->GetTopItem()->GetMaxHP(), 45.f);
+    for (int32 Index = 0; Index < Players.Num(); ++Index)
+    {
+        auto* Player = Cast<AVTVendingCharacter>(Players[Index]->GetPawn());
+        if (!TestNotNull(TEXT("Duel character"), Player)) return false;
+        Player->SetActorLocationAndRotation(Stack->GetActorLocation() + FVector(Index ? 130 : -130, 0, 90),
+            FRotator(0, Index ? 180 : 0, 0));
+        Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        Player->ServerAttack(EVTAttackType::Punch);
+        Player->ResolvePendingHit();
+        TestEqual(TEXT("One hit per player, even through multiple cans"),
+            Stack->GetTopItem()->GetCurrentHP(), Index ? 25.f : 35.f);
+    }
+    for (int32 Remaining = 4; Remaining >= 0; --Remaining)
+    {
+        Stack->ApplyDamageToTop(100.f, Players[0]);
+        TestEqual(TEXT("One can breaks"), Stack->GetItemCount(), Remaining);
+        if (Remaining && Stack->GetTopItem())
+            TestEqual(TEXT("Next can has full HP"), Stack->GetTopItem()->GetCurrentHP(), 45.f);
+    }
+    TestEqual(TEXT("Neutral collapse does not end duel"), State->CurrentPhase, EVTMatchPhase::Fight);
+    TestNull(TEXT("No winner"), State->WinnerPlayerState.Get());
+    Mode->SkipPhase();
+    TestFalse(TEXT("Stack removed at result"), IsValid(Stack));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTCombatFallbackTest, "VendingTower.Combat.FallbackAndResult",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

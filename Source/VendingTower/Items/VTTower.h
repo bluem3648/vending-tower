@@ -24,6 +24,11 @@ public:
     virtual float GetTopItemMaxHP_Implementation() const override;
     virtual void SetOwner(AActor* NewOwner) override;
 
+    // Neutral target. Only the server needs this flag for hit validation.
+    FVector GetPracticeStackExtent(const FVTItemType& Can, int32 Count) const;
+    bool BuildPracticeStack(int32 Count);
+    bool IsPracticeStack() const { return bPracticeStack; }
+
     UFUNCTION(BlueprintPure, Category="VT|Items")
     float GetTopZ() const;
 
@@ -89,6 +94,8 @@ protected:
     float TowerHeight = 0.f;
 
 private:
+    bool bPracticeStack = false;
+    bool SpawnLandedItem(const FVTItemType& Type, float Offset, float DropZ, EVTLandingGrade Grade);
     void RefreshOwnerPlayerState();
     void RecalculateHeight();
 

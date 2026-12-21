@@ -147,10 +147,10 @@ void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
     const float SupportCenter = Top ? Top->CenterOffset : 0.f;
     const float SupportWidth = Top ? Top->Width : BaseWidth;
     const EVTLandingGrade Grade = VTItemRules::Grade(DropOffset, SupportCenter, SupportWidth);
-    FVector Location = GetActorLocation() + FVector(0.0, DropOffset, 0.0);
-    Location.Z = GetTopZ();
     if (Grade == EVTLandingGrade::Miss)
     {
+        FVector Location = GetActorLocation() + FVector(0.0, DropOffset, 0.0);
+        Location.Z = GetTopZ();
         Location.Z = FMath::Max(Location.Z, static_cast<double>(DropFromZ));
         // Under a roof (container, cabin, deck): start the fall just below the ceiling, not on top of it.
         const FVector Up(Location.X, Location.Y, GetTopZ() + 5.0);
@@ -165,23 +165,52 @@ void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
         return;
     }
 
+    if (SpawnLandedItem(Type, DropOffset, DropFromZ, Grade))
+    {
+        Controller->ShowLandingGrade(Grade);
+    }
+}
+
+FVector AVTTower::GetPracticeStackExtent(const FVTItemType& Can, int32 Count) const
+{
+    const float HalfWidth = FMath::Max(BaseWidth, Can.Width) * .5f;
+    return FVector(HalfWidth, HalfWidth, (BaseHeight + Can.Height * Count) * .5f);
+}
+
+bool AVTTower::BuildPracticeStack(int32 Count)
+{
+    if (!HasAuthority() || GetOwner() || !Items.IsEmpty() || Count <= 0) return false;
+    FVTItemType Can;
+    if (!GetItemType(EVTItemKind::Can, Can)) return false;
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        if (!SpawnLandedItem(Can, 0.f, GetTopZ(), EVTLandingGrade::Perfect)) return false;
+    }
+    bPracticeStack = true;
+    return true;
+}
+
+bool AVTTower::SpawnLandedItem(const FVTItemType& Type, float Offset, float DropZ, EVTLandingGrade Grade)
+{
+    FVector Location = GetActorLocation() + FVector(0.0, Offset, 0.0);
+    Location.Z = GetTopZ();
     const float* Multiplier = GradeMultipliers.Find(Grade);
     const float InitialHP = Type.BaseHP * (Multiplier ? *Multiplier : 1.f);
-    if (!StackItemClass || !FMath::IsFinite(InitialHP) || InitialHP <= 0.f) return;
+    if (!StackItemClass || !FMath::IsFinite(InitialHP) || InitialHP <= 0.f) return false;
 
     const FTransform SpawnTransform(FRotator::ZeroRotator, Location);
     AVTStackItem* Item = GetWorld()->SpawnActorDeferred<AVTStackItem>(
         StackItemClass, SpawnTransform, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-    if (!Item) return;
+    if (!Item) return false;
 
-    Item->InitializeItem(Type, DropOffset, DropFromZ, InitialHP);
+    Item->InitializeItem(Type, Offset, DropZ, InitialHP);
     Item->FinishSpawning(SpawnTransform);
-    if (!IsValid(Item)) return;
+    if (!IsValid(Item)) return false;
 
     RefreshOwnerPlayerState();
     Items.Add(Item);
     RecalculateHeight();
-    Controller->ShowLandingGrade(Grade);
+    return true;
 }
 
 void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController)

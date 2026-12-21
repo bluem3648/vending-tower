@@ -164,6 +164,7 @@ protected:
 private:
     friend class UVTAnimNotify_Hit;
     friend class FVTPracticeDummyTest;
+    friend class FVTPracticeStackTest;
     friend class FVTCombatFallbackTest;
     friend class FVTCharacterMotionTest;
     friend class UVTVendingMovementComponent;
