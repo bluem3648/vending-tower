@@ -236,22 +236,40 @@ def make_impacts():
 
     def render(name, buf, peak):
         fade_ends(buf, 0.0008, 0.018)
-        made.append(write_wav_mono("SFX_VT_Impact_" + name, [soft_clip(x) for x in buf], SR, peak))
+        samples = [soft_clip(x) for x in buf]
+        if name != "Guard":
+            # Tame the brittle edge introduced by saturation.
+            rolloff = Biquad("lp", 1040, .7)
+            samples = [rolloff.proc(x) for x in samples]
+        made.append(write_wav_mono("SFX_VT_Impact_" + name, samples, SR, peak))
 
-    light = modal_ring(0.215, [(385, .55, .045), (870, .34, .036), (2080, .26, .021)],
-                       rng, 1.35, .009, 2900)
-    mix_into(light, 0, tone_burst(.15, 250, 82, .038, .001), .94)
-    render("Light", light, .86)
+    def thud(duration, pitch, decay, seed):
+        # Fast pressure drop, a noisy midrange slap and a short, muffled body.
+        # The second partial keeps the punch audible on laptop speakers.
+        noise = random.Random(seed)
+        body = Biquad("bp", 235 * pitch, .72)
+        slap = Biquad("bp", 620 * pitch, .8)
+        edge = Biquad("lp", 2100 * pitch, .68)
+        rumble_cut = Biquad("hp", 44, .7)
+        out = []
+        phase = 0.0
+        for i in range(int(duration * SR)):
+            t = i / SR
+            phase += TWO_PI * pitch * (83 + 146 * math.exp(-t / .013)) / SR
+            sample = noise.uniform(-1, 1)
+            bass = math.sin(phase) + .38 * math.sin(2.03 * phase + .35)
+            pressure = (1.32 * bass + 5.0 * body.proc(sample)) * env_ad(t, .003, decay)
+            strike = 3.8 * slap.proc(sample) * env_ad(t, .0015, .021)
+            out.append(rumble_cut.proc(edge.proc(pressure + strike)))
+        return out
 
-    heavy = modal_ring(.46, [(195, .53, .105), (430, .4, .088), (980, .31, .06),
-                              (1810, .32, .035)], rng, 1.6, .012, 2450)
-    mix_into(heavy, 0, tone_burst(.31, 175, 48, .09, .001), 1.16)
-    mix_into(heavy, .014, tone_burst(.12, 315, 125, .036, .001), .53)
-    for delay, freq in [(.085, 2350), (.145, 2860), (.23, 2490), (.315, 3120)]:
-        mix_into(heavy, delay, modal_ring(.125, [(freq, .24, .028), (freq*1.44, .13, .02)],
-                                          rng, .16, .004, 3200), .64)
-    render("Kick", heavy[:int(.35 * SR)], .91)
-    render("Heavy", heavy, .94)
+    render("Light", thud(.215, 1.12, .049, 13), .95)
+    render("Kick", thud(.35, .97, .069, 17), .96)
+    heavy = thud(.46, .88, .083, 29)
+    # Only the finisher has a quiet, delayed vending-machine rattle.
+    for delay, freq in [(.135, 1410), (.21, 1780), (.29, 1530)]:
+        mix_into(heavy, delay, modal_ring(.105, [(freq, .055, .021)], rng))
+    render("Heavy", heavy, .97)
 
     guard = modal_ring(.145, [(1050, .5, .036), (1820, .43, .04), (2940, .25, .027),
                                (4420, .16, .018)], rng, .85, .005, 4200)

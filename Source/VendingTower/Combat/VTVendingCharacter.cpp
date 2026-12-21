@@ -739,7 +739,7 @@ void AVTVendingCharacter::PlayImpact(const FVector& Location, AVTVendingCharacte
 
     const VTImpact::FProfile& Profile = VTImpact::Get(Kind);
     const bool bGuard = Kind == EVTImpact::Guard;
-    VTAudio::PlayAt(this, FName(Profile.Sound), Location, .95f, Profile.Pitch);
+    VTAudio::PlayAt(this, FName(Profile.Sound), Location, bGuard ? .95f : 1.20f, Profile.Pitch);
     AVTHitPopup::Spawn(this, Location, Profile.Word);
 
     FlashStart = GetWorld()->GetTimeSeconds();
@@ -774,7 +774,7 @@ void AVTVendingCharacter::StartImpactRecoil(float Degrees, float Duration, FVect
     if (Degrees <= 0.f || !PC || !PC->IsLocalController() || PC->GetViewTarget() != this) return;
     Degrees *= .5f * VTUserSettings::GetImpactShake();
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Degrees <= RecoilDegrees * VTImpact::Pulse(Now - RecoilStart, RecoilDuration)) return;
+    if (Degrees <= RecoilDegrees * FMath::Abs(VTImpact::Pulse(Now - RecoilStart, RecoilDuration))) return;
     RecoilStart = Now;
     RecoilDegrees = Degrees;
     RecoilDuration = Duration;

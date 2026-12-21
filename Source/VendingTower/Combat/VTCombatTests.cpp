@@ -48,6 +48,11 @@ bool FVTImpactProfileTest::RunTest(const FString& Parameters)
         const FString Path = FString::Printf(TEXT("/Game/VendingTower/Audio/%s.%s"), Profile.Sound, Profile.Sound);
         TestNotNull(TEXT("Impact sound loads"), LoadObject<USoundWave>(nullptr, *Path));
         TestTrue(TEXT("Single impulse peaks within 20ms"), VTImpact::Pulse(.02f, Profile.RecoilSeconds) > .9f);
+        const float Rebound = VTImpact::Pulse(Profile.RecoilSeconds * .59f, Profile.RecoilSeconds);
+        if (Profile.Word == EVTHitWord::Block)
+            TestTrue(TEXT("Guard has no reverse shake"), Rebound >= 0.f);
+        else
+            TestTrue(TEXT("Impact has a smaller reverse shake"), Rebound < 0.f && Rebound > -.3f);
         TestEqual(TEXT("No residual camera shift"), VTImpact::Pulse(Profile.RecoilSeconds, Profile.RecoilSeconds), 0.f);
     }
     return true;
@@ -223,17 +228,17 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Repeated resolution produces only one popup"), PopupCount, 1);
     TestTrue(TEXT("First punch shows POW"), HasPopup(TEXT("T_VT_Hit_Pow")));
     const float ShakeScale = .5f * VTUserSettings::GetImpactShake();
-    TestEqual(TEXT("Attacker receives local jab recoil"), Attacker->RecoilDegrees, .12f * ShakeScale);
-    TestEqual(TEXT("Target receives local jab recoil"), Defender->RecoilDegrees, .18f * ShakeScale);
+    TestEqual(TEXT("Attacker receives local jab recoil"), Attacker->RecoilDegrees, .32f * ShakeScale);
+    TestEqual(TEXT("Target receives local jab recoil"), Defender->RecoilDegrees, .42f * ShakeScale);
     const FRotator ControlBefore = AttackerPC->GetControlRotation();
     FMinimalViewInfo StartView, PeakView, EndView;
     Attacker->CalcCamera(0.f, StartView);
     Attacker->RecoilStart -= .02;
     Attacker->CalcCamera(.02f, PeakView);
-    Attacker->RecoilStart -= .08;
-    Attacker->CalcCamera(.08f, EndView);
+    Attacker->RecoilStart -= .10;
+    Attacker->CalcCamera(.10f, EndView);
     TestTrue(TEXT("Camera peaks at configured strength"),
-        FMath::IsNearlyEqual(PeakView.Rotation.Pitch - StartView.Rotation.Pitch, .12 * ShakeScale, .0001));
+        FMath::IsNearlyEqual(PeakView.Rotation.Pitch - StartView.Rotation.Pitch, .32 * ShakeScale, .0001));
     TestTrue(TEXT("Camera returns to original rotation"), StartView.Rotation.Equals(EndView.Rotation));
     TestTrue(TEXT("Camera leaves control rotation intact"), AttackerPC->GetControlRotation().Equals(ControlBefore));
     TestTrue(TEXT("Impact starts stun"), Defender->IsHitStunned());
