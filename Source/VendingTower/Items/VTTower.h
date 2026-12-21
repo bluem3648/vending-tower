@@ -1,0 +1,95 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "../VTGameplayTypes.h"
+#include "VTTower.generated.h"
+
+class APlayerState;
+class AVTStackItem;
+class UStaticMeshComponent;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnHeightChanged, float, Height);
+
+UCLASS(Blueprintable)
+class VENDINGTOWER_API AVTTower : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AVTTower();
+    virtual void SetOwner(AActor* NewOwner) override;
+
+    UFUNCTION(BlueprintPure, Category="VT|Items")
+    float GetTopZ() const;
+
+    UFUNCTION(BlueprintPure, Category="VT|Items")
+    AVTStackItem* GetTopItem() const;
+
+    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
+    void AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ);
+
+    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
+    void ApplyDamageToTop(float Amount, AController* InstigatorController);
+
+    UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
+    EVTItemKind RollNextItemKind() const;
+
+    UFUNCTION(BlueprintPure, Category="VT|Items")
+    bool GetItemType(EVTItemKind Kind, FVTItemType& OutType) const;
+
+    UPROPERTY(BlueprintAssignable, Category="VT|Items")
+    FVTOnHeightChanged OnHeightChanged;
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void OnConstruction(const FTransform& Transform) override;
+    virtual void Destroyed() override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    UFUNCTION(BlueprintImplementableEvent, Category="VT|Items")
+    void ReceiveItemBroken(EVTItemKind Kind, FVector Location);
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Items")
+    TObjectPtr<UStaticMeshComponent> BaseMesh;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Items", meta=(RequiredAssetDataTags="RowStructure=/Script/VendingTower.VTItemType"))
+    TObjectPtr<UDataTable> ItemTypes;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Items")
+    TSubclassOf<AVTStackItem> StackItemClass;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Items")
+    TMap<EVTLandingGrade, float> GradeMultipliers;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Items", meta=(ClampMin="1"))
+    float BaseWidth = 100.f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Items", meta=(ClampMin="1"))
+    float BaseHeight = 10.f;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="VT|Items")
+    TArray<TObjectPtr<AVTStackItem>> Items;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="VT|Items")
+    TObjectPtr<APlayerState> OwnerPlayerState;
+
+    UPROPERTY(ReplicatedUsing=OnRep_TowerHeight, BlueprintReadOnly, Category="VT|Items")
+    float TowerHeight = 0.f;
+
+private:
+    void RefreshOwnerPlayerState();
+    void RecalculateHeight();
+
+    UFUNCTION()
+    void OnRep_TowerHeight();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastShowMiss(EVTItemKind Kind, FVector Location, float LateralDirection);
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastShowBreak(EVTItemKind Kind, FVector Location);
+
+    UPROPERTY()
+    TObjectPtr<UStaticMesh> MissPrimitive;
+};

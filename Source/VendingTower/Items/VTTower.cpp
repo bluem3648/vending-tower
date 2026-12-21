@@ -1,0 +1,241 @@
+#include "VTTower.h"
+
+#include "VTItemRules.h"
+#include "VTItemVisuals.h"
+#include "VTStackItem.h"
+#include "../VTPlayerController.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerState.h"
+#include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
+
+AVTTower::AVTTower()
+{
+    bReplicates = true;
+    StackItemClass = AVTStackItem::StaticClass();
+    GradeMultipliers.Add(EVTLandingGrade::Perfect, 1.5f);
+    GradeMultipliers.Add(EVTLandingGrade::Good, 1.f);
+    GradeMultipliers.Add(EVTLandingGrade::Risky, 0.5f);
+
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("BottomPivot")));
+    BaseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BaseMesh"));
+    BaseMesh->SetupAttachment(GetRootComponent());
+    BaseMesh->SetCollisionProfileName(TEXT("BlockAll"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    BaseMesh->SetStaticMesh(Cylinder.Object);
+    MissPrimitive = Cylinder.Object;
+    VTItemVisuals::FitPrimitive(*BaseMesh, BaseWidth, BaseHeight);
+}
+
+void AVTTower::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    VTItemVisuals::FitPrimitive(*BaseMesh, BaseWidth, BaseHeight);
+}
+
+void AVTTower::BeginPlay()
+{
+    if (HasAuthority()) RefreshOwnerPlayerState();
+    Super::BeginPlay();
+}
+
+void AVTTower::SetOwner(AActor* NewOwner)
+{
+    Super::SetOwner(NewOwner);
+    if (HasAuthority()) RefreshOwnerPlayerState();
+}
+
+void AVTTower::RefreshOwnerPlayerState()
+{
+    const AController* Controller = Cast<AController>(GetOwner());
+    OwnerPlayerState = Controller ? Controller->GetPlayerState<APlayerState>() : nullptr;
+}
+
+void AVTTower::Destroyed()
+{
+    if (HasAuthority())
+    {
+        for (AVTStackItem* Item : Items)
+        {
+            if (IsValid(Item)) Item->Destroy();
+        }
+    }
+    Super::Destroyed();
+}
+
+float AVTTower::GetTopZ() const
+{
+    return static_cast<float>(GetActorLocation().Z) + BaseHeight + TowerHeight;
+}
+
+AVTStackItem* AVTTower::GetTopItem() const
+{
+    return Items.IsEmpty() ? nullptr : Items.Last().Get();
+}
+
+bool AVTTower::GetItemType(EVTItemKind Kind, FVTItemType& OutType) const
+{
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(VTItemRules::Kinds); ++Index)
+    {
+        if (VTItemRules::Kinds[Index] != Kind) continue;
+
+        OutType = VTItemRules::DefaultType(Kind);
+        if (ItemTypes && ItemTypes->GetRowStruct() == FVTItemType::StaticStruct())
+        {
+            const FVTItemType* Row = ItemTypes->FindRow<FVTItemType>(VTItemRules::RowNames[Index], TEXT("VT tower"), false);
+            if (Row && Row->Kind == Kind &&
+                FMath::IsFinite(Row->Width) && Row->Width >= 1.f &&
+                FMath::IsFinite(Row->Height) && Row->Height >= 1.f &&
+                FMath::IsFinite(Row->BaseHP) && Row->BaseHP >= 1.f &&
+                FMath::IsFinite(Row->SpawnWeight) && Row->SpawnWeight >= 0.f)
+            {
+                OutType = *Row;
+            }
+        }
+        return true;
+    }
+    OutType = FVTItemType{};
+    return false;
+}
+
+EVTItemKind AVTTower::RollNextItemKind() const
+{
+    if (!HasAuthority()) return EVTItemKind::Can;
+
+    TArray<FVTItemType> Types;
+    Types.Reserve(UE_ARRAY_COUNT(VTItemRules::Kinds));
+    for (const EVTItemKind Kind : VTItemRules::Kinds)
+    {
+        GetItemType(Kind, Types.AddDefaulted_GetRef());
+    }
+    return VTItemRules::SelectKind(Types, FMath::FRand());
+}
+
+void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
+{
+    if (!HasAuthority() || !FMath::IsFinite(DropOffset) || !FMath::IsFinite(DropFromZ)) return;
+
+    AVTPlayerController* Controller = Cast<AVTPlayerController>(GetOwner());
+    if (!IsValid(Controller) || Controller->GetGameplayPhase() != EVTPhase::Stack) return;
+
+    FVTItemType Type;
+    if (!GetItemType(Kind, Type)) return;
+
+    const AVTStackItem* Top = GetTopItem();
+    const float SupportCenter = Top ? Top->CenterOffset : 0.f;
+    const float SupportWidth = Top ? Top->Width : BaseWidth;
+    const EVTLandingGrade Grade = VTItemRules::Grade(DropOffset, SupportCenter, SupportWidth);
+    FVector Location = GetActorLocation() + FVector(0.0, DropOffset, 0.0);
+    Location.Z = GetTopZ();
+    if (Grade == EVTLandingGrade::Miss)
+    {
+        Location.Z = FMath::Max(Location.Z, static_cast<double>(DropFromZ));
+        MulticastShowMiss(Kind, Location, DropOffset >= SupportCenter ? 1.f : -1.f);
+        Controller->ClientShowLandingGrade(Grade);
+        return;
+    }
+
+    const float* Multiplier = GradeMultipliers.Find(Grade);
+    const float InitialHP = Type.BaseHP * (Multiplier ? *Multiplier : 1.f);
+    if (!StackItemClass || !FMath::IsFinite(InitialHP) || InitialHP <= 0.f) return;
+
+    const FTransform SpawnTransform(FRotator::ZeroRotator, Location);
+    AVTStackItem* Item = GetWorld()->SpawnActorDeferred<AVTStackItem>(
+        StackItemClass, SpawnTransform, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if (!Item) return;
+
+    Item->InitializeItem(Type, DropOffset, DropFromZ, InitialHP);
+    Item->FinishSpawning(SpawnTransform);
+    if (!IsValid(Item)) return;
+
+    RefreshOwnerPlayerState();
+    Items.Add(Item);
+    RecalculateHeight();
+    Controller->ClientShowLandingGrade(Grade);
+}
+
+void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController)
+{
+    if (!HasAuthority() || !FMath::IsFinite(Amount) || Amount <= 0.f) return;
+
+    const AVTPlayerController* Attacker = Cast<AVTPlayerController>(InstigatorController);
+    if (!IsValid(Attacker) || Attacker == GetOwner() || Attacker->GetGameplayPhase() != EVTPhase::Fight) return;
+
+    AVTStackItem* Top = GetTopItem();
+    if (!IsValid(Top)) return;
+
+    if (!Top->ApplyStackDamage(Amount))
+    {
+        Top->OnRep_CurrentHP();
+        return;
+    }
+
+    const FVector Location = Top->GetActorLocation();
+    const EVTItemKind Kind = Top->ItemKind;
+    Items.Pop();
+    Top->Destroy();
+    RecalculateHeight();
+    MulticastShowBreak(Kind, Location);
+}
+
+void AVTTower::RecalculateHeight()
+{
+    float NewHeight = 0.f;
+    for (const AVTStackItem* Item : Items)
+    {
+        if (IsValid(Item)) NewHeight += Item->Height;
+    }
+    ForceNetUpdate();
+    if (TowerHeight != NewHeight)
+    {
+        TowerHeight = NewHeight;
+        OnRep_TowerHeight();
+    }
+}
+
+void AVTTower::OnRep_TowerHeight()
+{
+    OnHeightChanged.Broadcast(TowerHeight);
+}
+
+void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Location, float LateralDirection)
+{
+    if (GetNetMode() == NM_DedicatedServer || !HasActorBegunPlay()) return;
+
+    FVTItemType Type;
+    if (!GetItemType(Kind, Type)) return;
+
+    FActorSpawnParameters Params;
+    Params.ObjectFlags |= RF_Transient;
+    AActor* Debris = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+    if (!Debris) return;
+
+    UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Debris);
+    Debris->SetRootComponent(Mesh);
+    Mesh->SetStaticMesh(Type.Mesh ? Type.Mesh.Get() : MissPrimitive.Get());
+    if (!Type.Mesh) VTItemVisuals::FitPrimitive(*Mesh, Type.Width, Type.Height);
+    Mesh->SetRelativeLocation(Mesh->GetRelativeLocation() + Location);
+    Mesh->SetMobility(EComponentMobility::Movable);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
+    Mesh->SetCollisionObjectType(ECC_PhysicsBody);
+    Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Mesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+    Mesh->RegisterComponent();
+    Mesh->SetSimulatePhysics(true);
+    Mesh->AddImpulse(FVector(0.0, 120.0 * LateralDirection, 0.0), NAME_None, true);
+    Mesh->AddAngularImpulseInDegrees(FVector(180.0 * LateralDirection, 0.0, 0.0), NAME_None, true);
+    Debris->SetLifeSpan(3.f);
+}
+
+void AVTTower::MulticastShowBreak_Implementation(EVTItemKind Kind, FVector Location)
+{
+    if (GetNetMode() != NM_DedicatedServer) ReceiveItemBroken(Kind, Location);
+}
+
+void AVTTower::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AVTTower, Items);
+    DOREPLIFETIME(AVTTower, OwnerPlayerState);
+    DOREPLIFETIME(AVTTower, TowerHeight);
+}
