@@ -39,18 +39,18 @@ bool UVTRoomWidget::Initialize()
 	return true;
 }
 
-UVTRoomWidget::FSlotWidgets UVTRoomWidget::BuildPlayerSlot(const FName Prefix, const FText& TeamLabel, const FLinearColor& AccentColor)
+UVTRoomWidget::FSlotWidgets UVTRoomWidget::BuildPlayerSlot(const FName Prefix, const FText& TeamLabel, const FLinearColor& AccentColor, const FLinearColor& TeamTextColor)
 {
 	FSlotWidgets Out;
 	const FString P = Prefix.ToString();
 
-	Out.Card = MakeCard(WidgetTree, *(P + TEXT("_Card")), Paper, 26.f, 4.f, FMargin(22.f, 20.f));
+	Out.Card = MakeCard(WidgetTree, *(P + TEXT("_Card")), Paper, 26.f, 4.f, FMargin(18.f, 18.f));
 	UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *(P + TEXT("_Col")));
 	Out.Card->SetContent(Col);
 
 	// 상단: 팀 뱃지 + "나" 뱃지
 	UHorizontalBox* TopRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_Top")));
-	Out.TeamBadge = MakeBadge(WidgetTree, *(P + TEXT("_TeamBadge")), TeamLabel, AccentColor, FLinearColor::White, 13, Out.TeamText, FMargin(12.f, 5.f), 2.5f);
+	Out.TeamBadge = MakeBadge(WidgetTree, *(P + TEXT("_TeamBadge")), TeamLabel, AccentColor, TeamTextColor, 12, Out.TeamText, FMargin(10.f, 5.f), 2.5f);
 	TopRow->AddChildToHorizontalBox(Out.TeamBadge)->SetVerticalAlignment(VAlign_Center);
 
 	UBorder* Gap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_TopGap")));
@@ -85,6 +85,7 @@ void UVTRoomWidget::BuildDefaultLayout()
 		Coral, 0.f, false, 0.36f);
 
 	WidgetTree->RootWidget = Shell.Root;
+	ModalCardSize = Cast<USizeBox>(WidgetTree->FindWidget(TEXT("RoomModal_CardSize")));
 	RoomTitleText = Shell.TitleText;
 	UVerticalBox* Body = Shell.Body;
 
@@ -119,24 +120,39 @@ void UVTRoomWidget::BuildDefaultLayout()
 	MetaRow->AddChildToHorizontalBox(CountBadge)->SetVerticalAlignment(VAlign_Center);
 	AddRow(Body, MetaRow, 0.f);
 
-	// ---- 플레이어 슬롯 2칸
+	// ---- 플레이어 슬롯 (최대 3칸)
 	UHorizontalBox* SlotsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RoomSlotsRow"));
-	Slot1 = BuildPlayerSlot(TEXT("Slot1"), LOCTEXT("P1", "P1 · HOT PUNCH"), Coral);
+	Slot1 = BuildPlayerSlot(TEXT("Slot1"), LOCTEXT("P1", "P1 · HOT PUNCH"), Coral, FLinearColor::White);
 	UHorizontalBoxSlot* S1 = SlotsRow->AddChildToHorizontalBox(Slot1.Card);
 	S1->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	UTextBlock* VsTxt = nullptr;
-	UBorder* VsBadge = MakeBadge(WidgetTree, TEXT("RoomVsBadge"), FText::FromString(TEXT("VS")), Honey, Navy, 20, VsTxt, FMargin(16.f, 10.f), 3.5f);
-	VsBadge->SetRenderTransformAngle(-6.f);
-	VsBadgeContainer = VsBadge;
-	UHorizontalBoxSlot* VsSlot = SlotsRow->AddChildToHorizontalBox(VsBadge);
-	VsSlot->SetVerticalAlignment(VAlign_Center);
-	VsSlot->SetPadding(FMargin(16.f, 0.f));
+	UTextBlock* Vs12Txt = nullptr;
+	UBorder* VsBadge12 = MakeBadge(WidgetTree, TEXT("RoomVsBadge12"), FText::FromString(TEXT("VS")), Honey, Navy, 18, Vs12Txt, FMargin(12.f, 8.f), 3.f);
+	VsBadge12->SetRenderTransformAngle(-6.f);
+	VsBadge12Container = VsBadge12;
+	UHorizontalBoxSlot* Vs12Slot = SlotsRow->AddChildToHorizontalBox(VsBadge12);
+	Vs12Slot->SetVerticalAlignment(VAlign_Center);
+	Vs12Slot->SetPadding(FMargin(10.f, 0.f));
 
-	Slot2 = BuildPlayerSlot(TEXT("Slot2"), LOCTEXT("P2", "P2 · ICE KICK"), Sky);
+	Slot2 = BuildPlayerSlot(TEXT("Slot2"), LOCTEXT("P2", "P2 · ICE KICK"), Sky, FLinearColor::White);
 	SecondSlotContainer = Slot2.Card;
 	UHorizontalBoxSlot* S2 = SlotsRow->AddChildToHorizontalBox(Slot2.Card);
 	S2->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	UTextBlock* Vs23Txt = nullptr;
+	UBorder* VsBadge23 = MakeBadge(WidgetTree, TEXT("RoomVsBadge23"), FText::FromString(TEXT("VS")), Honey, Navy, 18, Vs23Txt, FMargin(12.f, 8.f), 3.f);
+	VsBadge23->SetRenderTransformAngle(6.f);
+	VsBadge23->SetVisibility(ESlateVisibility::Collapsed);
+	VsBadge23Container = VsBadge23;
+	UHorizontalBoxSlot* Vs23Slot = SlotsRow->AddChildToHorizontalBox(VsBadge23);
+	Vs23Slot->SetVerticalAlignment(VAlign_Center);
+	Vs23Slot->SetPadding(FMargin(10.f, 0.f));
+
+	Slot3 = BuildPlayerSlot(TEXT("Slot3"), LOCTEXT("P3", "P3 · MINT GUARD"), Mint, Navy);
+	Slot3.Card->SetVisibility(ESlateVisibility::Collapsed);
+	ThirdSlotContainer = Slot3.Card;
+	UHorizontalBoxSlot* S3 = SlotsRow->AddChildToHorizontalBox(Slot3.Card);
+	S3->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 	AddRow(Body, SlotsRow, 20.f);
 
@@ -204,7 +220,7 @@ void UVTRoomWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-void UVTRoomWidget::UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const AVTPlayerState* PS, bool bIsMe, bool bIsHostSlot)
+void UVTRoomWidget::UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const AVTPlayerState* PS, bool bIsMe, bool bIsHostSlot, const FLinearColor& AccentColor)
 {
 	if (!PS)
 	{
@@ -237,10 +253,9 @@ void UVTRoomWidget::UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const AVTPlayerS
 	}
 
 	const bool bReady = PS->bIsReady;
-	const FLinearColor Accent = bIsHostSlot ? Coral : Sky;
 	if (SlotWidgets.Card)
 	{
-		SlotWidgets.Card->SetBrush(RoundedBox(Paper, 26.f, (bIsHostSlot || bReady) ? Accent : Navy, 4.f));
+		SlotWidgets.Card->SetBrush(RoundedBox(Paper, 26.f, (bIsHostSlot || bReady) ? AccentColor : Navy, 4.f));
 	}
 	if (SlotWidgets.MeBadge)
 	{
@@ -299,10 +314,15 @@ void UVTRoomWidget::RefreshRoom()
 		NetworkBadgeText->SetText(bSteam ? LOCTEXT("Steam", "Steam") : LOCTEXT("LAN", "LAN"));
 	}
 
-	const int32 MaxPlayers = GS ? FMath::Max(1, GS->MaxMatchPlayers) : 2;
+	const int32 MaxPlayers = GS ? FMath::Clamp(GS->MaxMatchPlayers, 1, 3) : 2;
 	const bool bSolo = MaxPlayers == 1;
+	const bool bTrio = MaxPlayers >= 3;
 	const bool bQuick = GS && GS->bQuickMatch;
 
+	if (ModalCardSize)
+	{
+		ModalCardSize->SetWidthOverride(bTrio ? 1000.f : 860.f);
+	}
 	if (RoomTitleText)
 	{
 		const FString Title = (GS && !GS->RoomName.IsEmpty()) ? GS->RoomName : TEXT("자판기 타워 대결");
@@ -310,7 +330,10 @@ void UVTRoomWidget::RefreshRoom()
 	}
 	if (ModeBadgeText)
 	{
-		ModeBadgeText->SetText(bSolo ? LOCTEXT("Solo", "혼자 연습") : LOCTEXT("Duo", "1 : 1 대전"));
+		const FText ModeLabel = bSolo
+			? LOCTEXT("Solo", "혼자 연습")
+			: (bTrio ? LOCTEXT("Trio", "1 : 1 : 1 난투") : LOCTEXT("Duo", "1 : 1 대전"));
+		ModeBadgeText->SetText(ModeLabel);
 	}
 	if (SpeedBadgeText)
 	{
@@ -332,17 +355,24 @@ void UVTRoomWidget::RefreshRoom()
 
 	if (SecondSlotContainer)
 	{
-		SecondSlotContainer->SetVisibility(bSolo ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+		SecondSlotContainer->SetVisibility(MaxPlayers >= 2 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
-	if (VsBadgeContainer)
+	if (VsBadge12Container)
 	{
-		VsBadgeContainer->SetVisibility(bSolo ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+		VsBadge12Container->SetVisibility(MaxPlayers >= 2 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+	if (ThirdSlotContainer)
+	{
+		ThirdSlotContainer->SetVisibility(MaxPlayers >= 3 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+	if (VsBadge23Container)
+	{
+		VsBadge23Container->SetVisibility(MaxPlayers >= 3 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 
-	// 플레이어 정렬: 방장 왼쪽, 도전자 오른쪽
+	// 플레이어 정렬: 방장 P1, 나머지 도전자는 PlayerId 오름차순으로 P2/P3
 	const AVTPlayerState* HostPS = nullptr;
-	const AVTPlayerState* GuestPS = nullptr;
-	int32 TotalPlayers = 0;
+	TArray<const AVTPlayerState*> Challengers;
 	if (GS)
 	{
 		for (APlayerState* BasePS : GS->PlayerArray)
@@ -352,22 +382,29 @@ void UVTRoomWidget::RefreshRoom()
 			{
 				continue;
 			}
-			++TotalPlayers;
 			if (VTPS->bIsHost && !HostPS)
 			{
 				HostPS = VTPS;
 			}
-			else if (!GuestPS)
+			else
 			{
-				GuestPS = VTPS;
+				Challengers.Add(VTPS);
 			}
 		}
-		if (!HostPS && GuestPS)
+		Challengers.Sort([](const AVTPlayerState& A, const AVTPlayerState& B)
 		{
-			HostPS = GuestPS;
-			GuestPS = nullptr;
+			return A.GetPlayerId() < B.GetPlayerId();
+		});
+		if (!HostPS && Challengers.Num() > 0)
+		{
+			HostPS = Challengers[0];
+			Challengers.RemoveAt(0);
 		}
 	}
+
+	const int32 TotalPlayers = (HostPS ? 1 : 0) + Challengers.Num();
+	const AVTPlayerState* Guest1PS = Challengers.IsValidIndex(0) ? Challengers[0] : nullptr;
+	const AVTPlayerState* Guest2PS = Challengers.IsValidIndex(1) ? Challengers[1] : nullptr;
 
 	if (CountBadgeText)
 	{
@@ -379,12 +416,21 @@ void UVTRoomWidget::RefreshRoom()
 	}
 	LastPlayerCount = TotalPlayers;
 
-	UpdatePlayerSlot(Slot1, HostPS, HostPS && HostPS == MyPS, true);
-	UpdatePlayerSlot(Slot2, GuestPS, GuestPS && GuestPS == MyPS, false);
+	UpdatePlayerSlot(Slot1, HostPS, HostPS && HostPS == MyPS, true, Coral);
+	UpdatePlayerSlot(Slot2, Guest1PS, Guest1PS && Guest1PS == MyPS, false, Sky);
+	UpdatePlayerSlot(Slot3, Guest2PS, Guest2PS && Guest2PS == MyPS, false, Mint);
 
 	const bool bAmHost = MyPS ? MyPS->bIsHost : (PC && PC->GetNetMode() != NM_Client);
 	const bool bEnoughPlayers = TotalPlayers >= MaxPlayers;
-	const bool bGuestsReady = !GuestPS || GuestPS->bIsReady;
+	bool bGuestsReady = true;
+	for (const AVTPlayerState* Challenger : Challengers)
+	{
+		if (!Challenger || !Challenger->bIsReady)
+		{
+			bGuestsReady = false;
+			break;
+		}
+	}
 	const bool bCanStart = bEnoughPlayers && bGuestsReady;
 
 	if (PrimaryButton)
@@ -416,11 +462,15 @@ void UVTRoomWidget::RefreshRoom()
 		{
 			if (!bEnoughPlayers)
 			{
-				HintText->SetText(LOCTEXT("HintNeedPlayer", "상대가 입장하면 게임을 시작할 수 있어요"));
+				HintText->SetText(bTrio
+					? LOCTEXT("HintNeedPlayersTrio", "플레이어가 모두 입장하면 시작할 수 있어요")
+					: LOCTEXT("HintNeedPlayer", "상대가 입장하면 게임을 시작할 수 있어요"));
 			}
 			else if (!bGuestsReady)
 			{
-				HintText->SetText(LOCTEXT("HintNeedReady", "상대가 준비 버튼을 누르면 시작할 수 있어요"));
+				HintText->SetText(bTrio
+					? LOCTEXT("HintNeedReadyTrio", "모든 도전자가 준비 버튼을 누르면 시작할 수 있어요")
+					: LOCTEXT("HintNeedReady", "상대가 준비 버튼을 누르면 시작할 수 있어요"));
 			}
 			else
 			{

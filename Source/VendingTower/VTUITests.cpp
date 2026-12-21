@@ -2,6 +2,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/EditableTextBox.h"
 #include "Components/ScrollBox.h"
@@ -298,6 +299,212 @@ bool FVTLoadingManifestTest::RunTest(const FString& Parameters)
 		Screen->UpdateVisuals(1.0f, 1.0f, FText::FromString(TEXT("준비 완료!")), true, 1.0f);
 		TestTrue(TEXT("Progress reaches 100%"), FMath::IsNearlyEqual(Screen->GetDisplayedProgress(), 1.0f));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTThreePlayerMatchAndLogoutTest, "VendingTower.Flow.ThreePlayerMatchAndLogout",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTThreePlayerMatchAndLogoutTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CreateUITestWorld();
+	if (!TestNotNull(TEXT("Test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+
+	AVTGameMode* GM = World->SpawnActor<AVTGameMode>();
+	AVTGameState* GS = World->SpawnActor<AVTGameState>();
+	if (!TestNotNull(TEXT("GameMode"), GM) || !TestNotNull(TEXT("GameState"), GS))
+	{
+		return false;
+	}
+	GM->GameState = GS;
+	World->SetGameState(GS);
+	GM->PlayersToStart = 3;
+	GS->SetRoomInfo(TEXT("3인 난투"), false, 3, 10.f, 10.f, 180.f, 8.f);
+
+	auto MakePlayer = [World, GS](int32 PlayerId, const TCHAR* Name, bool bHost) -> AVTPlayerController*
+	{
+		AVTPlayerController* PC = World->SpawnActor<AVTPlayerController>();
+		AVTPlayerState* PS = World->SpawnActor<AVTPlayerState>();
+		if (!PC || !PS)
+		{
+			return nullptr;
+		}
+		PS->SetPlayerId(PlayerId);
+		PS->SetPlayerName(Name);
+		PS->SetHost(bHost);
+		PS->SetReady(false);
+		PS->SetOwner(PC);
+		PC->PlayerState = PS;
+		if (!bHost)
+		{
+			PC->SetReplicates(true);
+			PC->SetAutonomousProxy(true);
+		}
+		GS->AddPlayerState(PS);
+		return PC;
+	};
+
+	AVTPlayerController* PC0 = MakePlayer(1, TEXT("Host"), true);
+	AVTPlayerController* PC1 = MakePlayer(2, TEXT("GuestA"), false);
+	if (!TestNotNull(TEXT("PC0"), PC0) || !TestNotNull(TEXT("PC1"), PC1))
+	{
+		return false;
+	}
+
+	AVTPlayerState* PS0 = PC0->GetPlayerState<AVTPlayerState>();
+	AVTPlayerState* PS1 = PC1->GetPlayerState<AVTPlayerState>();
+	PS1->SetReady(true);
+	TestFalse(TEXT("Cannot start 3-player match with 2 players"), GM->CanStartMatch());
+
+	AVTPlayerController* PC2 = MakePlayer(3, TEXT("GuestB"), false);
+	if (!TestNotNull(TEXT("PC2"), PC2))
+	{
+		return false;
+	}
+	AVTPlayerState* PS2 = PC2->GetPlayerState<AVTPlayerState>();
+	TestFalse(TEXT("Cannot start when GuestB is not ready"), GM->CanStartMatch());
+
+	PS2->SetReady(true);
+	TestTrue(TEXT("Can start when all 3 players are present and challengers ready"), GM->CanStartMatch());
+
+	// 대기실 → 탐색 → 쌓기 → 싸움 진입
+	GM->SkipPhase();
+	GM->SkipPhase();
+	GM->SkipPhase();
+	TestEqual(TEXT("In Fight phase"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+
+	// 1명 이탈: 2명 남았으므로 경기 유지 (엔진 수명주기와 동일하게 퇴장 직후 컨트롤러 제거)
+	GM->Logout(PC2);
+	PC2->Destroy();
+	TestEqual(TEXT("Match continues in Fight when 2 players remain"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+	TestNull(TEXT("No winner yet with 2 remaining"), GS->WinnerPlayerState.Get());
+
+	// 2명째 이탈: 마지막 1명(Host) 즉시 승리
+	GM->Logout(PC1);
+	PC1->Destroy();
+	TestEqual(TEXT("Match ends in Result when 1 player remains"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
+	TestEqual(TEXT("Last player standing wins"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(PS0));
+
+	// 결과 → 대기실 복귀
+	GM->SkipPhase();
+	TestEqual(TEXT("Returns to WaitingForPlayers after 3-player result"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
+	TestNull(TEXT("Winner cleared after returning to room"), GS->WinnerPlayerState.Get());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTThreePlayerRoomAndResultTest, "VendingTower.UI.ThreePlayerRoomAndResult",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTThreePlayerRoomAndResultTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CreateUITestWorld();
+	if (!TestNotNull(TEXT("Test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+
+	const UFont* Nanum = VTWidgetUtils::GetNanumSquareFont();
+	if (!TestNotNull(TEXT("NanumSquare font"), Nanum))
+	{
+		return false;
+	}
+
+	UVTCreateRoomWidget* CreateRoom = CreateWidget<UVTCreateRoomWidget>(World, UVTCreateRoomWidget::StaticClass());
+	UVTRoomWidget* Room = CreateWidget<UVTRoomWidget>(World, UVTRoomWidget::StaticClass());
+	UVTFindRoomWidget* FindRoom = CreateWidget<UVTFindRoomWidget>(World, UVTFindRoomWidget::StaticClass());
+	UVTResultWidget* Result = CreateWidget<UVTResultWidget>(World, UVTResultWidget::StaticClass());
+	if (!TestNotNull(TEXT("CreateRoom"), CreateRoom)
+		|| !TestNotNull(TEXT("Room"), Room)
+		|| !TestNotNull(TEXT("FindRoom"), FindRoom)
+		|| !TestNotNull(TEXT("Result"), Result))
+	{
+		return false;
+	}
+
+	TestNotNull(TEXT("CreateRoom TrioButton"), CreateRoom->WidgetTree->FindWidget(TEXT("TrioButton")));
+	TestNotNull(TEXT("Room Slot3_Card"), Room->WidgetTree->FindWidget(TEXT("Slot3_Card")));
+	TestNotNull(TEXT("Room RoomVsBadge23"), Room->WidgetTree->FindWidget(TEXT("RoomVsBadge23")));
+	TestNotNull(TEXT("Result RankCard_2"), Result->WidgetTree->FindWidget(TEXT("RankCard_2")));
+
+	// 3인 방 검색 결과 및 입장 버튼 활성화 확인
+	TArray<FVTMatchInfo> Matches;
+	FVTMatchInfo TrioRoom;
+	TrioRoom.Index = 0;
+	TrioRoom.RoomName = TEXT("셋이 한 판");
+	TrioRoom.HostName = TEXT("PlayerOne");
+	TrioRoom.CurrentPlayers = 2;
+	TrioRoom.MaxPlayers = 3;
+	TrioRoom.PingMs = 32;
+	Matches.Add(TrioRoom);
+
+	FindRoom->PopulateRooms(Matches);
+	TestNotNull(TEXT("FindRoom RoomMode_0 chip"), FindRoom->WidgetTree->FindWidget(TEXT("RoomMode_0")));
+	const UButton* JoinBtn = Cast<UButton>(FindRoom->WidgetTree->FindWidget(TEXT("FindJoinButton")));
+	TestTrue(TEXT("JoinButton enabled for 2/3 trio room"), JoinBtn && JoinBtn->GetIsEnabled());
+
+	// 3인 GameState 연결 후 대기실/결과 UI 갱신 검증
+	AVTGameState* GS = World->SpawnActor<AVTGameState>();
+	if (!TestNotNull(TEXT("GameState"), GS))
+	{
+		return false;
+	}
+	World->SetGameState(GS);
+	GS->SetRoomInfo(TEXT("셋이 한 판"), false, 3, 10.f, 10.f, 180.f, 8.f);
+
+	AVTPlayerState* PS1 = World->SpawnActor<AVTPlayerState>();
+	AVTPlayerState* PS2 = World->SpawnActor<AVTPlayerState>();
+	AVTPlayerState* PS3 = World->SpawnActor<AVTPlayerState>();
+	PS1->SetPlayerId(10); PS1->SetPlayerName(TEXT("P1")); PS1->SetHost(true);  PS1->SetTowerHeight(200.f);
+	PS2->SetPlayerId(20); PS2->SetPlayerName(TEXT("P2")); PS2->SetHost(false); PS2->SetTowerHeight(450.f); PS2->SetReady(true);
+	PS3->SetPlayerId(30); PS3->SetPlayerName(TEXT("P3")); PS3->SetHost(false); PS3->SetTowerHeight(320.f); PS3->SetReady(true);
+	GS->AddPlayerState(PS1);
+	GS->AddPlayerState(PS2);
+	GS->AddPlayerState(PS3);
+	GS->WinnerPlayerState = PS2;
+
+	Room->RefreshRoom();
+	const UWidget* Slot3Card = Room->WidgetTree->FindWidget(TEXT("Slot3_Card"));
+	const UWidget* Vs23 = Room->WidgetTree->FindWidget(TEXT("RoomVsBadge23"));
+	TestEqual(TEXT("Room Slot3 visible for 3-player mode"), Slot3Card ? Slot3Card->GetVisibility() : ESlateVisibility::Collapsed, ESlateVisibility::Visible);
+	TestEqual(TEXT("Room VsBadge23 visible for 3-player mode"), Vs23 ? Vs23->GetVisibility() : ESlateVisibility::Collapsed, ESlateVisibility::Visible);
+	const UTextBlock* ModeBadge = Cast<UTextBlock>(Room->WidgetTree->FindWidget(TEXT("RoomModeBadge_Text")));
+	if (ModeBadge)
+	{
+		TestTrue(TEXT("Room mode badge mentions 1 : 1 : 1"), ModeBadge->GetText().ToString().Contains(TEXT("1 : 1 : 1")));
+	}
+
+	Result->ShowResult();
+	const UWidget* RankCard2 = Result->WidgetTree->FindWidget(TEXT("RankCard_2"));
+	TestEqual(TEXT("Result RankCard_2 visible for 3 players"), RankCard2 ? RankCard2->GetVisibility() : ESlateVisibility::Collapsed, ESlateVisibility::Visible);
+	const UTextBlock* FirstPlaceName = Cast<UTextBlock>(Result->WidgetTree->FindWidget(TEXT("RankName_0")));
+	const UTextBlock* SecondPlaceName = Cast<UTextBlock>(Result->WidgetTree->FindWidget(TEXT("RankName_1")));
+	const UTextBlock* ThirdPlaceName = Cast<UTextBlock>(Result->WidgetTree->FindWidget(TEXT("RankName_2")));
+	if (TestNotNull(TEXT("RankName_0"), FirstPlaceName)
+		&& TestNotNull(TEXT("RankName_1"), SecondPlaceName)
+		&& TestNotNull(TEXT("RankName_2"), ThirdPlaceName))
+	{
+		TestEqual(TEXT("Rank 1 is highest tower (P2)"), FirstPlaceName->GetText().ToString(), FString(TEXT("P2")));
+		TestEqual(TEXT("Rank 2 is middle tower (P3)"), SecondPlaceName->GetText().ToString(), FString(TEXT("P3")));
+		TestEqual(TEXT("Rank 3 is lowest tower (P1)"), ThirdPlaceName->GetText().ToString(), FString(TEXT("P1")));
+	}
+
+	CheckAllTextBlocksUseFont(*this, CreateRoom, Nanum, TEXT("CreateRoom3P"));
+	CheckAllTextBlocksUseFont(*this, Room, Nanum, TEXT("Room3P"));
+	CheckAllTextBlocksUseFont(*this, FindRoom, Nanum, TEXT("FindRoom3P"));
+	CheckAllTextBlocksUseFont(*this, Result, Nanum, TEXT("Result3P"));
 	return true;
 }
 

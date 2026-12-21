@@ -77,7 +77,7 @@ FString UVTSessionSubsystem::SanitizeRoomName(const FString& RawName, const FStr
 
 FString UVTSessionSubsystem::BuildListenOptions(const FVTRoomCreateOptions& Options) const
 {
-	FString Params = FString::Printf(TEXT("listen?Players=%d"), Options.bSoloPractice ? 1 : 2);
+	FString Params = FString::Printf(TEXT("listen?Players=%d"), Options.GetEffectiveMaxPlayers());
 	if (Options.bQuickMatch)
 	{
 		Params += TEXT("?Explore=5?Stack=8?Fight=60?Result=6");
@@ -101,6 +101,8 @@ void UVTSessionSubsystem::CreateMatch()
 void UVTSessionSubsystem::CreateMatchWithOptions(const FVTRoomCreateOptions& Options)
 {
 	ActiveRoomOptions = Options;
+	ActiveRoomOptions.MaxPlayers = Options.GetEffectiveMaxPlayers();
+	ActiveRoomOptions.bSoloPractice = (ActiveRoomOptions.MaxPlayers == 1);
 	ActiveRoomOptions.RoomName = SanitizeRoomName(Options.RoomName, GetDefaultRoomName());
 
 	IOnlineSessionPtr Sessions = GetSessionInterface();
@@ -140,7 +142,7 @@ void UVTSessionSubsystem::StartCreate()
 
 	FOnlineSessionSettings Settings;
 	Settings.bIsLANMatch = !IsUsingSteam();
-	Settings.NumPublicConnections = ActiveRoomOptions.bSoloPractice ? 1 : 2;
+	Settings.NumPublicConnections = ActiveRoomOptions.GetEffectiveMaxPlayers();
 	Settings.bShouldAdvertise = true;
 	Settings.bUsesPresence = true;
 	Settings.bAllowJoinViaPresence = true;

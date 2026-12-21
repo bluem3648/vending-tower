@@ -45,6 +45,7 @@ protected:
 
 	UFUNCTION() void HandleCloseClicked();
 	UFUNCTION() void HandleCreateClicked();
+	UFUNCTION() void HandleTrioClicked();
 	UFUNCTION() void HandleDuoClicked();
 	UFUNCTION() void HandleSoloClicked();
 	UFUNCTION() void HandleNormalSpeedClicked();
@@ -57,6 +58,7 @@ protected:
 
 	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> RoomNameInput;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> CharCountText;
+	UPROPERTY(Transient) TObjectPtr<UButton> TrioButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> DuoButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> SoloButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> NormalSpeedButton;
@@ -71,7 +73,7 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UButton> ConfirmButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> CloseButton;
 
-	bool bSoloPractice = false;
+	int32 SelectedMaxPlayers = 2;
 	bool bQuickMatch = false;
 	bool bBusy = false;
 	static constexpr int32 MaxRoomNameLength = 24;

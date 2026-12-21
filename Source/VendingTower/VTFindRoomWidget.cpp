@@ -300,8 +300,17 @@ void UVTFindRoomWidget::PopulateRooms(const TArray<FVTMatchInfo>& Matches)
 		InfoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		InfoSlot->SetVerticalAlignment(VAlign_Center);
 
-		// 오른쪽 칩들: 속도 / 상태 / 인원 / 핑
+		// 오른쪽 칩들: 인원 모드 / 속도 / 상태 / 인원 / 핑
 		UTextBlock* Dummy = nullptr;
+		const FText ModeChipText = Match.MaxPlayers >= 3
+			? LOCTEXT("ModeTrioChip", "1:1:1")
+			: (Match.MaxPlayers == 1 ? LOCTEXT("ModeSoloChip", "연습") : LOCTEXT("ModeDuoChip", "1:1"));
+		const FLinearColor ModeChipBg = Match.MaxPlayers >= 3 ? Mint : (Match.MaxPlayers == 1 ? SkySoft : CreamSoft);
+		UBorder* ModeChip = MakeBadge(WidgetTree, *FString::Printf(TEXT("RoomMode_%d"), i), ModeChipText, ModeChipBg, Navy, 12, Dummy, FMargin(10.f, 4.f), 2.f);
+		UHorizontalBoxSlot* ModeSlot = Row->AddChildToHorizontalBox(ModeChip);
+		ModeSlot->SetVerticalAlignment(VAlign_Center);
+		ModeSlot->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
+
 		UBorder* SpeedChip = MakeBadge(WidgetTree, *FString::Printf(TEXT("RoomSpeed_%d"), i),
 			Match.bQuickMatch ? LOCTEXT("QuickChip", "빠른 판") : LOCTEXT("NormalChip", "기본"),
 			Match.bQuickMatch ? Honey : Cream, Navy, 12, Dummy, FMargin(10.f, 4.f), 2.f);

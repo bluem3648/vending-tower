@@ -26,6 +26,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "../VTGameState.h"
 
@@ -80,6 +81,11 @@ AVTVendingCharacter::AVTVendingCharacter()
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> BlueMat(TEXT("/Game/VendingTower/Characters/Art/MI_VT_Vending_Blue.MI_VT_Vending_Blue"));
     if (RedMat.Succeeded()) TeamMaterials.Add(RedMat.Object);
     if (BlueMat.Succeeded()) TeamMaterials.Add(BlueMat.Object);
+    if (FPackageName::DoesPackageExist(TEXT("/Game/VendingTower/Characters/Art/MI_VT_Vending_Green")))
+    {
+        static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> GreenMat(TEXT("/Game/VendingTower/Characters/Art/MI_VT_Vending_Green.MI_VT_Vending_Green"));
+        if (GreenMat.Succeeded()) TeamMaterials.Add(GreenMat.Get());
+    }
 
     auto LoadAnim = [](const TCHAR* Name) -> UAnimSequence*
     {

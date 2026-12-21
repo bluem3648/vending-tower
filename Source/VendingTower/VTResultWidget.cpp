@@ -41,7 +41,7 @@ bool UVTResultWidget::Initialize()
 void UVTResultWidget::BuildDefaultLayout()
 {
 	FModalShell Shell = BuildModalShell(
-		WidgetTree, TEXT("ResultModal"), 680.f,
+		WidgetTree, TEXT("ResultModal"), 780.f,
 		LOCTEXT("Sub", "MATCH RESULT"),
 		LOCTEXT("Title", "경기 결과"),
 		Honey, -0.5f, false, 0.58f);
@@ -55,30 +55,42 @@ void UVTResultWidget::BuildDefaultLayout()
 	OutcomeBanner->SetContent(OutcomeText);
 	AddRow(Body, OutcomeBanner, 0.f);
 
-	// ---- 탑 높이 비교 카드 2장
+	// ---- 순위 카드 최대 3장 (1:1 이면 2장, 1:1:1 이면 3장)
 	UHorizontalBox* CompareRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CompareRow"));
+	for (int32 i = 0; i < 3; ++i)
+	{
+		FRankCard& RC = RankCards[i];
+		RC.Card = MakeCard(WidgetTree, *FString::Printf(TEXT("RankCard_%d"), i), Paper, 22.f, 3.5f, FMargin(16.f, 16.f));
+		UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("RankCol_%d"), i));
+		RC.Card->SetContent(Col);
 
-	MyCard = MakeCard(WidgetTree, TEXT("MyTowerCard"), Paper, 22.f, 3.5f, FMargin(20.f, 18.f));
-	UVerticalBox* MyCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MyCol"));
-	MyCard->SetContent(MyCol);
-	MyCrownText = MakeCartoonText(WidgetTree, TEXT("MyCrownText"), FText::GetEmpty(), 13, CoralDark, Navy, 0, TEXT("ExtraBold"), 0.f);
-	AddRow(MyCol, MyCrownText, 0.f, HAlign_Center);
-	MyHeightText = MakeCartoonText(WidgetTree, TEXT("MyHeightText"), FText::GetEmpty(), 22, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
-	AddRow(MyCol, MyHeightText, 6.f, HAlign_Center);
-	CompareRow->AddChildToHorizontalBox(MyCard)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		RC.RankText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RankTag_%d"), i), FText::GetEmpty(), 13, CoralDark, Navy, 0, TEXT("ExtraBold"), 0.f);
+		AddRow(Col, RC.RankText, 0.f, HAlign_Center);
 
-	OpponentCard = MakeCard(WidgetTree, TEXT("OppTowerCard"), Paper, 22.f, 3.5f, FMargin(20.f, 18.f));
-	UVerticalBox* OppCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("OppCol"));
-	OpponentCard->SetContent(OppCol);
-	OppCrownText = MakeCartoonText(WidgetTree, TEXT("OppCrownText"), FText::GetEmpty(), 13, Sky, Navy, 0, TEXT("ExtraBold"), 0.f);
-	AddRow(OppCol, OppCrownText, 0.f, HAlign_Center);
-	OpponentHeightText = MakeCartoonText(WidgetTree, TEXT("OpponentHeightText"), FText::GetEmpty(), 22, NavySoft, Navy, 0, TEXT("Bold"), 0.f);
-	AddRow(OppCol, OpponentHeightText, 6.f, HAlign_Center);
-	UHorizontalBoxSlot* OppSlot = CompareRow->AddChildToHorizontalBox(OpponentCard);
-	OppSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	OppSlot->SetPadding(FMargin(14.f, 0.f, 0.f, 0.f));
+		RC.NameText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RankName_%d"), i), FText::GetEmpty(), 18, Navy, Navy, 0, TEXT("Bold"), 0.f);
+		AddRow(Col, RC.NameText, 6.f, HAlign_Center);
 
+		RC.HeightText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RankHeight_%d"), i), FText::GetEmpty(), 22, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+		AddRow(Col, RC.HeightText, 4.f, HAlign_Center);
+
+		UHorizontalBoxSlot* CardSlot = CompareRow->AddChildToHorizontalBox(RC.Card);
+		CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		if (i > 0)
+		{
+			CardSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
+		}
+	}
+	RankCards[2].Card->SetVisibility(ESlateVisibility::Collapsed);
 	AddRow(Body, CompareRow, 18.f);
+
+	// 하위 호환용 숨김 텍스트 (BindWidgetOptional 유지)
+	MyHeightText = MakeCartoonText(WidgetTree, TEXT("MyHeightText"), FText::GetEmpty(), 16, Navy, Navy, 0, TEXT("Regular"), 0.f);
+	MyHeightText->SetVisibility(ESlateVisibility::Collapsed);
+	AddRow(Body, MyHeightText, 0.f);
+
+	OpponentHeightText = MakeCartoonText(WidgetTree, TEXT("OpponentHeightText"), FText::GetEmpty(), 16, NavySoft, Navy, 0, TEXT("Regular"), 0.f);
+	OpponentHeightText->SetVisibility(ESlateVisibility::Collapsed);
+	AddRow(Body, OpponentHeightText, 0.f);
 
 	// ---- 자동 방 복귀 카운트다운
 	UBorder* CountdownPill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CountdownPill"));
@@ -140,16 +152,32 @@ void UVTResultWidget::ShowResult()
 		return;
 	}
 
+	TArray<const AVTPlayerState*> Players;
 	const AVTPlayerState* MyPS = Cast<AVTPlayerState>(Mine);
-	const AVTPlayerState* OpponentPS = nullptr;
+	const AVTPlayerState* FirstOpponentPS = nullptr;
 	for (APlayerState* PS : GS->PlayerArray)
 	{
-		if (PS != Mine && !PS->IsOnlyASpectator())
+		const AVTPlayerState* VTPS = Cast<AVTPlayerState>(PS);
+		if (!VTPS || VTPS->IsOnlyASpectator())
 		{
-			OpponentPS = Cast<AVTPlayerState>(PS);
-			break;
+			continue;
+		}
+		Players.Add(VTPS);
+		if (VTPS != Mine && !FirstOpponentPS)
+		{
+			FirstOpponentPS = VTPS;
 		}
 	}
+
+	// 탑 높이 내림차순 정렬 (동점이면 PlayerId 순)
+	Players.Sort([](const AVTPlayerState& A, const AVTPlayerState& B)
+	{
+		if (!FMath::IsNearlyEqual(A.TowerHeight, B.TowerHeight))
+		{
+			return A.TowerHeight > B.TowerHeight;
+		}
+		return A.GetPlayerId() < B.GetPlayerId();
+	});
 
 	const bool bDraw = !GS->WinnerPlayerState;
 	const bool bWin = GS->WinnerPlayerState == Mine;
@@ -191,11 +219,63 @@ void UVTResultWidget::ShowResult()
 	OneDecimal.MaximumFractionalDigits = 1;
 	auto Meters = [&OneDecimal](const AVTPlayerState* PS) { return FText::AsNumber(PS ? PS->TowerHeight / 100.f : 0.f, &OneDecimal); };
 
-	if (MyCard) MyCard->SetBrush(RoundedBox(bWin ? Cream : Paper, 22.f, bWin ? Honey : Navy, bWin ? 4.5f : 3.f));
-	if (OpponentCard) OpponentCard->SetBrush(RoundedBox((!bDraw && !bWin) ? Cream : Paper, 22.f, (!bDraw && !bWin) ? Sky : Navy, (!bDraw && !bWin) ? 4.5f : 3.f));
+	const int32 SlotCount = FMath::Clamp(FMath::Max(Players.Num(), GS->MaxMatchPlayers), 1, 3);
+	int32 CurrentRank = 1;
+	for (int32 i = 0; i < 3; ++i)
+	{
+		FRankCard& RC = RankCards[i];
+		if (!RC.Card)
+		{
+			continue;
+		}
+		if (i >= SlotCount)
+		{
+			RC.Card->SetVisibility(ESlateVisibility::Collapsed);
+			continue;
+		}
+		RC.Card->SetVisibility(ESlateVisibility::Visible);
 
-	if (MyCrownText) MyCrownText->SetText(bWin ? LOCTEXT("WinnerTag", "WIN · 최고 높이!") : LOCTEXT("MyTag", "내 기록"));
-	if (OppCrownText) OppCrownText->SetText((!bDraw && !bWin) ? LOCTEXT("OppWinnerTag", "WIN · 상대 승리") : LOCTEXT("OppTag", "상대 기록"));
+		if (!Players.IsValidIndex(i))
+		{
+			RC.Card->SetBrush(RoundedBox(Paper, 22.f, FLinearColor(Muted.R, Muted.G, Muted.B, 0.5f), 2.5f));
+			if (RC.RankText)   { RC.RankText->SetText(LOCTEXT("LeftTag", "이탈")); RC.RankText->SetColorAndOpacity(FSlateColor(Muted)); }
+			if (RC.NameText)   { RC.NameText->SetText(LOCTEXT("LeftName", "플레이어 없음")); RC.NameText->SetColorAndOpacity(FSlateColor(Muted)); }
+			if (RC.HeightText) { RC.HeightText->SetText(FText::FromString(TEXT("-"))); RC.HeightText->SetColorAndOpacity(FSlateColor(Muted)); }
+			continue;
+		}
+
+		const AVTPlayerState* PS = Players[i];
+		if (i > 0 && !FMath::IsNearlyEqual(PS->TowerHeight, Players[i - 1]->TowerHeight))
+		{
+			CurrentRank = i + 1;
+		}
+		const bool bIsMe = (PS == Mine);
+		const bool bIsWinner = (GS->WinnerPlayerState == PS) || (bDraw && CurrentRank == 1);
+		const FLinearColor Accent = (CurrentRank == 1 && !bDraw) ? Honey : (bIsMe ? Sky : Navy);
+		RC.Card->SetBrush(RoundedBox(bIsWinner ? Cream : Paper, 22.f, Accent, bIsWinner ? 4.5f : 3.f));
+
+		if (RC.RankText)
+		{
+			const FText RankLabel = bDraw && CurrentRank == 1
+				? LOCTEXT("TieFirst", "공동 1위")
+				: FText::Format(LOCTEXT("RankFmt", "{0}위"), FText::AsNumber(CurrentRank));
+			RC.RankText->SetText(bIsMe
+				? FText::Format(LOCTEXT("RankMeFmt", "{0} · 나"), RankLabel)
+				: RankLabel);
+			RC.RankText->SetColorAndOpacity(FSlateColor(CurrentRank == 1 ? CoralDark : (bIsMe ? Sky : NavySoft)));
+		}
+		if (RC.NameText)
+		{
+			const FString DisplayName = PS->GetPlayerName().IsEmpty() ? TEXT("플레이어") : PS->GetPlayerName();
+			RC.NameText->SetText(FText::FromString(DisplayName));
+			RC.NameText->SetColorAndOpacity(FSlateColor(Navy));
+		}
+		if (RC.HeightText)
+		{
+			RC.HeightText->SetText(FText::Format(LOCTEXT("HeightMeters", "{0} m"), Meters(PS)));
+			RC.HeightText->SetColorAndOpacity(FSlateColor(bIsWinner ? CoralDark : Navy));
+		}
+	}
 
 	if (MyHeightText)
 	{
@@ -203,8 +283,8 @@ void UVTResultWidget::ShowResult()
 	}
 	if (OpponentHeightText)
 	{
-		OpponentHeightText->SetText(OpponentPS
-			? FText::Format(LOCTEXT("Opponent", "{0}  {1} m"), FText::FromString(OpponentPS->GetPlayerName()), Meters(OpponentPS))
+		OpponentHeightText->SetText(FirstOpponentPS
+			? FText::Format(LOCTEXT("Opponent", "{0}  {1} m"), FText::FromString(FirstOpponentPS->GetPlayerName()), Meters(FirstOpponentPS))
 			: LOCTEXT("OpponentLeft", "상대가 나갔습니다"));
 	}
 

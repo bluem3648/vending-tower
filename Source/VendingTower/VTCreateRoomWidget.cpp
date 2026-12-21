@@ -36,7 +36,7 @@ bool UVTCreateRoomWidget::Initialize()
 void UVTCreateRoomWidget::BuildDefaultLayout()
 {
 	FModalShell Shell = BuildModalShell(
-		WidgetTree, TEXT("CreateModal"), 610.f,
+		WidgetTree, TEXT("CreateModal"), 660.f,
 		LOCTEXT("Sub", "CREATE ROOM"),
 		LOCTEXT("Title", "방 만들기"),
 		Coral, 0.f, true, 0.62f);
@@ -75,16 +75,22 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 
 	UHorizontalBox* ModeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ModeRow"));
 	UButton* Tmp = nullptr;
-	UHorizontalBoxSlot* DuoSlot = ModeRow->AddChildToHorizontalBox(
-		MakePillButton(WidgetTree, TEXT("DuoButton"), LOCTEXT("Duo", "1 : 1 대전 (2명)"), Coral, FLinearColor::White, 18, 52.f, 0.f, Tmp, TEXT("Bold"), 18.f, 18.f, 4.f));
-	DuoButton = Tmp;
-	DuoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-
 	UHorizontalBoxSlot* SoloSlot = ModeRow->AddChildToHorizontalBox(
-		MakePillButton(WidgetTree, TEXT("SoloButton"), LOCTEXT("Solo", "혼자 연습 (1명)"), Paper, Navy, 18, 52.f, 0.f, Tmp, TEXT("Bold"), 18.f, 18.f, 4.f));
+		MakePillButton(WidgetTree, TEXT("SoloButton"), LOCTEXT("Solo", "혼자 (1명)"), Paper, Navy, 17, 52.f, 0.f, Tmp, TEXT("Bold"), 14.f, 18.f, 4.f));
 	SoloButton = Tmp;
 	SoloSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	SoloSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
+
+	UHorizontalBoxSlot* DuoSlot = ModeRow->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("DuoButton"), LOCTEXT("Duo", "1 : 1 (2명)"), Coral, FLinearColor::White, 17, 52.f, 0.f, Tmp, TEXT("Bold"), 14.f, 18.f, 4.f));
+	DuoButton = Tmp;
+	DuoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	DuoSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
+
+	UHorizontalBoxSlot* TrioSlot = ModeRow->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("TrioButton"), LOCTEXT("Trio", "1:1:1 (3명)"), Paper, Navy, 17, 52.f, 0.f, Tmp, TEXT("Bold"), 14.f, 18.f, 4.f));
+	TrioButton = Tmp;
+	TrioSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TrioSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
 	AddRow(Form, ModeRow, 8.f);
 
 	// 경기 시간
@@ -163,8 +169,9 @@ void UVTCreateRoomWidget::NativeConstruct()
 	if (CloseButton)       { CloseButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCloseClicked); CloseButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (CancelButton)      { CancelButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCloseClicked); CancelButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (ConfirmButton)     { ConfirmButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleCreateClicked); ConfirmButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
-	if (DuoButton)         { DuoButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleDuoClicked); DuoButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (SoloButton)        { SoloButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSoloClicked); SoloButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (DuoButton)         { DuoButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleDuoClicked); DuoButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (TrioButton)        { TrioButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleTrioClicked); TrioButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (NormalSpeedButton) { NormalSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleNormalSpeedClicked); NormalSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (QuickSpeedButton)  { QuickSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuickSpeedClicked); QuickSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (RoomNameInput)
@@ -216,8 +223,9 @@ void UVTCreateRoomWidget::PrepareForOpen()
 
 void UVTCreateRoomWidget::RefreshOptionVisuals()
 {
-	ApplyButtonColors(DuoButton, !bSoloPractice ? Coral : Paper, !bSoloPractice ? FLinearColor::White : Navy, 18.f, 3.5f);
-	ApplyButtonColors(SoloButton, bSoloPractice ? Sky : Paper, bSoloPractice ? FLinearColor::White : Navy, 18.f, 3.5f);
+	ApplyButtonColors(SoloButton, SelectedMaxPlayers == 1 ? Sky : Paper, SelectedMaxPlayers == 1 ? FLinearColor::White : Navy, 18.f, 3.5f);
+	ApplyButtonColors(DuoButton, SelectedMaxPlayers == 2 ? Coral : Paper, SelectedMaxPlayers == 2 ? FLinearColor::White : Navy, 18.f, 3.5f);
+	ApplyButtonColors(TrioButton, SelectedMaxPlayers == 3 ? Mint : Paper, Navy, 18.f, 3.5f);
 
 	ApplyButtonColors(NormalSpeedButton, !bQuickMatch ? Honey : Paper, Navy, 18.f, 3.5f);
 	ApplyButtonColors(QuickSpeedButton, bQuickMatch ? Mint : Paper, Navy, 18.f, 3.5f);
@@ -233,7 +241,10 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 	}
 	if (SummaryPlayersText)
 	{
-		SummaryPlayersText->SetText(bSoloPractice ? LOCTEXT("SumSolo", "1명 연습") : LOCTEXT("SumDuo", "최대 2명"));
+		const FText SummaryText = SelectedMaxPlayers == 1
+			? LOCTEXT("SumSolo", "1명 연습")
+			: (SelectedMaxPlayers == 3 ? LOCTEXT("SumTrio", "최대 3명 (1:1:1)") : LOCTEXT("SumDuo", "최대 2명"));
+		SummaryPlayersText->SetText(SummaryText);
 	}
 	if (SummaryTimeText)
 	{
@@ -270,8 +281,9 @@ void UVTCreateRoomWidget::SetBusy(bool bInBusy)
 	if (CloseButton)       CloseButton->SetIsEnabled(!bBusy);
 	if (CancelButton)      CancelButton->SetIsEnabled(!bBusy);
 	if (ConfirmButton)     ConfirmButton->SetIsEnabled(!bBusy);
-	if (DuoButton)         DuoButton->SetIsEnabled(!bBusy);
 	if (SoloButton)        SoloButton->SetIsEnabled(!bBusy);
+	if (DuoButton)         DuoButton->SetIsEnabled(!bBusy);
+	if (TrioButton)        TrioButton->SetIsEnabled(!bBusy);
 	if (NormalSpeedButton) NormalSpeedButton->SetIsEnabled(!bBusy);
 	if (QuickSpeedButton)  QuickSpeedButton->SetIsEnabled(!bBusy);
 	if (RoomNameInput)     RoomNameInput->SetIsEnabled(!bBusy);
@@ -317,17 +329,24 @@ void UVTCreateRoomWidget::HandleCloseClicked()
 	CloseWindow();
 }
 
+void UVTCreateRoomWidget::HandleTrioClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	SelectedMaxPlayers = 3;
+	RefreshOptionVisuals();
+}
+
 void UVTCreateRoomWidget::HandleDuoClicked()
 {
 	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
-	bSoloPractice = false;
+	SelectedMaxPlayers = 2;
 	RefreshOptionVisuals();
 }
 
 void UVTCreateRoomWidget::HandleSoloClicked()
 {
 	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
-	bSoloPractice = true;
+	SelectedMaxPlayers = 1;
 	RefreshOptionVisuals();
 }
 
@@ -387,7 +406,8 @@ void UVTCreateRoomWidget::HandleCreateClicked()
 
 	FVTRoomCreateOptions Options;
 	Options.RoomName = RoomNameInput ? RoomNameInput->GetText().ToString() : FString();
-	Options.bSoloPractice = bSoloPractice;
+	Options.MaxPlayers = SelectedMaxPlayers;
+	Options.bSoloPractice = (SelectedMaxPlayers == 1);
 	Options.bQuickMatch = bQuickMatch;
 
 	SetBusy(true);

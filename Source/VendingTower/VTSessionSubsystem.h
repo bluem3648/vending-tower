@@ -17,13 +17,23 @@ struct FVTRoomCreateOptions
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
 	FString RoomName;
 
-	/** true 면 1명 혼자 연습 모드 (?Players=1) */
+	/** 최대 인원 (1: 혼자 연습, 2: 1대1, 3: 1대1대1) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT", meta = (ClampMin = "1", ClampMax = "3"))
+	int32 MaxPlayers = 2;
+
+	/** true 면 1명 혼자 연습 모드 (하위 호환용, MaxPlayers=1 과 동일) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
 	bool bSoloPractice = false;
 
 	/** true 면 빠른 한 판 (탐색 5초 / 쌓기 8초 / 싸움 60초 / 결과 6초) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
 	bool bQuickMatch = false;
+
+	/** 실제 적용할 최대 인원 (1~3) */
+	int32 GetEffectiveMaxPlayers() const
+	{
+		return bSoloPractice ? 1 : FMath::Clamp(MaxPlayers, 1, 3);
+	}
 };
 
 /** 방 찾기 결과 한 줄 */

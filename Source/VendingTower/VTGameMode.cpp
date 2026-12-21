@@ -176,16 +176,21 @@ void AVTGameMode::Logout(AController* Exiting)
 		return;
 	}
 
-	// 판 도중에 나가면 남은 사람이 이기고, 결과 표시 후 다시 방으로 돌아간다
-	APlayerState* Remaining = nullptr;
+	// 판 도중 이탈: 2명 이상 남아 있으면 계속 진행하고, 1명 이하가 되면 즉시 결과를 낸다
+	TArray<APlayerController*> RemainingPlayers;
 	for (APlayerController* PC : GetMatchPlayers())
 	{
 		if (PC != Exiting && PC->PlayerState != Leaving)
 		{
-			Remaining = PC->PlayerState;
-			break;
+			RemainingPlayers.Add(PC);
 		}
 	}
+	if (RemainingPlayers.Num() >= 2)
+	{
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] %d명이 남아 경기를 계속 진행합니다"), RemainingPlayers.Num());
+		return;
+	}
+	APlayerState* Remaining = RemainingPlayers.Num() == 1 ? RemainingPlayers[0]->PlayerState : nullptr;
 	EnterResult(Remaining);
 }
 
@@ -310,9 +315,22 @@ void AVTGameMode::StartExplore()
 			PS->ResetTower();
 		}
 
-		AActor* Start = Starts.IsValidIndex(Index) ? Starts[Index] : FindPlayerStart(PC);
-		const FVector Location = Start ? Start->GetActorLocation() : FVector(0, 0, 200);
-		const FRotator Rotation = Start ? Start->GetActorRotation() : FRotator::ZeroRotator;
+		FVector Location(0.0, 0.0, 200.0);
+		FRotator Rotation = FRotator::ZeroRotator;
+		if (Starts.IsValidIndex(Index))
+		{
+			Location = Starts[Index]->GetActorLocation();
+			Rotation = Starts[Index]->GetActorRotation();
+		}
+		else
+		{
+			// 맵에 PlayerStart 가 부족할 때(예: 1:1:1 3인) 아레나 중앙 기준 빈 바닥에 삼각/원형으로 배치
+			const int32 ExtraIndex = Index - Starts.Num();
+			const double AngleRad = FMath::DegreesToRadians(ExtraIndex * 180.0);
+			const FVector Probe(2400.0 * FMath::Cos(AngleRad), 2400.0 * FMath::Sin(AngleRad), 500.0);
+			Location = ProjectToGround(Probe, nullptr) + FVector(0.0, 0.0, 100.0);
+			Rotation = (-FVector(Location.X, Location.Y, 0.0)).Rotation();
+		}
 
 		const TSubclassOf<APawn> Class = GhostPawnClass ? GhostPawnClass : TSubclassOf<APawn>(ASpectatorPawn::StaticClass());
 		if (APawn* Ghost = SwapPawn(PC, Class, Location + FVector(0, 0, 200), Rotation))

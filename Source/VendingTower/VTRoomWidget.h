@@ -6,6 +6,7 @@
 
 class UBorder;
 class UButton;
+class USizeBox;
 class UTextBlock;
 class UVTPauseMenuWidget;
 
@@ -50,9 +51,10 @@ protected:
 		UTextBlock* StatusText = nullptr;
 	};
 
-	FSlotWidgets BuildPlayerSlot(const FName Prefix, const FText& TeamLabel, const FLinearColor& AccentColor);
-	void UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const class AVTPlayerState* PS, bool bIsMe, bool bIsHostSlot);
+	FSlotWidgets BuildPlayerSlot(const FName Prefix, const FText& TeamLabel, const FLinearColor& AccentColor, const FLinearColor& TeamTextColor = FLinearColor::White);
+	void UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const class AVTPlayerState* PS, bool bIsMe, bool bIsHostSlot, const FLinearColor& AccentColor);
 
+	UPROPERTY(Transient) TObjectPtr<USizeBox> ModalCardSize;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> RoomTitleText;
 	UPROPERTY(Transient) TObjectPtr<UBorder> NetworkBadge;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NetworkBadgeText;
@@ -65,11 +67,14 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UButton> SettingsButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> PrimaryButton;
 	UPROPERTY(Transient) TObjectPtr<UWidget> SecondSlotContainer;
-	UPROPERTY(Transient) TObjectPtr<UWidget> VsBadgeContainer;
+	UPROPERTY(Transient) TObjectPtr<UWidget> ThirdSlotContainer;
+	UPROPERTY(Transient) TObjectPtr<UWidget> VsBadge12Container;
+	UPROPERTY(Transient) TObjectPtr<UWidget> VsBadge23Container;
 	UPROPERTY(Transient) TObjectPtr<UVTPauseMenuWidget> SettingsMenu;
 
 	FSlotWidgets Slot1;
 	FSlotWidgets Slot2;
+	FSlotWidgets Slot3;
 	FTimerHandle RefreshTimer;
 	int32 DotPhase = 0;
 	int32 LastPlayerCount = -1;
