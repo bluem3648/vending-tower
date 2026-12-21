@@ -8,6 +8,8 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
+#include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 
@@ -17,6 +19,17 @@ namespace
     const FLinearColor HudBarMine(0.35f, 0.9f, 0.4f);
     const FLinearColor HudBarTheirs(0.95f, 0.28f, 0.22f);
     const FLinearColor HudBarItem(1.f, 0.76f, 0.2f);
+}
+
+AVTHUD::AVTHUD()
+{
+    for (int32 i = 1; i <= 4; ++i)
+    {
+        ConstructorHelpers::FObjectFinder<UTexture2D> Sil(*FString::Printf(TEXT("/Game/VendingTower/UI/Icons/T_VT_Emote%d_Sil.T_VT_Emote%d_Sil"), i, i));
+        ConstructorHelpers::FObjectFinder<UTexture2D> Color(*FString::Printf(TEXT("/Game/VendingTower/UI/Icons/T_VT_Emote%d_Color.T_VT_Emote%d_Color"), i, i));
+        EmoteIcons.Add(Sil.Object);
+        EmoteIconsPlaying.Add(Color.Object);
+    }
 }
 
 void AVTHUD::DrawWorldBar(const FVector& World, float Fraction, float Width, float Height, const FLinearColor& Fill,
@@ -117,6 +130,36 @@ void AVTHUD::DrawHUD()
     for (int32 Skill = 0; Skill < 3; ++Skill)
     {
         DrawSkillSlot(Skill, Left + Skill * (Size + Gap), Top, Size, Me->GetSkillCooldownLeft(Skill), Me->GetSkillCooldown(Skill));
+    }
+
+    DrawEmoteSlots(Me->GetEmoteIndex());
+}
+
+void AVTHUD::DrawEmoteSlots(int32 Playing)
+{
+    // smaller than the skill slots, lavender rims, the key number on a cream tag under each
+    const float Size = 52.f, Gap = 10.f, Margin = 26.f, B = 3.f;
+    const FLinearColor Rim(0.81f, 0.80f, 0.96f);
+    const FLinearColor Lit(1.f, 0.86f, 0.42f);
+    UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+    for (int32 i = 0; i < 4; ++i)
+    {
+        const bool bOn = Playing == i + 1;
+        const float X = Margin + i * (Size + Gap), Y = Margin;
+        DrawRect(bOn ? Lit : Rim, X - B, Y - B, Size + 2.f * B, Size + 2.f * B);
+        DrawRect(bOn ? FLinearColor(0.24f, 0.2f, 0.3f, 0.95f) : FLinearColor(0.12f, 0.137f, 0.15f, 0.92f), X, Y, Size, Size);
+        UTexture2D* Icon = bOn && EmoteIconsPlaying.IsValidIndex(i) ? EmoteIconsPlaying[i] : EmoteIcons.IsValidIndex(i) ? EmoteIcons[i] : nullptr;
+        if (Icon)
+        {
+            DrawTexture(Icon, X + 2.f, Y + 2.f, Size - 4.f, Size - 4.f, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Translucent);
+        }
+        const FString Key = FString::FromInt(i + 1);
+        float KW = 0.f, KH = 0.f;
+        GetTextSize(Key, KW, KH, Font);
+        const float TagW = 26.f, TagH = 20.f;
+        const float TagX = X + (Size - TagW) * 0.5f, TagY = Y + Size + B + 4.f;
+        DrawRect(bOn ? Lit : FLinearColor(0.91f, 0.89f, 0.81f), TagX, TagY, TagW, TagH);
+        DrawText(Key, FLinearColor(0.12f, 0.137f, 0.15f), TagX + (TagW - KW) * 0.5f, TagY + (TagH - KH) * 0.5f, Font);
     }
 }
 
