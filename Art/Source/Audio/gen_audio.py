@@ -229,6 +229,37 @@ def noise_whoosh(dur, f_start, f_end, q=1.4, peak_pos=0.35, rng=None, sr=SR):
 
 # ------------------------------------------------------------------ SFX builders
 
+def make_impacts():
+    """Render player impacts separately so other sound effects keep their RNG sequence."""
+    rng = random.Random(73)
+    made = []
+
+    def render(name, buf, peak):
+        fade_ends(buf, 0.0008, 0.018)
+        made.append(write_wav_mono("SFX_VT_Impact_" + name, [soft_clip(x) for x in buf], SR, peak))
+
+    light = modal_ring(0.215, [(385, .55, .045), (870, .34, .036), (2080, .26, .021)],
+                       rng, 1.35, .009, 2900)
+    mix_into(light, 0, tone_burst(.15, 250, 82, .038, .001), .94)
+    render("Light", light, .86)
+
+    heavy = modal_ring(.46, [(195, .53, .105), (430, .4, .088), (980, .31, .06),
+                              (1810, .32, .035)], rng, 1.6, .012, 2450)
+    mix_into(heavy, 0, tone_burst(.31, 175, 48, .09, .001), 1.16)
+    mix_into(heavy, .014, tone_burst(.12, 315, 125, .036, .001), .53)
+    for delay, freq in [(.085, 2350), (.145, 2860), (.23, 2490), (.315, 3120)]:
+        mix_into(heavy, delay, modal_ring(.125, [(freq, .24, .028), (freq*1.44, .13, .02)],
+                                          rng, .16, .004, 3200), .64)
+    render("Kick", heavy[:int(.35 * SR)], .91)
+    render("Heavy", heavy, .94)
+
+    guard = modal_ring(.145, [(1050, .5, .036), (1820, .43, .04), (2940, .25, .027),
+                               (4420, .16, .018)], rng, .85, .005, 4200)
+    mix_into(guard, 0, tone_burst(.08, 490, 260, .017, .001), .46)
+    render("Guard", guard, .76)
+    return made
+
+
 def make_sfx():
     rng = random.Random(20261221)
     made = []
@@ -555,6 +586,7 @@ def make_sfx():
     mix_into(buf, 0.0, tone_burst(0.13, midi_hz(79), midi_hz(64), 0.06, 0.004, "sin", 0.58))
     save("SFX_VT_PauseClose", buf, 0.74)
 
+    made.extend(make_impacts())
     return made
 
 

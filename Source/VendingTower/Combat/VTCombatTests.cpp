@@ -2,6 +2,7 @@
 
 #include "VTVendingCharacter.h"
 #include "../VTPlayerController.h"
+#include "../VTPauseMenuWidget.h"
 #include "../Items/VTTower.h"
 #include "../Items/VTStackItem.h"
 #include "Animation/AnimSequence.h"
@@ -13,6 +14,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Engine/Texture.h"
+#include "Sound/SoundWave.h"
+#include "Camera/CameraTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Engine.h"
@@ -20,6 +23,32 @@
 #include "InputActionValue.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTImpactProfileTest, "VendingTower.Combat.ImpactProfiles",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTImpactProfileTest::RunTest(const FString& Parameters)
+{
+    const EVTHitWord Expected[] = { EVTHitWord::Pow, EVTHitWord::Bam, EVTHitWord::Wham, EVTHitWord::Kaboom };
+    for (uint8 Stage = 0; Stage < 4; ++Stage)
+    {
+        const auto& Combo = VTImpact::Get(VTImpact::Select(false, Stage));
+        TestEqual(TEXT("Combo word"), Combo.Word, Expected[Stage]);
+        TestEqual(TEXT("Standalone kick ignores previous combo"), VTImpact::Select(true, Stage), EVTImpact::Kick);
+    }
+    TestEqual(TEXT("Standalone kick shows WHAM"), VTImpact::Get(EVTImpact::Kick).Word, EVTHitWord::Wham);
+    TestTrue(TEXT("Standalone kick is stronger than front kick"),
+        VTImpact::Get(EVTImpact::Kick).TargetDegrees > VTImpact::Get(EVTImpact::FrontKick).TargetDegrees);
+    TestEqual(TEXT("Block keeps defender camera stable"), VTImpact::Get(EVTImpact::Guard).TargetDegrees, 0.f);
+    for (const auto& Profile : VTImpact::Profiles)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/VendingTower/Audio/%s.%s"), Profile.Sound, Profile.Sound);
+        TestNotNull(TEXT("Impact sound loads"), LoadObject<USoundWave>(nullptr, *Path));
+        TestTrue(TEXT("Single impulse peaks within 20ms"), VTImpact::Pulse(.02f, Profile.RecoilSeconds) > .9f);
+        TestEqual(TEXT("No residual camera shift"), VTImpact::Pulse(Profile.RecoilSeconds, Profile.RecoilSeconds), 0.f);
+    }
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTCombatFallbackTest, "VendingTower.Combat.FallbackAndResult",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -73,6 +102,11 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
 
     AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    // The isolated world has no LocalPlayer or NetDriver. Simulate both owning views.
+    AttackerPC->SetAsLocalPlayerController();
+    DefenderPC->SetAsLocalPlayerController();
+    AttackerPC->SetViewTarget(Attacker);
+    DefenderPC->SetViewTarget(Defender);
     Attacker->ServerAttack(EVTAttackType::Punch);
     TestTrue(TEXT("Missing montage schedules timer"), World->GetTimerManager().TimerExists(Attacker->FallbackHitTimer));
     // 아트 콤보가 있으면 1단(왼손 잽)의 타격 시점, 없으면 FallbackHitDelay
@@ -108,7 +142,25 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
         }
         return false;
     };
+    Attacker->ResolvePendingHit();
+    int32 PopupCount = 0;
+    for (TActorIterator<AVTHitPopup> It(World); It; ++It) ++PopupCount;
+    TestEqual(TEXT("Repeated resolution produces only one popup"), PopupCount, 1);
     TestTrue(TEXT("First punch shows POW"), HasPopup(TEXT("T_VT_Hit_Pow")));
+    const float ShakeScale = .5f * VTUserSettings::GetImpactShake();
+    TestEqual(TEXT("Attacker receives local jab recoil"), Attacker->RecoilDegrees, .12f * ShakeScale);
+    TestEqual(TEXT("Target receives local jab recoil"), Defender->RecoilDegrees, .18f * ShakeScale);
+    const FRotator ControlBefore = AttackerPC->GetControlRotation();
+    FMinimalViewInfo StartView, PeakView, EndView;
+    Attacker->CalcCamera(0.f, StartView);
+    Attacker->RecoilStart -= .02;
+    Attacker->CalcCamera(.02f, PeakView);
+    Attacker->RecoilStart -= .08;
+    Attacker->CalcCamera(.08f, EndView);
+    TestTrue(TEXT("Camera peaks at configured strength"),
+        FMath::IsNearlyEqual(PeakView.Rotation.Pitch - StartView.Rotation.Pitch, .12 * ShakeScale, .0001));
+    TestTrue(TEXT("Camera returns to original rotation"), StartView.Rotation.Equals(EndView.Rotation));
+    TestTrue(TEXT("Camera leaves control rotation intact"), AttackerPC->GetControlRotation().Equals(ControlBefore));
     TestTrue(TEXT("Impact starts stun"), Defender->IsHitStunned());
     TestFalse(TEXT("Impact interrupts the defender's pending attack"), Defender->PendingAttacker.IsValid());
     TestFalse(TEXT("Impact clears the defender's fallback timer"), Defender->FallbackHitTimer.IsValid());
@@ -129,8 +181,13 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Stun rejects jump input"), Defender->bPressedJump);
     Defender->ServerAttack(EVTAttackType::Punch);
     TestFalse(TEXT("Stun rejects new attacks"), Defender->PendingAttacker.IsValid());
-    Defender->HitStunUntil = World->GetTimeSeconds();
+    TestNotNull(TEXT("Hit overlay active"), Defender->GetMesh()->GetOverlayMaterial());
+    TestNull(TEXT("Attacker retains original material"), Attacker->GetMesh()->GetOverlayMaterial());
+    Defender->FlashStart -= .1;
     Defender->UpdateHitFlash();
+    TestTrue(TEXT("Flash expires independently of stun"), Defender->IsHitStunned());
+    Defender->HitStunUntil = World->GetTimeSeconds();
+    TestNull(TEXT("Overlay expires during hit stop"), Defender->GetMesh()->GetOverlayMaterial());
     TestEqual(TEXT("Flash turns off after impact"), Defender->HitFlash->Intensity, 0.f);
     Defender->Move(MoveSideways);
     TestFalse(TEXT("Movement is restored after stun"), Defender->GetPendingMovementInputVector().IsNearlyZero());
@@ -214,6 +271,8 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Cannot attack while guarding"), Defender->PendingAttacker.IsValid());
     Attacker->ServerAttack(EVTAttackType::Punch);
     Attacker->ResolvePendingHit();
+    TestNotNull(TEXT("Guard rim active"), Defender->GetMesh()->GetOverlayMaterial());
+    TestEqual(TEXT("Guard has no orange light"), Defender->HitFlash->Intensity, 0.f);
     TestTrue(TEXT("Guard shows BLOCK"), HasPopup(TEXT("T_VT_Hit_Block")));
     TestFalse(TEXT("Guard prevents hit stun"), Defender->IsHitStunned());
     TestTrue(TEXT("Guarded punch still launches with reduced knockback"), DefenderMovement->HandlePendingLaunch());
@@ -230,6 +289,7 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Result);
     TestTrue(TEXT("Grounded Result disables movement immediately"), DefenderMovement->MovementMode == MOVE_None);
     TestFalse(TEXT("Result clears guarding"), Defender->IsGuarding());
+    TestNull(TEXT("Result removes guard overlay"), Defender->GetMesh()->GetOverlayMaterial());
 
     // Low object sitting flush on a Visibility-blocking floor (Snack: 10..22.5cm above ground)
     // must be hit by a grounded Punch, while a vertical wall between attacker and target still blocks.

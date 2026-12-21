@@ -1,6 +1,7 @@
 #include "VTVendingCharacter.h"
 #include "VTAnimNotify_Hit.h"
-#include "VTHitPopup.h"
+#include "../VTPauseMenuWidget.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "../Items/VTStackItem.h"
@@ -34,8 +35,7 @@
 namespace
 {
 constexpr float HitStunDuration = 0.35f;
-constexpr float HitFlashDuration = 0.12f;
-constexpr float HitFlashIntensity = 2500.f;
+constexpr float HitFlashIntensity = 1250.f;
 }
 
 AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitializer)
@@ -76,6 +76,8 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     PlaceholderMesh->SetStaticMesh(Cube.Object);
 
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Overlay(TEXT("/Game/VendingTower/FX/M_VT_Impact.M_VT_Impact"));
+    ImpactOverlay = Overlay.Object;
     HitFlash = CreateDefaultSubobject<UPointLightComponent>(TEXT("HitFlash"));
     HitFlash->SetupAttachment(RootComponent);
     HitFlash->SetMobility(EComponentMobility::Movable);
@@ -357,6 +359,7 @@ bool AVTVendingCharacter::IsInResultPhase() const
 
 void AVTVendingCharacter::StopForResult()
 {
+    ClearImpact();
     StopJumping();
     ConsumeMovementInputVector();
     UCharacterMovementComponent* Movement = GetCharacterMovement();
@@ -476,6 +479,12 @@ void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType Attac
         VTAudio::PlayAt(this, SwingSound, GetActorLocation(), 0.78f, Pitch * FMath::FRandRange(0.95f, 1.05f));
     }
 
+    if (AttackType == EVTAttackType::Punch)
+    {
+        ComboStage = Stage;
+        LastPunchTime = GetWorld()->GetTimeSeconds();
+    }
+
     // 아트 시퀀스 (모든 기기). 몽타주가 지정돼 있으면 몽타주가 우선
     const FVTAttackSettings* Settings = GetAttackSettings(AttackType);
     if (!Settings || !Settings->Montage)
@@ -483,8 +492,6 @@ void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType Attac
         UAnimSequence* Anim = nullptr;
         if (AttackType == EVTAttackType::Punch)
         {
-            ComboStage = Stage;
-            LastPunchTime = GetWorld()->GetTimeSeconds();
             Anim = ComboAnims.IsValidIndex(Stage) ? ComboAnims[Stage].Get() : nullptr;
         }
         else
@@ -544,20 +551,6 @@ void AVTVendingCharacter::ResolvePendingHit()
     if (HasAuthority() && Attacker && Attacker == GetFightController() && Attack)
     {
         DoHitTrace(*Attack, Attacker);
-    }
-}
-
-namespace
-{
-    constexpr EVTHitWord ComboHitWord(uint8 Stage)
-    {
-        switch (Stage)
-        {
-        case 0: return EVTHitWord::Pow;
-        case 1: return EVTHitWord::Bam;
-        case 2: return EVTHitWord::Wham;
-        default: return EVTHitWord::Kaboom;
-        }
     }
 }
 
@@ -630,12 +623,11 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                 const FVector Impact = Opponent->GetActorLocation() - Forward * 45.f + FVector::UpVector * 25.f;
                 if (Opponent->bIsGuarding)
                 {
-                    Opponent->MulticastGuardBlock(Impact);
+                    Opponent->MulticastGuardBlock(Impact, this);
                 }
                 else
                 {
-                    const EVTHitWord Word = &Attack == &Kick ? EVTHitWord::Wham : ComboHitWord(ComboStage);
-                    Opponent->MulticastHitReact(Impact, Word);
+                    Opponent->MulticastHitReact(Impact, this, VTImpact::Select(&Attack == &Kick, ComboStage));
                 }
                 Opponent->MulticastHitStop(Stop);
                 MulticastHitStop(Stop);
@@ -682,16 +674,12 @@ void AVTVendingCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 // ---------------------------------------------------------------- 아트 애니메이션
 
-void AVTVendingCharacter::MulticastGuardBlock_Implementation(FVector_NetQuantize ImpactLocation)
+void AVTVendingCharacter::MulticastGuardBlock_Implementation(FVector_NetQuantize ImpactLocation, AVTVendingCharacter* Source)
 {
-    if (GetNetMode() != NM_DedicatedServer)
-    {
-        VTAudio::PlayAt(this, TEXT("SFX_VT_Hit_Tower_Can"), GetActorLocation(), 0.90f, FMath::FRandRange(1.18f, 1.32f));
-        AVTHitPopup::Spawn(this, ImpactLocation, EVTHitWord::Block);
-    }
+    PlayImpact(ImpactLocation, Source, EVTImpact::Guard);
 }
 
-void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize ImpactLocation, EVTHitWord Word)
+void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize ImpactLocation, AVTVendingCharacter* Source, EVTImpact Kind)
 {
     const double Now = GetWorld()->GetTimeSeconds();
     HitStunUntil = Now + HitStunDuration;
@@ -707,10 +695,6 @@ void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize I
     {
         CancelPendingHit();
     }
-    if (GetNetMode() != NM_DedicatedServer)
-    {
-        VTAudio::PlayAt(this, TEXT("SFX_VT_Hit_Character"), GetActorLocation(), 0.95f, FMath::FRandRange(0.93f, 1.07f));
-    }
     if (HitReactAnim)
     {
         CurrentArtAnim = nullptr;
@@ -718,12 +702,76 @@ void AVTVendingCharacter::MulticastHitReact_Implementation(FVector_NetQuantize I
         PlayArtAnim(HitReactAnim, false, HitReactAnim->GetPlayLength() / HitStunDuration, HitReactAnim->GetPlayLength() * 0.2f);
     }
 
-    if (GetNetMode() != NM_DedicatedServer)
+    PlayImpact(ImpactLocation, Source, Kind);
+}
+
+void AVTVendingCharacter::PlayImpact(const FVector& Location, AVTVendingCharacter* Source, EVTImpact Kind)
+{
+    if (GetNetMode() == NM_DedicatedServer || IsInResultPhase()) return;
+    const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>();
+    if (GS && GS->CurrentPhase == EVTMatchPhase::Result) return;
+
+    const VTImpact::FProfile& Profile = VTImpact::Get(Kind);
+    const bool bGuard = Kind == EVTImpact::Guard;
+    VTAudio::PlayAt(this, FName(Profile.Sound), Location, .95f, Profile.Pitch);
+    AVTHitPopup::Spawn(this, Location, Profile.Word);
+
+    FlashStart = GetWorld()->GetTimeSeconds();
+    FlashDuration = Profile.FlashSeconds;
+    FlashStrength = Profile.Strength;
+    if (!ImpactMaterial && ImpactOverlay)
     {
-        HitFlash->SetWorldLocation(ImpactLocation);
-        HitFlash->SetIntensity(HitFlashIntensity);
-        AVTHitPopup::Spawn(this, ImpactLocation, Word);
+        ImpactMaterial = UMaterialInstanceDynamic::Create(ImpactOverlay, this);
     }
+    if (ImpactMaterial)
+    {
+        ImpactMaterial->SetVectorParameterValue(TEXT("Tint"), bGuard
+            ? FLinearColor(.05f, 3.2f, 4.f) : FLinearColor(2.4f, 2.1f, 1.7f));
+        ImpactMaterial->SetScalarParameterValue(TEXT("Guard"), bGuard ? 1.f : 0.f);
+        ImpactMaterial->SetScalarParameterValue(TEXT("Strength"), FlashStrength);
+        GetMesh()->SetOverlayMaterial(ImpactMaterial);
+    }
+    HitFlash->SetWorldLocation(Location);
+    HitFlash->SetIntensity(bGuard ? 0.f : HitFlashIntensity);
+
+    const FVector Direction = (GetActorLocation() - Location).GetSafeNormal2D();
+    StartImpactRecoil(Profile.TargetDegrees, Profile.RecoilSeconds, Direction);
+    if (IsValid(Source))
+    {
+        Source->StartImpactRecoil(Profile.AttackerDegrees, Profile.RecoilSeconds, FVector::ZeroVector);
+    }
+}
+
+void AVTVendingCharacter::StartImpactRecoil(float Degrees, float Duration, FVector Direction)
+{
+    const AVTPlayerController* PC = GetFightController();
+    if (Degrees <= 0.f || !PC || !PC->IsLocalController() || PC->GetViewTarget() != this) return;
+    Degrees *= .5f * VTUserSettings::GetImpactShake();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Degrees <= RecoilDegrees * VTImpact::Pulse(Now - RecoilStart, RecoilDuration)) return;
+    RecoilStart = Now;
+    RecoilDegrees = Degrees;
+    RecoilDuration = Duration;
+    RecoilDirection = Direction;
+}
+
+void AVTVendingCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+    Super::CalcCamera(DeltaTime, OutResult);
+    if (RecoilDuration <= 0.f) return;
+    const float Age = GetWorld()->GetTimeSeconds() - RecoilStart;
+    const AVTPlayerController* PC = GetFightController();
+    if (Age >= RecoilDuration || !PC || !PC->IsLocalController() || PC->GetViewTarget() != this)
+    {
+        RecoilDuration = 0.f;
+        return;
+    }
+    // Apply to this frame's view only. Never rotate the pawn, boom or input.
+    const float Angle = RecoilDegrees * VTImpact::Pulse(Age, RecoilDuration);
+    const FVector Right = FRotationMatrix(OutResult.Rotation).GetUnitAxis(EAxis::Y);
+    const float Side = .8f * FVector::DotProduct(Right, RecoilDirection);
+    OutResult.Rotation.Pitch += Angle * FMath::Sqrt(1.f - Side * Side);
+    OutResult.Rotation.Yaw += Angle * Side;
 }
 
 void AVTVendingCharacter::MulticastHitStop_Implementation(float Duration)
@@ -769,12 +817,38 @@ void AVTVendingCharacter::Landed(const FHitResult& Hit)
     }
 }
 
+void AVTVendingCharacter::ClearImpact()
+{
+    RecoilDuration = 0.f;
+    FlashDuration = 0.f;
+    HitFlash->SetIntensity(0.f);
+    if (ImpactMaterial && GetMesh()->GetOverlayMaterial() == ImpactMaterial)
+    {
+        GetMesh()->SetOverlayMaterial(nullptr);
+    }
+}
+
 void AVTVendingCharacter::UpdateHitFlash()
 {
-    if (HitFlash->Intensity > 0.f)
+    if (FlashDuration <= 0.f) return;
+    const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>();
+    if (IsInResultPhase() || (GS && GS->CurrentPhase == EVTMatchPhase::Result))
     {
-        const double TimeLeft = HitStunUntil - GetWorld()->GetTimeSeconds() - (HitStunDuration - HitFlashDuration);
-        HitFlash->SetIntensity(HitFlashIntensity * FMath::Clamp(TimeLeft / HitFlashDuration, 0.0, 1.0));
+        ClearImpact();
+        return;
+    }
+    // World time advances during the character's hit stop.
+    const float Age = GetWorld()->GetTimeSeconds() - FlashStart;
+    const float Fade = 1.f - FMath::SmoothStep(.015f, FlashDuration, Age);
+    if (HitFlash->Intensity > 0.f) HitFlash->SetIntensity(HitFlashIntensity * Fade);
+    if (ImpactMaterial) ImpactMaterial->SetScalarParameterValue(TEXT("Strength"), FlashStrength * Fade);
+    if (Age >= FlashDuration)
+    {
+        FlashDuration = 0.f;
+        if (ImpactMaterial && GetMesh()->GetOverlayMaterial() == ImpactMaterial)
+        {
+            GetMesh()->SetOverlayMaterial(nullptr);
+        }
     }
 }
 
