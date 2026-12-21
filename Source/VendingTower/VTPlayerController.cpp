@@ -114,7 +114,7 @@ void AVTPlayerController::BeginPlay()
 		HandlePhaseChanged(InitialPhase);
 		if (InitialPhase == EVTMatchPhase::WaitingForPlayers)
 		{
-			VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.20f);
+			VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.31f);
 		}
 	}
 }
@@ -183,7 +183,7 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 					Loading->BeginMatchStartTransition(FText::FromString(TEXT("매치 시작 준비 중...")));
 				}
 				VTAudio::Play2D(this, PrevPhase == EVTMatchPhase::WaitingForPlayers ? TEXT("SFX_VT_MatchFound") : TEXT("SFX_VT_PhaseChange"), 0.85f);
-				VTAudio::PlayBGM(this, TEXT("BGM_VT_Explore"), 0.24f);
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Explore"), 0.38f);
 				break;
 			case EVTMatchPhase::Stack:
 				if (Loading)
@@ -191,7 +191,7 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 					Loading->TriggerCameraCutFade(0.28f);
 				}
 				VTAudio::Play2D(this, TEXT("SFX_VT_PhaseChange"), 0.85f);
-				VTAudio::PlayBGM(this, TEXT("BGM_VT_Stack"), 0.26f);
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Stack"), 0.41f);
 				break;
 			case EVTMatchPhase::Fight:
 				if (Loading)
@@ -199,14 +199,14 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 					Loading->TriggerCameraCutFade(0.30f);
 				}
 				VTAudio::Play2D(this, TEXT("SFX_VT_PhaseChange"), 0.90f);
-				VTAudio::PlayBGM(this, TEXT("BGM_VT_Fight"), 0.24f);
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Fight"), 0.38f);
 				break;
 			case EVTMatchPhase::WaitingForPlayers:
 				if (Loading && PrevPhase == EVTMatchPhase::Result)
 				{
 					Loading->TriggerCameraCutFade(0.34f);
 				}
-				VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.20f);
+				VTAudio::PlayBGM(this, TEXT("BGM_VT_Menu"), 0.31f);
 				break;
 			case EVTMatchPhase::Result:
 			default:

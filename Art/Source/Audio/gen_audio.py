@@ -1,9 +1,10 @@
-"""Generate temporary procedural SFX, AMB, and BGM WAV assets for Vending Tower.
+"""Generate procedural SFX and ambience WAV assets for Vending Tower.
 
 Uses Python standard library only (no external packages or copyrighted samples).
 Run from anywhere:
   python3 Art/Source/Audio/gen_audio.py
 Outputs WAV files to Art/Source/Audio/Raw/.
+The production BGM WAVs in that directory are maintained separately.
 """
 import math
 import os
@@ -906,10 +907,9 @@ def make_bgm():
 def main():
     sfx = make_sfx()
     amb = make_ambience()
-    bgm = make_bgm()
-    total = len(sfx) + len(amb) + len(bgm)
+    total = len(sfx) + len(amb)
     print(f"Generated {total} WAV files in {OUT_DIR}")
-    print(f"  SFX: {len(sfx)}, AMB: {len(amb)}, BGM: {len(bgm)}")
+    print(f"  SFX: {len(sfx)}, AMB: {len(amb)}")
 
 
 if __name__ == "__main__":
