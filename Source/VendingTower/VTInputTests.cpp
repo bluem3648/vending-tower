@@ -2,6 +2,7 @@
 
 #include "VTPlayerController.h"
 
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -15,7 +16,14 @@ bool FVTFightInputMappingTest::RunTest(const FString& Parameters)
 {
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("Test world"), World)) return false;
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	// Spawning the controller must run PostInitializeComponents to create its default mappings.
+	World->InitializeActorsForPlay(FURL());
 
 	const AVTPlayerController* Controller = World->SpawnActor<AVTPlayerController>();
 	if (!TestNotNull(TEXT("Test controller"), Controller)) return false;
