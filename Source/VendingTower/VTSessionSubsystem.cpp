@@ -13,6 +13,22 @@
 #include "VTLoadingSubsystem.h"
 #include "VendingTower.h"
 
+namespace
+{
+	/**
+	 * 다른 방에 접속하다 만 연결(PendingNetGame)이 남아 있으면 맵을 열기 전에 끊는다.
+	 * 남아 있으면 엔진이 새 월드를 클라이언트로 보고 게임모드를 만들지 않아 "Couldn't spawn player" 로 강제 종료된다.
+	 */
+	void CancelStalePendingConnection(UWorld* World)
+	{
+		if (GEngine && World && GEngine->PendingNetGameFromWorld(World))
+		{
+			UE_LOG(LogVendingTower, Warning, TEXT("[Session] 끝나지 않은 접속 시도를 취소하고 맵을 연다"));
+			GEngine->CancelPending(World);
+		}
+	}
+}
+
 const FName UVTSessionSubsystem::GameKey(TEXT("GAME"));
 const FString UVTSessionSubsystem::GameValue(TEXT("VendingTower"));
 const FName UVTSessionSubsystem::RoomNameKey(TEXT("ROOM_NAME"));
@@ -439,12 +455,14 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 				}
 				return;
 			}
+			CancelStalePendingConnection(World);
 			UGameplayStatics::OpenLevel(World, FName(*TargetMap), true, Options);
 		});
 		return;
 	}
 	if (UWorld* World = GetWorld())
 	{
+		CancelStalePendingConnection(World);
 		UGameplayStatics::OpenLevel(World, FName(*ArenaMap), true, Options);
 	}
 	else
@@ -747,6 +765,7 @@ void UVTSessionSubsystem::TravelToMainMenu()
 		{
 			if (UWorld* World = WeakGI.IsValid() ? WeakGI->GetWorld() : nullptr)
 			{
+				CancelStalePendingConnection(World);
 				UGameplayStatics::OpenLevel(World, FName(*TargetMap), true);
 			}
 		});
@@ -754,6 +773,7 @@ void UVTSessionSubsystem::TravelToMainMenu()
 	}
 	if (UWorld* World = GetWorld())
 	{
+		CancelStalePendingConnection(World);
 		UGameplayStatics::OpenLevel(World, FName(*MainMenuMap), true);
 	}
 }

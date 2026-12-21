@@ -147,7 +147,7 @@ void AVTHUD::DrawEmoteSlots(int32 Playing)
     // cartoon stickers like the UMG HUD: navy ink slot with a white rim, honey when that emote is playing,
     // the key number on a paper tag under each
     const float Size = 52.f, Gap = 10.f, Margin = 28.f, B = 3.f;
-    const FLinearColor Paper = FLinearColor::FromSRGBColor(FColor(0xFF, 0xF6, 0xE0));
+    const FLinearColor TagPaper = FLinearColor::FromSRGBColor(FColor(0xFF, 0xF6, 0xE0));
     UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
     for (int32 i = 0; i < 4; ++i)
     {
@@ -167,7 +167,7 @@ void AVTHUD::DrawEmoteSlots(int32 Playing)
         const float TagW = 26.f, TagH = 20.f;
         const float TagX = X + (Size - TagW) * 0.5f, TagY = Y + Size + B + 4.f;
         DrawRect(HudInk, TagX - 2.f, TagY - 2.f, TagW + 4.f, TagH + 4.f);
-        DrawRect(bOn ? HudBarItem : Paper, TagX, TagY, TagW, TagH);
+        DrawRect(bOn ? HudBarItem : TagPaper, TagX, TagY, TagW, TagH);
         DrawText(Key, HudInk, TagX + (TagW - KW) * 0.5f, TagY + (TagH - KH) * 0.5f, Font);
     }
 }
