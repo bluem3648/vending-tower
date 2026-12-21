@@ -1,0 +1,278 @@
+"""Import the art into Content/VendingTower and build the L_Arena blockout.
+
+Runs inside the Unreal editor. Headless, from the repo root (editor closed):
+  & "C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe" `
+    "$PWD\\VendingTower.uproject" -ExecutePythonScript="$PWD\\Art\\Source\\Unreal\\vt_build_content.py" `
+    -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -unattended -nosplash -nullrhi -stdout
+Or in an open editor with Python enabled: Tools > Execute Python Script.
+
+Safe to run again: existing assets are reimported in place; the map is rebuilt.
+Set VT_STEPS (env var) to a comma list to run only some steps: character,items,crane,arena
+"""
+import os, json
+import unreal
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+ART = os.path.join(REPO, "Art", "Source")
+STEPS = set((os.environ.get("VT_STEPS") or "character,items,crane,arena").split(","))
+
+# UE 5.8 imports FBX through Interchange by default, which ignores FbxImportUI
+# (target skeleton, physics asset, 30fps sampling, UCX collision). Use the classic
+# FBX importer for this script so those options apply.
+unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
+
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+eal = unreal.EditorAssetLibrary
+mel = unreal.MaterialEditingLibrary
+
+
+def log(*a):
+    msg = "[VT] " + " ".join(str(x) for x in a)
+    unreal.log(msg)
+    print(msg)
+
+
+def import_file(src, dest, name=None, options=None):
+    t = unreal.AssetImportTask()
+    t.filename = src
+    t.destination_path = dest
+    if name:
+        t.destination_name = name
+    t.automated = True
+    t.replace_existing = True
+    t.save = True
+    if options:
+        t.options = options
+    tools.import_asset_tasks([t])
+    paths = list(t.imported_object_paths)
+    log("import", os.path.basename(src), "->", paths)
+    return [unreal.load_asset(p) for p in paths]
+
+
+def texture(src, dest, name):
+    import_file(src, dest, name)
+    return unreal.load_asset(dest + "/" + name)
+
+
+def asset(path, cls, factory):
+    if eal.does_asset_exist(path):
+        return unreal.load_asset(path)
+    folder, name = path.rsplit("/", 1)
+    return tools.create_asset(name, folder, cls, factory)
+
+
+def master_material(path, damage=False):
+    """BaseColor texture parameter (+ optional Damage 0..1 that darkens it)."""
+    existed = eal.does_asset_exist(path)
+    m = asset(path, unreal.Material, unreal.MaterialFactoryNew())
+    if existed:
+        return m
+    tex = mel.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, 0)
+    tex.set_editor_property("parameter_name", "BaseColor")
+    rough = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 250)
+    rough.set_editor_property("r", 0.6)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    if damage:
+        dmg = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 300)
+        dmg.set_editor_property("parameter_name", "Damage")
+        dmg.set_editor_property("default_value", 0.0)
+        dark = mel.create_material_expression(m, unreal.MaterialExpressionMultiply, -450, 120)
+        dark.set_editor_property("const_b", 0.35)
+        mel.connect_material_expressions(tex, "RGB", dark, "A")
+        lerp = mel.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -250, 0)
+        mel.connect_material_expressions(tex, "RGB", lerp, "A")
+        mel.connect_material_expressions(dark, "", lerp, "B")
+        mel.connect_material_expressions(dmg, "", lerp, "Alpha")
+        mel.connect_material_property(lerp, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    else:
+        mel.connect_material_property(tex, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
+def instance(path, parent, tex):
+    mi = asset(path, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, parent)
+    mel.set_material_instance_texture_parameter_value(mi, "BaseColor", tex)
+    eal.save_loaded_asset(mi)
+    return mi
+
+
+def fbx_options(mesh_type, skeleton=None, anim_only=False):
+    o = unreal.FbxImportUI()
+    o.import_materials = False
+    o.import_textures = False
+    o.automated_import_should_detect_type = False
+    if mesh_type == "static":
+        o.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
+        o.import_mesh = True
+        sd = o.static_mesh_import_data
+        sd.combine_meshes = True
+        sd.auto_generate_collision = False      # use the UCX_ hull/box from the FBX
+        sd.generate_lightmap_u_vs = True
+    elif anim_only:
+        o.mesh_type_to_import = unreal.FBXImportType.FBXIT_ANIMATION
+        o.import_mesh = False
+        o.import_animations = True
+        o.skeleton = skeleton
+        ad = o.anim_sequence_import_data
+        ad.set_editor_property("animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)
+        ad.set_editor_property("use_default_sample_rate", False)
+        ad.set_editor_property("custom_sample_rate", 30)
+        ad.set_editor_property("remove_redundant_keys", False)
+    else:
+        o.mesh_type_to_import = unreal.FBXImportType.FBXIT_SKELETAL_MESH
+        o.import_mesh = True
+        o.import_animations = False
+        o.create_physics_asset = True
+        if skeleton:
+            o.skeleton = skeleton
+    return o
+
+
+# ------------------------------------------------------------------ character
+if "character" in STEPS:
+    SRC = os.path.join(ART, "Characters", "Vending", "Export")
+    DEST = "/Game/VendingTower/Characters/Art"
+    skel_path = DEST + "/SKEL_VT_Vending"
+    skel = unreal.load_asset(skel_path) if eal.does_asset_exist(skel_path) else None
+    import_file(os.path.join(SRC, "SK_VT_Vending.fbx"), DEST, "SK_VT_Vending", fbx_options("skeletal", skel))
+    if skel is None:
+        auto = DEST + "/SK_VT_Vending_Skeleton"
+        if eal.does_asset_exist(auto):
+            eal.rename_asset(auto, skel_path)
+            red = unreal.find_object(None, auto + ".SK_VT_Vending_Skeleton")
+            if red:
+                tools.fixup_referencers([red])
+            if eal.does_asset_exist(auto):
+                eal.delete_asset(auto)
+        skel = unreal.load_asset(skel_path)
+    for auto, want in (("SK_VT_Vending_PhysicsAsset", "PHYS_VT_Vending"),):
+        if eal.does_asset_exist(DEST + "/" + auto) and not eal.does_asset_exist(DEST + "/" + want):
+            eal.rename_asset(DEST + "/" + auto, DEST + "/" + want)
+
+    t_red = texture(os.path.join(SRC, "T_VT_Vending_Red_BaseColor.png"), DEST, "T_VT_Vending_Red_BaseColor")
+    t_blue = texture(os.path.join(SRC, "T_VT_Vending_Blue_BaseColor.png"), DEST, "T_VT_Vending_Blue_BaseColor")
+    m = master_material(DEST + "/M_VT_Vending")
+    mi_red = instance(DEST + "/MI_VT_Vending_Red", m, t_red)
+    instance(DEST + "/MI_VT_Vending_Blue", m, t_blue)
+    sk = unreal.load_asset(DEST + "/SK_VT_Vending")
+    mats = sk.get_editor_property("materials")
+    for sm in mats:
+        sm.set_editor_property("material_interface", mi_red)
+    sk.set_editor_property("materials", mats)
+    eal.save_loaded_asset(sk)
+
+    for f in sorted(os.listdir(SRC)):
+        if f.startswith("A_VT_") and f.endswith(".fbx"):
+            name = f[:-4]
+            import_file(os.path.join(SRC, f), DEST, name, fbx_options("skeletal", skel, anim_only=True))
+
+# ------------------------------------------------------------------ items
+if "items" in STEPS:
+    SRC = os.path.join(ART, "Items", "Export")
+    DEST = "/Game/VendingTower/Items/Art"
+    m = master_material(DEST + "/M_VT_Item", damage=True)
+    for kind in ("Can", "Snack", "PetBottle", "GlassBottle"):
+        import_file(os.path.join(SRC, "SM_VT_Item_%s.fbx" % kind), DEST, "SM_VT_Item_" + kind, fbx_options("static"))
+        first = None
+        for n in range(1, 10):
+            png = os.path.join(SRC, "T_VT_Item_%s_%02d_BaseColor.png" % (kind, n))
+            if not os.path.exists(png):
+                break
+            t = texture(png, DEST, "T_VT_Item_%s_%02d_BaseColor" % (kind, n))
+            mi = instance(DEST + "/MI_VT_Item_%s_%02d" % (kind, n), m, t)
+            first = first or mi
+        sm = unreal.load_asset(DEST + "/SM_VT_Item_" + kind)
+        sm.set_material(0, first)
+        eal.save_loaded_asset(sm)
+
+# ------------------------------------------------------------------ crane
+if "crane" in STEPS:
+    SRC = os.path.join(ART, "Crane", "Export")
+    DEST = "/Game/VendingTower/Crane/Art"
+    o = fbx_options("static")
+    o.import_materials = True            # flat colors from the FBX: M_VT_Crane_*
+    for name in ("SM_VT_Crane_Arm", "SM_VT_Crane_Hook", "SM_VT_Crane"):
+        import_file(os.path.join(SRC, name + ".fbx"), DEST, name, o)
+
+# ------------------------------------------------------------------ arena
+if "arena" in STEPS:
+    L = json.load(open(os.path.join(ART, "Arena", "arena_layout.json"), encoding="utf-8"))
+    MAPS = "/Game/VendingTower/Maps"
+    BLK = MAPS + "/Blockout"
+    # blockout material with a Color parameter
+    mpath = BLK + "/M_VT_Blockout"
+    existed = eal.does_asset_exist(mpath)
+    bm = asset(mpath, unreal.Material, unreal.MaterialFactoryNew())
+    if not existed:
+        col = mel.create_material_expression(bm, unreal.MaterialExpressionVectorParameter, -400, 0)
+        col.set_editor_property("parameter_name", "Color")
+        mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        r = mel.create_material_expression(bm, unreal.MaterialExpressionConstant, -400, 200)
+        r.set_editor_property("r", 0.8)
+        mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        mel.recompile_material(bm)
+        eal.save_loaded_asset(bm)
+    color_mi = {}
+    for k, rgb in L["colors"].items():
+        mi = asset(BLK + "/MI_VT_Blockout_" + k.capitalize(), unreal.MaterialInstanceConstant,
+                   unreal.MaterialInstanceConstantFactoryNew())
+        mel.set_material_instance_parent(mi, bm)
+        mel.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(*rgb, 1))
+        eal.save_loaded_asset(mi)
+        color_mi[k] = mi
+
+    les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    level_path = MAPS + "/L_Arena"
+    if eal.does_asset_exist(level_path):
+        les.load_level(level_path)
+        for a in eas.get_all_level_actors():
+            eas.destroy_actor(a)
+    else:
+        les.new_level(level_path)
+
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")
+    for b in L["boxes"]:
+        sx, sy, sz = b["s"]
+        loc = unreal.Vector(b["c"][0], b["c"][1], b["z"] + sz / 2)
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, loc, unreal.Rotator(0, 0, 0))
+        a.set_actor_label(b["name"])
+        a.set_actor_scale3d(unreal.Vector(sx / 100, sy / 100, sz / 100))
+        c = a.static_mesh_component
+        c.set_static_mesh(cube)
+        if b.get("hidden"):
+            a.set_actor_hidden_in_game(True)
+            c.set_collision_profile_name("InvisibleWall")
+            a.set_folder_path("Bounds")
+        else:
+            c.set_material(0, color_mi[b["color"]])
+            a.set_folder_path("Blockout")
+        if b.get("tags"):
+            a.set_editor_property("tags", [unreal.Name(t) for t in b["tags"]])
+
+    for p in L["player_starts"]:
+        a = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(p["c"][0], p["c"][1], 100),
+                                       unreal.Rotator(0, 0, p["yaw"]))
+        a.set_actor_label(p["name"])
+        a.set_folder_path("Gameplay")
+
+    sun = eas.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1000), unreal.Rotator(0, -50, 35))
+    sun.set_actor_label("Sun")
+    sun.light_component.set_editor_property("atmosphere_sun_light", True)
+    sky = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1200), unreal.Rotator(0, 0, 0))
+    sky.set_actor_label("SkyLight")
+    sky.light_component.set_editor_property("real_time_capture", True)
+    eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)).set_actor_label("SkyAtmosphere")
+    eas.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, -100), unreal.Rotator(0, 0, 0)).set_actor_label("HeightFog")
+    for a in (sun, sky):
+        a.set_folder_path("Lighting")
+    les.save_current_level()
+    log("arena actors", len(eas.get_all_level_actors()))
+
+eal.save_directory("/Game/VendingTower", only_if_is_dirty=True, recursive=True)
+log("DONE")
+if os.environ.get("VT_QUIT", "1") == "1":
+    unreal.SystemLibrary.quit_editor()

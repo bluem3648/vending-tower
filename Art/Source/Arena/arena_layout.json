@@ -1,0 +1,62 @@
+{
+  "_doc": "L_Arena blockout, docs/03-3D-아트.md section 5. Units cm, origin = map center, +X forward. Each box: center x,y, bottom z, size x,y,z. tags: Buildable = towers may go on its top. hidden = invisible wall.",
+  "boxes": [
+    {"name": "Floor_Main",      "c": [0, 0],         "z": -20, "s": [4000, 4000, 20],  "tags": ["Buildable"], "color": "floor"},
+
+    {"name": "Wall_N",          "c": [2100, 0],      "z": 0,   "s": [200, 4400, 800],  "color": "wall"},
+    {"name": "Wall_S",          "c": [-2100, 0],     "z": 0,   "s": [200, 4400, 800],  "color": "wall"},
+    {"name": "Wall_E",          "c": [0, 2100],      "z": 0,   "s": [4000, 200, 800],  "color": "wall"},
+    {"name": "Wall_W",          "c": [0, -2100],     "z": 0,   "s": [4000, 200, 800],  "color": "wall"},
+    {"name": "Bound_N",         "c": [2050, 0],      "z": 800, "s": [100, 4400, 2200], "hidden": true},
+    {"name": "Bound_S",         "c": [-2050, 0],     "z": 800, "s": [100, 4400, 2200], "hidden": true},
+    {"name": "Bound_E",         "c": [0, 2050],      "z": 800, "s": [4400, 100, 2200], "hidden": true},
+    {"name": "Bound_W",         "c": [0, -2050],     "z": 800, "s": [4400, 100, 2200], "hidden": true},
+
+    {"name": "Bldg_SW",         "c": [-1300, -1300], "z": 0,   "s": [900, 900, 700],   "color": "building"},
+    {"name": "Bldg_NW",         "c": [1300, -1300],  "z": 0,   "s": [900, 700, 600],   "color": "building"},
+    {"name": "Bldg_SE",         "c": [-1300, 1300],  "z": 0,   "s": [700, 900, 800],   "color": "building"},
+    {"name": "Bldg_NE",         "c": [1300, 1300],   "z": 0,   "s": [900, 900, 500],   "color": "building"},
+    {"name": "Bldg_W",          "c": [0, -1450],     "z": 0,   "s": [500, 700, 400],   "color": "building"},
+    {"name": "Bldg_E",          "c": [0, 1450],      "z": 0,   "s": [500, 700, 450],   "color": "building"},
+    {"name": "Bldg_S",          "c": [-1500, 0],     "z": 0,   "s": [600, 500, 600],   "color": "building"},
+    {"name": "Bldg_N",          "c": [1500, 0],      "z": 0,   "s": [600, 500, 550],   "color": "building"},
+
+    {"name": "Kiosk_Center",    "c": [0, 0],         "z": 0,   "s": [300, 300, 320],   "color": "prop"},
+    {"name": "Truck_A",         "c": [-600, 700],    "z": 0,   "s": [600, 250, 300],   "color": "truck"},
+    {"name": "Truck_B",         "c": [600, -700],    "z": 0,   "s": [250, 600, 300],   "color": "truck"},
+
+    {"name": "Dock_A",          "c": [700, 450],     "z": 0,   "s": [400, 400, 40],    "tags": ["Buildable"], "color": "dock"},
+    {"name": "Dock_B",          "c": [-700, -450],   "z": 0,   "s": [400, 300, 45],    "tags": ["Buildable"], "color": "dock"},
+
+    {"name": "Vending_01",      "c": [-800, -1300],  "z": 0,   "s": [80, 100, 190],    "color": "vending"},
+    {"name": "Vending_02",      "c": [-800, -1180],  "z": 0,   "s": [80, 100, 190],    "color": "vending"},
+    {"name": "Vending_03",      "c": [800, 1300],    "z": 0,   "s": [80, 100, 190],    "color": "vending"},
+    {"name": "Vending_04",      "c": [800, 1180],    "z": 0,   "s": [80, 100, 190],    "color": "vending"},
+    {"name": "Vending_05",      "c": [1300, -900],   "z": 0,   "s": [100, 80, 190],    "color": "vending"},
+    {"name": "Vending_06",      "c": [-1300, 800],   "z": 0,   "s": [100, 80, 190],    "color": "vending"},
+    {"name": "Vending_07",      "c": [300, -1450],   "z": 0,   "s": [80, 100, 190],    "color": "vending"},
+    {"name": "Vending_08",      "c": [-300, 1450],   "z": 0,   "s": [80, 100, 190],    "color": "vending"},
+
+    {"name": "Crates_01",       "c": [-400, -900],   "z": 0,   "s": [240, 120, 120],   "color": "crate"},
+    {"name": "Crates_01b",      "c": [-400, -900],   "z": 120, "s": [120, 120, 120],   "color": "crate"},
+    {"name": "Crates_02",       "c": [400, 900],     "z": 0,   "s": [120, 240, 120],   "color": "crate"},
+    {"name": "Crates_03",       "c": [1000, -300],   "z": 0,   "s": [120, 120, 240],   "color": "crate"},
+    {"name": "Crates_04",       "c": [-1000, 300],   "z": 0,   "s": [120, 120, 240],   "color": "crate"},
+    {"name": "Billboard_A",     "c": [400, -250],    "z": 0,   "s": [40, 500, 260],    "color": "prop"},
+    {"name": "Billboard_B",     "c": [-400, 250],    "z": 0,   "s": [40, 500, 260],    "color": "prop"}
+  ],
+  "player_starts": [
+    {"name": "PlayerStart_1", "c": [-1700, -550], "yaw": 0},
+    {"name": "PlayerStart_2", "c": [1700, 550],   "yaw": 180}
+  ],
+  "colors": {
+    "floor":    [0.32, 0.32, 0.34],
+    "wall":     [0.55, 0.50, 0.46],
+    "building": [0.62, 0.58, 0.52],
+    "prop":     [0.85, 0.75, 0.30],
+    "truck":    [0.25, 0.45, 0.75],
+    "dock":     [0.40, 0.70, 0.40],
+    "vending":  [0.85, 0.20, 0.18],
+    "crate":    [0.60, 0.42, 0.25]
+  }
+}
