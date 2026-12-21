@@ -1,0 +1,294 @@
+#include "VTGhostPawn.h"
+
+#include "../VTPlayerController.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "EnhancedInputComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PawnMovementComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputActionValue.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+    const FName BuildableTag(TEXT("Buildable"));
+    const FName PreviewColorParameter(TEXT("Color"));
+    constexpr double PreviewInterval = 0.1;
+    constexpr double CandidateInterval = 0.2;
+    constexpr double SurfaceTolerance = 5.0;
+}
+
+AVTGhostPawn::AVTGhostPawn()
+{
+    bAddDefaultMovementBindings = false;
+    bReplicates = true;
+    bOnlyRelevantToOwner = true;
+    SetReplicateMovement(false);
+    PrimaryActorTick.bCanEverTick = true;
+    AddTickPrerequisiteComponent(GetMovementComponent());
+
+    GetCollisionComponent()->SetCollisionProfileName(TEXT("NoCollision"));
+    GetMeshComponent()->SetCollisionProfileName(TEXT("NoCollision"));
+    GetMeshComponent()->SetOwnerNoSee(false);
+    GetMeshComponent()->SetOnlyOwnerSee(true);
+    GetMeshComponent()->SetCastShadow(false);
+
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> TranslucentMaterial(
+        TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent"));
+    if (TranslucentMaterial.Succeeded())
+    {
+        GetMeshComponent()->SetMaterial(0, TranslucentMaterial.Object);
+    }
+
+    SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+    SpringArm->SetupAttachment(GetRootComponent());
+    SpringArm->SetRelativeLocation(FVector(0.0, 0.0, 70.0));
+    SpringArm->TargetArmLength = 280.f;
+    SpringArm->bUsePawnControlRotation = true;
+    SpringArm->bDoCollisionTest = false;
+
+    Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+    Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
+
+    AnchorPreview = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AnchorPreview"));
+    AnchorPreview->SetupAttachment(GetRootComponent());
+    AnchorPreview->SetAbsolute(true, true, false);
+    AnchorPreview->SetRelativeScale3D(FVector(1.0, 1.0, 0.02));
+    AnchorPreview->SetCollisionProfileName(TEXT("NoCollision"));
+    AnchorPreview->SetOnlyOwnerSee(true);
+    AnchorPreview->SetCastShadow(false);
+    AnchorPreview->SetVisibility(false);
+
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> DiskMesh(TEXT("/Engine/BasicShapes/Cylinder"));
+    if (DiskMesh.Succeeded())
+    {
+        AnchorPreview->SetStaticMesh(DiskMesh.Object);
+    }
+    if (TranslucentMaterial.Succeeded())
+    {
+        AnchorPreview->SetMaterial(0, TranslucentMaterial.Object);
+    }
+}
+
+void AVTGhostPawn::BeginPlay()
+{
+    Super::BeginPlay();
+    SpawnLocation = GetActorLocation();
+
+    // The listen server still has every authoritative ghost, including BP visuals.
+    TInlineComponentArray<UPrimitiveComponent*> Primitives(this);
+    for (UPrimitiveComponent* Primitive : Primitives)
+    {
+        Primitive->SetOnlyOwnerSee(true);
+        Primitive->SetCastShadow(false);
+    }
+}
+
+void AVTGhostPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+    Super::SetupPlayerInputComponent(PlayerInputComponent);
+    UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+    const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
+    if (!Input || !PC)
+    {
+        return;
+    }
+
+    if (PC->MoveAction)
+    {
+        Input->BindAction(PC->MoveAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::Move);
+    }
+    if (PC->LookAction)
+    {
+        Input->BindAction(PC->LookAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::Look);
+    }
+    if (PC->MouseLookAction && PC->MouseLookAction != PC->LookAction)
+    {
+        Input->BindAction(PC->MouseLookAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::Look);
+    }
+    if (PC->FlyUpDownAction)
+    {
+        Input->BindAction(PC->FlyUpDownAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::FlyUpDown);
+    }
+    if (PC->ConfirmAction)
+    {
+        Input->BindAction(PC->ConfirmAction, ETriggerEvent::Started, this, &AVTGhostPawn::ConfirmAnchor);
+    }
+}
+
+bool AVTGhostPawn::IsExploring() const
+{
+    const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
+    return PC && PC->GetPawn() == this && PC->GetGameplayPhase() == EVTPhase::Explore;
+}
+
+void AVTGhostPawn::Move(const FInputActionValue& Value)
+{
+    if (IsExploring())
+    {
+        const FVector2D Axis = Value.Get<FVector2D>();
+        const FRotationMatrix Heading(FRotator(0.0, GetControlRotation().Yaw, 0.0));
+        AddMovementInput(Heading.GetUnitAxis(EAxis::X), Axis.Y);
+        AddMovementInput(Heading.GetUnitAxis(EAxis::Y), Axis.X);
+    }
+}
+
+void AVTGhostPawn::Look(const FInputActionValue& Value)
+{
+    if (IsExploring())
+    {
+        const FVector2D Axis = Value.Get<FVector2D>();
+        AddControllerYawInput(Axis.X);
+        AddControllerPitchInput(Axis.Y);
+    }
+}
+
+void AVTGhostPawn::FlyUpDown(const FInputActionValue& Value)
+{
+    if (IsExploring())
+    {
+        AddMovementInput(FVector::UpVector, Value.Get<float>());
+    }
+}
+
+FBox AVTGhostPawn::GetExploreBounds() const
+{
+    return FBox::BuildAABB(SpawnLocation, ExploreHalfExtent.GetAbs());
+}
+
+void AVTGhostPawn::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (!IsLocallyControlled() || !IsExploring())
+    {
+        AnchorPreview->SetVisibility(false);
+        return;
+    }
+
+    const FVector Location = GetActorLocation();
+    const FVector ClampedLocation = GetExploreBounds().GetClosestPointTo(Location);
+    if (Location != ClampedLocation)
+    {
+        SetActorLocation(ClampedLocation);
+    }
+
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now < NextPreviewTime)
+    {
+        return;
+    }
+    NextPreviewTime = Now + PreviewInterval;
+
+    FHitResult Hit;
+    const bool bHasFloor = TraceBelowPawn(Hit);
+    AnchorPreview->SetVisibility(bHasFloor);
+    if (!bHasFloor)
+    {
+        return;
+    }
+
+    const bool bBuildable = IsBuildableHit(Hit);
+    AnchorPreview->SetWorldLocationAndRotation(
+        Hit.ImpactPoint + Hit.ImpactNormal * 2.0, FRotationMatrix::MakeFromZ(Hit.ImpactNormal).Rotator());
+    if (!PreviewMaterial)
+    {
+        PreviewMaterial = AnchorPreview->CreateDynamicMaterialInstance(0);
+    }
+    if (PreviewMaterial)
+    {
+        PreviewMaterial->SetVectorParameterValue(PreviewColorParameter,
+            bBuildable ? FLinearColor(0.05f, 1.f, 0.15f, 0.5f) : FLinearColor(1.f, 0.05f, 0.05f, 0.5f));
+    }
+    if (bBuildable && Now >= NextCandidateTime)
+    {
+        NextCandidateTime = Now + CandidateInterval;
+        Server_SetAnchorCandidate(FVector_NetQuantize10(Hit.ImpactPoint));
+    }
+}
+
+bool AVTGhostPawn::TraceFloor(const FVector& Start, const FVector& End, FHitResult& Hit) const
+{
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(VTGhostFloor), false, this);
+    return GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
+}
+
+bool AVTGhostPawn::TraceBelowPawn(FHitResult& Hit) const
+{
+    const FVector Start = GetActorLocation();
+    return TraceFloor(Start, Start - FVector::UpVector * FloorTraceDistance, Hit);
+}
+
+bool AVTGhostPawn::IsBuildableHit(const FHitResult& Hit) const
+{
+    const AActor* Floor = Hit.GetActor();
+    return !Hit.bStartPenetrating
+        && IsValid(Floor)
+        && Floor->ActorHasTag(BuildableTag)
+        && Hit.ImpactNormal.Z >= MinFloorNormalZ
+        && GetExploreBounds().IsInsideOrOn(Hit.ImpactPoint);
+}
+
+bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const
+{
+    if (!HasAuthority() || !IsExploring() || GetOwner() != GetController() || Location.ContainsNaN())
+    {
+        return false;
+    }
+
+    // Allow the small discrepancy introduced by network quantization at the bounds.
+    const FBox Bounds = GetExploreBounds();
+    if (!Bounds.ExpandBy(0.1).IsInsideOrOn(Location))
+    {
+        return false;
+    }
+
+    FHitResult Hit;
+    const FVector Sample = Bounds.GetClosestPointTo(Location);
+    const FVector Probe = FVector::UpVector * SurfaceTolerance;
+    if (!TraceFloor(Sample + Probe, Sample - Probe, Hit) || !IsBuildableHit(Hit))
+    {
+        return false;
+    }
+    ValidatedLocation = Hit.ImpactPoint;
+    return true;
+}
+
+void AVTGhostPawn::ConfirmAnchor()
+{
+    FHitResult Hit;
+    if (IsExploring() && TraceBelowPawn(Hit) && IsBuildableHit(Hit))
+    {
+        Server_ConfirmAnchor(FVector_NetQuantize10(Hit.ImpactPoint));
+    }
+}
+
+void AVTGhostPawn::Server_SetAnchorCandidate_Implementation(FVector_NetQuantize10 Location)
+{
+    FVector ValidatedLocation;
+    if (ValidateAnchor(Location, ValidatedLocation))
+    {
+        AnchorCandidate = ValidatedLocation;
+    }
+}
+
+void AVTGhostPawn::Server_ConfirmAnchor_Implementation(FVector_NetQuantize10 Location)
+{
+    FVector ValidatedLocation;
+    if (ValidateAnchor(Location, ValidatedLocation))
+    {
+        ConfirmedAnchor = ValidatedLocation;
+    }
+}
+
+FVector AVTGhostPawn::GetTowerAnchor() const
+{
+    if (ConfirmedAnchor.IsSet())
+    {
+        return ConfirmedAnchor.GetValue();
+    }
+    return AnchorCandidate.Get(SpawnLocation);
+}
