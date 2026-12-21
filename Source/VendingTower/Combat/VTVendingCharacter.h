@@ -169,12 +169,12 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat|HP") float KnockDownRate = 1.8f;
 
     // ---- skills: LeftShift dash, E throw, Q hook ----
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashCooldown = 4.f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashCooldown = 5.f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashDuration = 0.6f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashSpeed = 2300.f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashTurnRate = 260.f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float DashDamage = 15.f;
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowCooldown = 2.5f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowCooldown = 5.f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowRate = 1.6f;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowRelease = 0.93f;   // seconds into A_VT_Throw
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Skill") float ThrowDamage = 15.f;
