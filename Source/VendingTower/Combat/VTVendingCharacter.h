@@ -87,6 +87,8 @@ public:
     float GetSkillCooldownLeft(int32 Skill) const;
     /** Full cooldown of a skill (0 dash, 1 throw, 2 hook), for the HUD's cooldown fill. */
     float GetSkillCooldown(int32 Skill) const { return Skill == 0 ? DashCooldown : Skill == 1 ? ThrowCooldown : HookCooldown; }
+    /** Emote playing now: 1-4, or 0 for none. */
+    uint8 GetEmoteIndex() const { return EmoteIndex; }
     float GetRespawnLeft() const;
     /** Server, from the grappling hook. */
     void OnHookHit(const FVector& Point, AActor* Target);

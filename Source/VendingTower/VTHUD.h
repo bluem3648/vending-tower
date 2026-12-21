@@ -5,13 +5,15 @@
 #include "VTHUD.generated.h"
 
 /** Canvas layer under the UMG HUD: HP bars over the fighters and the top item of each tower,
- *  and the crosshair the skills aim with. The skill slots and my HP plate are in UVTHUDWidget. */
+ *  the crosshair the skills aim with, and the emote slots at the top left. The skill slots and my HP plate are in UVTHUDWidget. */
 UCLASS()
 class VENDINGTOWER_API AVTHUD : public AHUD
 {
     GENERATED_BODY()
 
 public:
+    AVTHUD();
+
     /** Crosshair height on screen (0 top, 1 bottom): a bit above the middle, clear of the character. */
     static constexpr float CrosshairHeight = 0.4f;
 
@@ -20,4 +22,11 @@ public:
 private:
     void DrawWorldBar(const FVector& World, float Fraction, float Width, float Height, const FLinearColor& Fill,
                       const FVector& ViewLocation, const FVector& ViewDirection);
+    /** Emote slots 1-4 at the top left: cream silhouettes, the playing one in colour. */
+    void DrawEmoteSlots(int32 Playing);
+
+    UPROPERTY()
+    TArray<TObjectPtr<class UTexture2D>> EmoteIcons;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTexture2D>> EmoteIconsPlaying;
 };
