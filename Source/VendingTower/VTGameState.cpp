@@ -11,6 +11,7 @@ void AVTGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AVTGameState, CurrentPhase);
 	DOREPLIFETIME(AVTGameState, PhaseEndTime);
 	DOREPLIFETIME(AVTGameState, WinnerPlayerState);
+	DOREPLIFETIME(AVTGameState, bWonByCollapse);
 	DOREPLIFETIME(AVTGameState, RoomName);
 	DOREPLIFETIME(AVTGameState, bQuickMatch);
 	DOREPLIFETIME(AVTGameState, MaxMatchPlayers);

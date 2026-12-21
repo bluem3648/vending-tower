@@ -206,6 +206,10 @@ void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController)
     Top->Destroy();
     RecalculateHeight();
     MulticastShowBreak(Kind, Location);
+    if (Items.IsEmpty())
+    {
+        OnTowerCollapsed.Broadcast(this);
+    }
 }
 
 void AVTTower::RecalculateHeight()

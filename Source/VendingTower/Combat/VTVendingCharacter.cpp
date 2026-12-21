@@ -551,16 +551,21 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
 {
     const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
     const FVector Origin = GetActorLocation();
-    const FVector Start = Origin + Forward * AttackTraceStart;
-    const FVector End = Origin + Forward * FMath::Max(AttackTraceStart, Attack.TraceEnd);
+    const float CapsuleHalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const float BottomZ = Origin.Z - CapsuleHalfHeight + AttackTraceBottomClearance;
+    const float TopZ = FMath::Max(Origin.Z + AttackTraceTopOffset, BottomZ + Attack.TraceRadius * 2.f);
+    const float TraceHalfHeight = (TopZ - BottomZ) * 0.5f;
+    const FVector SweepOrigin(Origin.X, Origin.Y, (BottomZ + TopZ) * 0.5f);
+    const FVector Start = SweepOrigin + Forward * AttackTraceStart;
+    const FVector End = SweepOrigin + Forward * FMath::Max(AttackTraceStart, Attack.TraceEnd);
     const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(VTCombat), false, this);
     const FCollisionObjectQueryParams Objects(FCollisionObjectQueryParams::AllObjects);
     TArray<FHitResult> Hits;
     GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, Objects,
-        FCollisionShape::MakeSphere(Attack.TraceRadius), QueryParams);
+        FCollisionShape::MakeCapsule(Attack.TraceRadius, TraceHalfHeight), QueryParams);
 
     // An object sweep enumerates targets even when they physically block one another.
-    // Keep level geometry that blocks Visibility as the cutoff for the swing.
+    // Keep level geometry that blocks Visibility as the cutoff for the swing, ignoring walkable floor faces.
     float OcclusionTime = TNumericLimits<float>::Max();
     for (const FHitResult& Hit : Hits)
     {
@@ -568,6 +573,7 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
         const UPrimitiveComponent* Component = Hit.GetComponent();
         if (Actor && Component && !Actor->IsA<AVTVendingCharacter>()
             && !Actor->IsA<AVTStackItem>() && !Actor->IsA<AVTTower>()
+            && Hit.ImpactNormal.Z <= 0.7f
             && Component->GetCollisionResponseToChannel(ECC_Visibility) == ECR_Block)
         {
             OcclusionTime = FMath::Min(OcclusionTime, Hit.Time);

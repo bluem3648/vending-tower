@@ -325,6 +325,7 @@ void AVTGameMode::StartExplore()
 	if (AVTGameState* GS = GetVTGameState())
 	{
 		GS->WinnerPlayerState = nullptr;
+		GS->bWonByCollapse = false;
 	}
 	SetPhase(EVTMatchPhase::Explore, ExploreDuration, &AVTGameMode::StartStack);
 }
@@ -356,6 +357,7 @@ void AVTGameMode::StartStack()
 			if (AVTTower* Stack = Cast<AVTTower>(Tower))
 			{
 				Stack->OnHeightChanged.AddUniqueDynamic(PS, &AVTPlayerState::SetTowerHeight);
+				Stack->OnTowerCollapsed.AddUniqueDynamic(this, &AVTGameMode::HandleTowerCollapsed);
 			}
 			PS->TowerAnchor = Anchor;
 			PS->ForceNetUpdate();
@@ -406,7 +408,69 @@ void AVTGameMode::StartResult()
 	EnterResult(nullptr);
 }
 
-void AVTGameMode::EnterResult(APlayerState* ForcedWinner)
+void AVTGameMode::HandleTowerCollapsed(AVTTower* CollapsedTower)
+{
+	AVTGameState* GS = GetVTGameState();
+	if (!CollapsedTower || !GS || GS->CurrentPhase != EVTMatchPhase::Fight)
+	{
+		return;
+	}
+
+	const APlayerState* CollapsedPS = nullptr;
+	for (APlayerState* PSBase : GS->PlayerArray)
+	{
+		const AVTPlayerState* PS = Cast<AVTPlayerState>(PSBase);
+		if (PS && !PS->IsOnlyASpectator() && PS->Tower == CollapsedTower)
+		{
+			CollapsedPS = PS;
+			break;
+		}
+	}
+	if (!CollapsedPS)
+	{
+		if (const AController* OwnerController = Cast<AController>(CollapsedTower->GetOwner()))
+		{
+			CollapsedPS = OwnerController->GetPlayerState<APlayerState>();
+		}
+	}
+	if (!CollapsedPS)
+	{
+		return;
+	}
+
+	// 먼저 탑이 다 무너진 사람을 제외하고 승자를 정한다 (1대1이면 남은 상대가 즉시 승리)
+	const AVTPlayerState* Best = nullptr;
+	bool bTie = false;
+	int32 Survivors = 0;
+	for (APlayerState* PSBase : GS->PlayerArray)
+	{
+		const AVTPlayerState* PS = Cast<AVTPlayerState>(PSBase);
+		if (!PS || PS->IsOnlyASpectator() || PS == CollapsedPS)
+		{
+			continue;
+		}
+		++Survivors;
+		if (!Best || PS->TowerHeight > Best->TowerHeight)
+		{
+			Best = PS;
+			bTie = false;
+		}
+		else if (FMath::IsNearlyEqual(PS->TowerHeight, Best->TowerHeight))
+		{
+			bTie = true;
+		}
+	}
+
+	if (Survivors == 0)
+	{
+		return;
+	}
+
+	UE_LOG(LogVendingTower, Log, TEXT("[Match] 탑 붕괴: %s 패배"), *CollapsedPS->GetPlayerName());
+	EnterResult(bTie ? nullptr : const_cast<AVTPlayerState*>(Best), true);
+}
+
+void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
 {
 	AVTGameState* GS = GetVTGameState();
 	if (!GS || GS->CurrentPhase == EVTMatchPhase::Result)
@@ -415,7 +479,7 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner)
 	}
 
 	APlayerState* Winner = ForcedWinner;
-	if (!Winner)
+	if (!Winner && !bByCollapse)
 	{
 		// 탑 높이 비교. 같으면 무승부(None) — 동점 규칙은 기획 미정
 		const AVTPlayerState* Best = nullptr;
@@ -441,6 +505,7 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner)
 	}
 
 	GS->WinnerPlayerState = Winner;
+	GS->bWonByCollapse = bByCollapse;
 	GS->ForceNetUpdate();
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 결과: %s"), Winner ? *FString::Printf(TEXT("%s 승리"), *Winner->GetPlayerName()) : TEXT("무승부"));
 
@@ -481,6 +546,7 @@ void AVTGameMode::ReturnToRoom()
 	if (AVTGameState* GS = GetVTGameState())
 	{
 		GS->WinnerPlayerState = nullptr;
+		GS->bWonByCollapse = false;
 		GS->ForceNetUpdate();
 	}
 

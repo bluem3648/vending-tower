@@ -8,6 +8,7 @@
 class AVTGameState;
 class AVTPlayerController;
 class AVTPlayerState;
+class AVTTower;
 
 /**
  * 단계 진행과 승패 판정. 서버에만 있다.
@@ -114,8 +115,12 @@ protected:
 	void ClearMatchActors();
 	void NotifySessionInProgress(bool bInProgress);
 
-	/** 승자를 정하고 결과 단계로. ForcedWinner 가 있으면 그 사람이 이긴다 (상대가 나간 경우) */
-	void EnterResult(APlayerState* ForcedWinner);
+	/** 승자를 정하고 결과 단계로. ForcedWinner 가 있으면 그 사람이 이긴다 (상대가 나가거나 탑이 먼저 무너진 경우) */
+	void EnterResult(APlayerState* ForcedWinner, bool bByCollapse = false);
+
+	/** 싸움 중 누군가의 탑이 완전히 무너지면 그 플레이어의 패배로 즉시 결과를 낸다 */
+	UFUNCTION()
+	void HandleTowerCollapsed(AVTTower* CollapsedTower);
 
 	AVTGameState* GetVTGameState() const;
 	TArray<APlayerController*> GetMatchPlayers() const;

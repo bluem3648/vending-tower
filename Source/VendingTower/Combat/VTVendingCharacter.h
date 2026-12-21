@@ -126,6 +126,14 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0"))
     float AttackTraceStart = 50.f;
 
+    /** 피격 판정 하단 여유(발바닥 위 cm). 낮은 아이템도 맞고 평지 바닥에는 가려지지 않게 둔다 */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0"))
+    float AttackTraceBottomClearance = 5.f;
+
+    /** 피격 판정 상단 오프셋(캐릭터 중심 위 cm) */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0"))
+    float AttackTraceTopOffset = 60.f;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0.01"))
     float FallbackHitDelay = 0.2f;
 

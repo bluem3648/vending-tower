@@ -262,7 +262,94 @@ bool FVTReturnToRoomFlowTest::RunTest(const FString& Parameters)
 	GM->SkipPhase();
 	TestEqual(TEXT("Returned to WaitingForPlayers room after Result"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
 	TestNull(TEXT("Winner cleared on return to room"), GS->WinnerPlayerState.Get());
+	TestFalse(TEXT("Collapse flag cleared on return to room"), GS->bWonByCollapse);
 	TestTrue(TEXT("Stray tower destroyed on return to room"), !IsValid(StrayTower) || StrayTower->IsActorBeingDestroyed());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTTowerCollapseEndsMatchTest, "VendingTower.Flow.TowerCollapseEndsMatch",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTTowerCollapseEndsMatchTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CreateUITestWorld();
+	if (!TestNotNull(TEXT("Test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+
+	AVTGameMode* GM = World->SpawnActor<AVTGameMode>();
+	AVTGameState* GS = World->SpawnActor<AVTGameState>();
+	if (!TestNotNull(TEXT("GameMode"), GM) || !TestNotNull(TEXT("GameState"), GS))
+	{
+		return false;
+	}
+	GM->PlayerStateClass = AVTPlayerState::StaticClass();
+	GM->GameState = GS;
+	World->SetGameState(GS);
+
+	AVTPlayerController* P1 = World->SpawnActor<AVTPlayerController>();
+	AVTPlayerController* P2 = World->SpawnActor<AVTPlayerController>();
+	if (!TestNotNull(TEXT("P1 controller"), P1) || !TestNotNull(TEXT("P2 controller"), P2))
+	{
+		return false;
+	}
+	AVTPlayerState* P1PS = World->SpawnActor<AVTPlayerState>();
+	AVTPlayerState* P2PS = World->SpawnActor<AVTPlayerState>();
+	if (!TestNotNull(TEXT("P1 PlayerState"), P1PS) || !TestNotNull(TEXT("P2 PlayerState"), P2PS))
+	{
+		return false;
+	}
+	P1->PlayerState = P1PS;
+	P1PS->SetOwner(P1);
+	P2->PlayerState = P2PS;
+	P2PS->SetOwner(P2);
+	GS->PlayerArray.AddUnique(P1PS);
+	GS->PlayerArray.AddUnique(P2PS);
+
+	// Waiting -> Explore -> Stack
+	GM->SkipPhase();
+	GM->SkipPhase();
+	TestEqual(TEXT("Entered Stack"), GM->GetCurrentPhase(), EVTMatchPhase::Stack);
+
+	AVTTower* P1Tower = Cast<AVTTower>(P1PS->Tower);
+	AVTTower* P2Tower = Cast<AVTTower>(P2PS->Tower);
+	if (!TestNotNull(TEXT("P1 tower spawned"), P1Tower) || !TestNotNull(TEXT("P2 tower spawned"), P2Tower))
+	{
+		return false;
+	}
+
+	// P1 leaves its tower empty; P2 stacks 2 snacks. Breaking P2's top item must keep Fight running,
+	// and breaking P2's final item must immediately award victory to P1.
+	P2Tower->AddItem(EVTItemKind::Snack, 0.f, 200.f);
+	P2Tower->AddItem(EVTItemKind::Snack, 0.f, 220.f);
+	TestEqual(TEXT("P2 has 2 items"), P2Tower->GetItemCount(), 2);
+
+	GM->SkipPhase();
+	TestEqual(TEXT("Entered Fight even when P1 has empty tower"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+	TestNull(TEXT("No winner at Fight start"), GS->WinnerPlayerState.Get());
+
+	P2Tower->ApplyDamageToTop(100.f, P1);
+	TestEqual(TEXT("P2 has 1 item left"), P2Tower->GetItemCount(), 1);
+	TestEqual(TEXT("Fight continues while tower still stands"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+	TestNull(TEXT("No winner before full collapse"), GS->WinnerPlayerState.Get());
+
+	P2Tower->ApplyDamageToTop(100.f, P1);
+	TestEqual(TEXT("P2 tower collapsed to 0 items"), P2Tower->GetItemCount(), 0);
+	TestEqual(TEXT("P2 height dropped to 0"), P2PS->TowerHeight, 0.f);
+	TestEqual(TEXT("Collapse immediately enters Result"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
+	TestEqual(TEXT("P1 wins when P2 tower collapses first"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(P1PS));
+	TestTrue(TEXT("Collapse win flag set"), GS->bWonByCollapse);
+
+	GM->SkipPhase();
+	TestEqual(TEXT("Returned to WaitingForPlayers"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
+	TestNull(TEXT("Winner cleared"), GS->WinnerPlayerState.Get());
+	TestFalse(TEXT("Collapse flag cleared"), GS->bWonByCollapse);
 	return true;
 }
 

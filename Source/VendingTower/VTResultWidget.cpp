@@ -194,8 +194,18 @@ void UVTResultWidget::ShowResult()
 	if (MyCard) MyCard->SetBrush(RoundedBox(bWin ? Cream : Paper, 22.f, bWin ? Honey : Navy, bWin ? 4.5f : 3.f));
 	if (OpponentCard) OpponentCard->SetBrush(RoundedBox((!bDraw && !bWin) ? Cream : Paper, 22.f, (!bDraw && !bWin) ? Sky : Navy, (!bDraw && !bWin) ? 4.5f : 3.f));
 
-	if (MyCrownText) MyCrownText->SetText(bWin ? LOCTEXT("WinnerTag", "WIN · 최고 높이!") : LOCTEXT("MyTag", "내 기록"));
-	if (OppCrownText) OppCrownText->SetText((!bDraw && !bWin) ? LOCTEXT("OppWinnerTag", "WIN · 상대 승리") : LOCTEXT("OppTag", "상대 기록"));
+	if (MyCrownText)
+	{
+		MyCrownText->SetText(bWin
+			? (GS->bWonByCollapse ? LOCTEXT("WinnerCollapseTag", "WIN · 상대 탑 붕괴!") : LOCTEXT("WinnerTag", "WIN · 최고 높이!"))
+			: (GS->bWonByCollapse && !bDraw ? LOCTEXT("LoseCollapseTag", "LOSE · 내 탑 붕괴") : LOCTEXT("MyTag", "내 기록")));
+	}
+	if (OppCrownText)
+	{
+		OppCrownText->SetText((!bDraw && !bWin)
+			? (GS->bWonByCollapse ? LOCTEXT("OppWinnerCollapseTag", "WIN · 내 탑 붕괴로 패배") : LOCTEXT("OppWinnerTag", "WIN · 상대 승리"))
+			: LOCTEXT("OppTag", "상대 기록"));
+	}
 
 	if (MyHeightText)
 	{

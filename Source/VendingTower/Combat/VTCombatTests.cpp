@@ -212,6 +212,39 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Result);
     TestTrue(TEXT("Grounded Result disables movement immediately"), DefenderMovement->MovementMode == MOVE_None);
     TestFalse(TEXT("Result clears guarding"), Defender->IsGuarding());
+
+    // Low object sitting flush on a Visibility-blocking floor (Snack: 10..22.5cm above ground)
+    // must be hit by a grounded Punch, while a vertical wall between attacker and target still blocks.
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Stack);
+    AVTTower* LowTower = World->SpawnActor<AVTTower>(FVector(-900.f, 0.f, 0.f), FRotator::ZeroRotator, Spawn);
+    if (!TestNotNull(TEXT("Low ground tower"), LowTower)) return false;
+    LowTower->AddItem(EVTItemKind::Snack, 0.f, 200.f);
+    AVTStackItem* LowSnack = LowTower->GetTopItem();
+    if (!TestNotNull(TEXT("Low snack spawned"), LowSnack)) return false;
+    const float SnackInitialHP = LowSnack->GetCurrentHP();
+
+    Defender->SetActorLocation(FVector(-500.f, 0.f, CapsuleHalfHeight), false, nullptr, ETeleportType::TeleportPhysics);
+    Attacker->SetActorLocationAndRotation(FVector(-1000.f, 0.f, CapsuleHalfHeight), FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
+    Attacker->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    Attacker->NextPunchTime = 0.0;
+    Attacker->ServerAttack(EVTAttackType::Punch);
+    Attacker->ResolvePendingHit();
+    TestEqual(TEXT("Grounded punch hits low snack on blocking floor"), LowSnack->GetCurrentHP(), SnackInitialHP - 10.f);
+
+    AActor* Wall = World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("Wall occluder"), Wall)) return false;
+    UBoxComponent* WallBox = NewObject<UBoxComponent>(Wall);
+    Wall->SetRootComponent(WallBox);
+    WallBox->InitBoxExtent(FVector(5.f, 100.f, 100.f));
+    WallBox->SetCollisionProfileName(TEXT("BlockAll"));
+    WallBox->RegisterComponent();
+    WallBox->SetWorldLocation(FVector(-935.f, 0.f, 100.f));
+    Attacker->NextPunchTime = 0.0;
+    Attacker->ServerAttack(EVTAttackType::Punch);
+    Attacker->ResolvePendingHit();
+    TestEqual(TEXT("Vertical wall still occludes punch"), LowSnack->GetCurrentHP(), SnackInitialHP - 10.f);
     return true;
 }
 
