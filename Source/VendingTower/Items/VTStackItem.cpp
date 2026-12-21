@@ -1,4 +1,5 @@
 #include "VTStackItem.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "VTItemVisuals.h"
 #include "Components/BoxComponent.h"
@@ -42,6 +43,7 @@ void AVTStackItem::InitializeItem(const FVTItemType& Type, float Offset, float D
     Width = Type.Width;
     Height = Type.Height;
     SelectedMesh = Type.Mesh.LoadSynchronous();
+    SelectedMaterial = Type.Designs.Num() > 0 ? Type.Designs[FMath::RandHelper(Type.Designs.Num())].LoadSynchronous() : nullptr;
     CenterOffset = Offset;
     DropFromZ = DropZ;
     MaxHP = InitialHP;
@@ -57,6 +59,11 @@ void AVTStackItem::BeginPlay()
     {
         ItemMesh->SetStaticMesh(SelectedMesh);
         ItemMesh->SetRelativeTransform(FTransform::Identity);
+        if (SelectedMaterial)
+        {
+            ItemMesh->SetMaterial(0, SelectedMaterial);
+        }
+        DamageMaterial = ItemMesh->CreateDynamicMaterialInstance(0);
     }
     else
     {
@@ -77,6 +84,7 @@ void AVTStackItem::BeginPlay()
     }
 
     Super::BeginPlay();
+    UpdateDamageMaterial();
     ReceiveHPChanged(CurrentHP, MaxHP);
 }
 
@@ -98,6 +106,7 @@ void AVTStackItem::ApplyDropVisual()
 bool AVTStackItem::ApplyStackDamage(float Amount)
 {
     CurrentHP = FMath::Max(0.f, CurrentHP - Amount);
+    UpdateDamageMaterial();
     ForceNetUpdate();
     return CurrentHP <= 0.f;
 }
@@ -106,6 +115,7 @@ void AVTStackItem::OnRep_CurrentHP()
 {
     if (HasActorBegunPlay())
     {
+        UpdateDamageMaterial();
         ReceiveHPChanged(CurrentHP, MaxHP);
     }
 }
@@ -120,7 +130,17 @@ void AVTStackItem::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
     DOREPLIFETIME_CONDITION(AVTStackItem, DropFromZ, COND_InitialOnly);
     DOREPLIFETIME_CONDITION(AVTStackItem, MaxHP, COND_InitialOnly);
     DOREPLIFETIME_CONDITION(AVTStackItem, SelectedMesh, COND_InitialOnly);
+    DOREPLIFETIME_CONDITION(AVTStackItem, SelectedMaterial, COND_InitialOnly);
     DOREPLIFETIME_CONDITION(AVTStackItem, DropStartServerTime, COND_InitialOnly);
     DOREPLIFETIME_CONDITION(AVTStackItem, bHasDrop, COND_InitialOnly);
     DOREPLIFETIME(AVTStackItem, CurrentHP);
+}
+
+void AVTStackItem::UpdateDamageMaterial()
+{
+    if (DamageMaterial)
+    {
+        const float Ratio = MaxHP > 0.f ? FMath::Clamp(CurrentHP / MaxHP, 0.f, 1.f) : 1.f;
+        DamageMaterial->SetScalarParameterValue(TEXT("Damage"), 1.f - Ratio);
+    }
 }

@@ -7,6 +7,8 @@
 
 class AVTPlayerController;
 class UAnimMontage;
+class UAnimSequence;
+class UMaterialInterface;
 class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
@@ -29,6 +31,10 @@ struct VENDINGTOWER_API FVTAttackSettings
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Attack", meta=(ClampMin="0"))
     float Cooldown = 0.5f;
+
+    /** 몽타주 없이 판정할 때 공격 시작부터 맞는 순간까지(초). 0이면 FallbackHitDelay */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Attack", meta=(ClampMin="0"))
+    float HitTime = 0.f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Attack", meta=(ClampMin="0"))
     float Damage = 10.f;
@@ -56,6 +62,8 @@ public:
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void Landed(const FHitResult& Hit) override;
     virtual void UnPossessed() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode) override;
@@ -68,6 +76,30 @@ protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Art")
     TObjectPtr<UStaticMeshComponent> PlaceholderMesh;
+
+    // ---- 아트 (몽타주·AnimBP 가 없을 때 시퀀스를 직접 재생) ----
+
+    /** 플레이어 순서(0, 1)별 몸통 머티리얼: 빨강 HOT PUNCH, 파랑 ICE KICK */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art")
+    TArray<TObjectPtr<UMaterialInterface>> TeamMaterials;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> IdleAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> WalkAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpStartAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLoopAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLandAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> KickAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> HitReactAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> VictoryAnim;
+
+    /** 좌클릭 콤보 1~4단 (잽, 잽, 앞차기, 뒤돌려차기) */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TArray<TObjectPtr<UAnimSequence>> ComboAnims;
+
+    /** 콤보 단계별 맞는 순간(초) */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TArray<float> ComboHitTimes;
+
+    /** 이 시간 안에 다시 누르면 다음 콤보 단계 */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") float ComboWindow = 0.6f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
     FVTAttackSettings Punch;
@@ -95,7 +127,22 @@ private:
     void ServerAttack(EVTAttackType AttackType);
 
     UFUNCTION(NetMulticast, Reliable)
-    void MulticastPlayAttack(EVTAttackType AttackType);
+    void MulticastPlayAttack(EVTAttackType AttackType, uint8 Stage);
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastHitReact();
+
+    /** 시퀀스를 바꿔 끼운다 (바뀔 때만) */
+    void PlayArtAnim(UAnimSequence* Anim, bool bLoop);
+    void UpdateArtAnim();
+    void UpdateTeamMaterial();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimSequence> CurrentArtAnim;
+    double OneShotUntil = 0.0;
+    double LastPunchTime = -100.0;
+    uint8 ComboStage = 0;
+    bool bTeamMaterialSet = false;
 
     AVTPlayerController* GetFightController() const;
     const FVTAttackSettings* GetAttackSettings(EVTAttackType AttackType) const;

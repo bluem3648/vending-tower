@@ -20,6 +20,12 @@
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "Materials/MaterialInterface.h"
+#include "../VTGameState.h"
 
 AVTVendingCharacter::AVTVendingCharacter()
 {
@@ -55,6 +61,49 @@ AVTVendingCharacter::AVTVendingCharacter()
     PlaceholderMesh->SetRelativeScale3D(FVector(0.7f, 0.55f, 1.8f));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     PlaceholderMesh->SetStaticMesh(Cube.Object);
+
+    PrimaryActorTick.bCanEverTick = true;
+
+    // ---- 아트: 자판기 메시와 모션 ----
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> VendingMesh(TEXT("/Game/VendingTower/Characters/Art/SK_VT_Vending.SK_VT_Vending"));
+    if (VendingMesh.Succeeded())
+    {
+        GetMesh()->SetSkeletalMesh(VendingMesh.Object);
+        GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+        PlaceholderMesh->SetVisibility(false);
+        PlaceholderMesh->SetHiddenInGame(true);
+    }
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> RedMat(TEXT("/Game/VendingTower/Characters/Art/MI_VT_Vending_Red.MI_VT_Vending_Red"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> BlueMat(TEXT("/Game/VendingTower/Characters/Art/MI_VT_Vending_Blue.MI_VT_Vending_Blue"));
+    if (RedMat.Succeeded()) TeamMaterials.Add(RedMat.Object);
+    if (BlueMat.Succeeded()) TeamMaterials.Add(BlueMat.Object);
+
+    auto LoadAnim = [](const TCHAR* Name) -> UAnimSequence*
+    {
+        // 경로 문자열이 Get() 까지 살아 있어야 한다 (Finder 는 포인터만 들고 있다)
+        const FString Path = FString::Printf(TEXT("/Game/VendingTower/Characters/Art/%s.%s"), Name, Name);
+        ConstructorHelpers::FObjectFinderOptional<UAnimSequence> Finder(*Path);
+        return Finder.Get();
+    };
+    IdleAnim = LoadAnim(TEXT("A_VT_Idle"));
+    WalkAnim = LoadAnim(TEXT("A_VT_Walk"));
+    JumpStartAnim = LoadAnim(TEXT("A_VT_JumpStart"));
+    JumpLoopAnim = LoadAnim(TEXT("A_VT_JumpLoop"));
+    JumpLandAnim = LoadAnim(TEXT("A_VT_JumpLand"));
+    KickAnim = LoadAnim(TEXT("A_VT_Kick"));
+    HitReactAnim = LoadAnim(TEXT("A_VT_HitReact"));
+    VictoryAnim = LoadAnim(TEXT("A_VT_Victory"));
+    for (const TCHAR* Name : { TEXT("A_VT_Combo1"), TEXT("A_VT_Combo2"), TEXT("A_VT_Combo3"), TEXT("A_VT_Combo4") })
+    {
+        if (UAnimSequence* Anim = LoadAnim(Name))
+        {
+            ComboAnims.Add(Anim);
+        }
+    }
+    // 문서 03: 콤보 타격 0.37 / 0.43 / 0.30 / 0.53초, 발차기 0.80초
+    ComboHitTimes = { 0.37f, 0.43f, 0.30f, 0.53f };
+    Punch.Cooldown = 0.35f;
+    Kick.HitTime = 0.8f;
 
     Kick.Cooldown = 1.2f;
     Kick.Damage = 20.f;
@@ -183,6 +232,21 @@ void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
     }
 
     NextAttackTime = Now + Attack->Cooldown;
+
+    // 좌클릭 콤보: 직전 펀치 뒤 ComboWindow 안에 다시 누르면 다음 단계
+    uint8 Stage = 0;
+    if (AttackType == EVTAttackType::Punch && ComboAnims.Num() > 0)
+    {
+        const UAnimSequence* Prev = ComboAnims.IsValidIndex(ComboStage) ? ComboAnims[ComboStage].Get() : nullptr;
+        const double PrevEnd = LastPunchTime + (Prev ? Prev->GetPlayLength() : 0.0);
+        Stage = (Now - LastPunchTime) > 0.05 && Now <= PrevEnd + ComboWindow && LastPunchTime > 0.0
+            ? static_cast<uint8>((ComboStage + 1) % ComboAnims.Num()) : 0;
+    }
+    float HitDelay = Attack->HitTime > 0.f ? Attack->HitTime : FallbackHitDelay;
+    if (AttackType == EVTAttackType::Punch && ComboHitTimes.IsValidIndex(Stage) && ComboAnims.Num() > 0)
+    {
+        HitDelay = ComboHitTimes[Stage];
+    }
     PendingAttacker = Attacker;
     PendingAttack = AttackType;
     UAnimMontage* Montage = Attack->Montage.Get();
@@ -213,13 +277,36 @@ void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
     if (PendingMontageInstanceId == INDEX_NONE)
     {
         GetWorldTimerManager().SetTimer(FallbackHitTimer, this, &AVTVendingCharacter::ResolvePendingHit,
-            FMath::Max(0.01f, FallbackHitDelay), false);
+            FMath::Max(0.01f, HitDelay), false);
     }
-    MulticastPlayAttack(AttackType);
+    MulticastPlayAttack(AttackType, Stage);
 }
 
-void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType AttackType)
+void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType AttackType, uint8 Stage)
 {
+    // 아트 시퀀스 (모든 기기). 몽타주가 지정돼 있으면 몽타주가 우선
+    const FVTAttackSettings* Settings = GetAttackSettings(AttackType);
+    if (!Settings || !Settings->Montage)
+    {
+        UAnimSequence* Anim = nullptr;
+        if (AttackType == EVTAttackType::Punch)
+        {
+            ComboStage = Stage;
+            LastPunchTime = GetWorld()->GetTimeSeconds();
+            Anim = ComboAnims.IsValidIndex(Stage) ? ComboAnims[Stage].Get() : nullptr;
+        }
+        else
+        {
+            Anim = KickAnim;
+        }
+        if (Anim)
+        {
+            CurrentArtAnim = nullptr;
+            PlayArtAnim(Anim, false);
+            OneShotUntil = GetWorld()->GetTimeSeconds() + Anim->GetPlayLength();
+        }
+    }
+
     if (!HasAuthority())
     {
         if (const FVTAttackSettings* Attack = GetAttackSettings(AttackType))
@@ -324,6 +411,7 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
                 AffectedActors.Add(Opponent);
                 Opponent->LaunchCharacter(Forward * Attack.LaunchForward + FVector::UpVector * Attack.LaunchUp,
                     true, true);
+                Opponent->MulticastHitReact();
             }
         }
     }
@@ -348,4 +436,102 @@ void AVTVendingCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     CancelPendingHit();
     Super::EndPlay(EndPlayReason);
+}
+
+// ---------------------------------------------------------------- 아트 애니메이션
+
+void AVTVendingCharacter::MulticastHitReact_Implementation()
+{
+    if (HitReactAnim)
+    {
+        CurrentArtAnim = nullptr;
+        PlayArtAnim(HitReactAnim, false);
+        OneShotUntil = GetWorld()->GetTimeSeconds() + HitReactAnim->GetPlayLength();
+    }
+}
+
+void AVTVendingCharacter::Landed(const FHitResult& Hit)
+{
+    Super::Landed(Hit);
+    if (JumpLandAnim && GetWorld()->GetTimeSeconds() >= OneShotUntil)
+    {
+        PlayArtAnim(JumpLandAnim, false);
+        OneShotUntil = GetWorld()->GetTimeSeconds() + FMath::Min(JumpLandAnim->GetPlayLength(), 0.35f);
+    }
+}
+
+void AVTVendingCharacter::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    UpdateTeamMaterial();
+    UpdateArtAnim();
+}
+
+void AVTVendingCharacter::PlayArtAnim(UAnimSequence* Anim, bool bLoop)
+{
+    USkeletalMeshComponent* SkelMesh = GetMesh();
+    if (!Anim || !SkelMesh || !SkelMesh->GetSkeletalMeshAsset() || Anim == CurrentArtAnim)
+    {
+        return;
+    }
+    CurrentArtAnim = Anim;
+    SkelMesh->PlayAnimation(Anim, bLoop);
+}
+
+void AVTVendingCharacter::UpdateArtAnim()
+{
+    const double Now = GetWorld()->GetTimeSeconds();
+
+    // 결과 단계: 이긴 쪽은 승리 춤
+    if (const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>())
+    {
+        if (GS->CurrentPhase == EVTMatchPhase::Result)
+        {
+            const bool bWon = GS->WinnerPlayerState && GS->WinnerPlayerState == GetPlayerState();
+            PlayArtAnim(bWon && VictoryAnim ? VictoryAnim.Get() : IdleAnim.Get(), true);
+            return;
+        }
+    }
+
+    if (Now < OneShotUntil)
+    {
+        return;
+    }
+
+    const UCharacterMovementComponent* Movement = GetCharacterMovement();
+    if (Movement && Movement->IsFalling())
+    {
+        PlayArtAnim(GetVelocity().Z > 50.f && JumpStartAnim ? JumpStartAnim.Get() : JumpLoopAnim.Get(), GetVelocity().Z <= 50.f);
+        return;
+    }
+    PlayArtAnim(GetVelocity().Size2D() > 30.f ? WalkAnim.Get() : IdleAnim.Get(), true);
+}
+
+void AVTVendingCharacter::UpdateTeamMaterial()
+{
+    if (bTeamMaterialSet || TeamMaterials.Num() == 0 || !GetMesh()->GetSkeletalMeshAsset())
+    {
+        return;
+    }
+    const APlayerState* PS = GetPlayerState();
+    const AGameStateBase* GS = GetWorld()->GetGameState();
+    if (!PS || !GS)
+    {
+        return;
+    }
+    // PlayerId 가 작은 쪽(먼저 들어온 쪽, 보통 호스트)이 빨강. 모든 기기에서 같은 결과
+    int32 Index = 0;
+    for (const APlayerState* Other : GS->PlayerArray)
+    {
+        if (Other && Other != PS && Other->GetPlayerId() < PS->GetPlayerId())
+        {
+            ++Index;
+        }
+    }
+    Index %= TeamMaterials.Num();
+    for (int32 Slot = 0; Slot < GetMesh()->GetNumMaterials(); ++Slot)
+    {
+        GetMesh()->SetMaterial(Slot, TeamMaterials[Index]);
+    }
+    bTeamMaterialSet = true;
 }

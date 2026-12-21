@@ -93,6 +93,8 @@ private:
     void Reload();
     void UpdateCranePosition();
     void UpdatePreviewVisibility();
+    void UpdateHookPosition();
+    bool bArtCrane = false;
 
     FTimerHandle ReloadTimer;
     float SwingOffset = 0.f;

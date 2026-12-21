@@ -64,8 +64,11 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
     Attacker->ServerAttack(EVTAttackType::Punch);
     TestTrue(TEXT("Missing montage schedules timer"), World->GetTimerManager().TimerExists(Attacker->FallbackHitTimer));
-    TestTrue(TEXT("Fallback delay is 0.2 seconds"),
-        FMath::IsNearlyEqual(World->GetTimerManager().GetTimerRate(Attacker->FallbackHitTimer), 0.2f));
+    // 아트 콤보가 있으면 1단(왼손 잽)의 타격 시점, 없으면 FallbackHitDelay
+    const float ExpectedDelay = Attacker->ComboAnims.Num() > 0 && Attacker->ComboHitTimes.Num() > 0
+        ? Attacker->ComboHitTimes[0] : Attacker->FallbackHitDelay;
+    TestTrue(TEXT("Fallback delay matches the first combo hit time"),
+        FMath::IsNearlyEqual(World->GetTimerManager().GetTimerRate(Attacker->FallbackHitTimer), ExpectedDelay));
     Attacker->ServerAttack(EVTAttackType::Kick);
     TestTrue(TEXT("A second attack cannot replace the pending hit"), Attacker->PendingAttack == EVTAttackType::Punch);
 

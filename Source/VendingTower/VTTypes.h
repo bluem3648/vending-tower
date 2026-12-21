@@ -5,6 +5,7 @@
 #include "VTTypes.generated.h"
 
 class UStaticMesh;
+class UMaterialInterface;
 
 /** 게임 단계. 블루프린트에서는 E_VT_MatchPhase 로 보인다. */
 UENUM(BlueprintType, meta = (DisplayName = "E_VT_MatchPhase"))
@@ -64,4 +65,8 @@ struct FVTItemType : public FTableRowBase
 	/** 무작위로 뽑힐 가중치 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item")
 	float SpawnWeight = 1.f;
+
+	/** 디자인(머티리얼 인스턴스). 아이템이 생길 때 하나를 무작위로 고른다. 비어 있으면 메시 기본 머티리얼 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item")
+	TArray<TSoftObjectPtr<UMaterialInterface>> Designs;
 };

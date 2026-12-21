@@ -30,6 +30,14 @@ AVTCranePawn::AVTCranePawn()
     BoxPreviewMesh = BoxMesh.Object;
     CylinderPreviewMesh = CylinderMesh.Object;
     CraneMesh->SetStaticMesh(BoxPreviewMesh);
+    // 아트 크레인 (피벗 = 갈고리 끝). 있으면 기본 상자 대신 쓰고, 매달린 아이템 바로 위를 따라다닌다
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> ArtCrane(TEXT("/Game/VendingTower/Crane/Art/SM_VT_Crane.SM_VT_Crane"));
+    if (ArtCrane.Succeeded())
+    {
+        CraneMesh->SetStaticMesh(ArtCrane.Object);
+        CraneMesh->SetRelativeScale3D(FVector::OneVector);
+        bArtCrane = true;
+    }
 
     HangingItem = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HangingItem"));
     HangingItem->SetupAttachment(RootComponent);
@@ -128,6 +136,23 @@ void AVTCranePawn::Tick(float DeltaSeconds)
     const double Period = FMath::Max(0.01, static_cast<double>(SwingPeriod));
     SwingOffset = FMath::Max(0.f, SwingAmplitude) * FMath::Sin(2.0 * PI * FMath::Fmod(Now, Period) / Period);
     HangingItem->SetRelativeLocation(FVector(0.0, SwingOffset, PreviewHeightOffset));
+    UpdateHookPosition();
+}
+
+void AVTCranePawn::UpdateHookPosition()
+{
+    if (!bArtCrane)
+    {
+        return;
+    }
+    // 메시 아이템은 피벗이 바닥, 기본 도형은 가운데라 꼭대기 높이를 바운드로 구한다
+    float Top = 60.f;
+    if (const UStaticMesh* Visual = HangingItem->GetStaticMesh())
+    {
+        const FBoxSphereBounds B = Visual->GetBounds();
+        Top = (B.Origin.Z + B.BoxExtent.Z) * HangingItem->GetRelativeScale3D().Z;
+    }
+    CraneMesh->SetRelativeLocation(FVector(0.0, SwingOffset, PreviewHeightOffset + Top + 2.0));
 }
 
 void AVTCranePawn::UpdateCranePosition()

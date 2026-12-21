@@ -24,6 +24,7 @@ public:
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	void BuildDefaultLayout();
 	UVTSessionSubsystem* GetSessions() const;
@@ -58,4 +59,10 @@ protected:
 
 	/** MatchList 줄 번호 → JoinMatch Index */
 	TArray<int32> MatchIndices;
+
+	/** 출렁이는 제목 글자 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> TitleLetters;
+	TArray<float> TitleBaseAngles;
+	float WobbleTime = 0.f;
 };

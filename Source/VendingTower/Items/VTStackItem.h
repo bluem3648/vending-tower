@@ -8,6 +8,8 @@
 class AVTTower;
 class UBoxComponent;
 class UStaticMeshComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 UCLASS(Blueprintable)
 class VENDINGTOWER_API AVTStackItem : public AActor
@@ -70,6 +72,16 @@ private:
 
     UPROPERTY(Replicated)
     TObjectPtr<UStaticMesh> SelectedMesh;
+
+    /** 이 아이템의 디자인 (아트 MI_VT_Item_*). 서버가 고르고 처음 한 번 복제 */
+    UPROPERTY(Replicated)
+    TObjectPtr<UMaterialInterface> SelectedMaterial;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> DamageMaterial;
+
+    /** 머티리얼 Damage(0~1) = 1 - HP/MaxHP */
+    void UpdateDamageMaterial();
 
     UPROPERTY(Replicated)
     double DropStartServerTime = 0.0;

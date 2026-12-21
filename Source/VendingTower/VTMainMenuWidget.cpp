@@ -2,6 +2,15 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/SizeBox.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Styling/SlateTypes.h"
 #include "Components/Button.h"
 #include "Components/ComboBoxString.h"
 #include "Components/TextBlock.h"
@@ -15,22 +24,77 @@
 
 namespace
 {
-	UButton* MakeButton(UWidgetTree* Tree, const FName Name, const FText& Label)
+	// 말랑한 카툰 팔레트
+	const FLinearColor Navy = FLinearColor::FromSRGBColor(FColor(0x28, 0x34, 0x5C));
+	const FLinearColor Coral = FLinearColor::FromSRGBColor(FColor(0xFF, 0x6B, 0x5B));
+	const FLinearColor Sky = FLinearColor::FromSRGBColor(FColor(0x6A, 0xA9, 0xFF));
+	const FLinearColor Honey = FLinearColor::FromSRGBColor(FColor(0xFF, 0xB0, 0x20));
+	const FLinearColor Mint = FLinearColor::FromSRGBColor(FColor(0x6F, 0xCF, 0x97));
+	const FLinearColor Cream = FLinearColor::FromSRGBColor(FColor(0xFF, 0xE9, 0xA8));
+
+	UTextBlock* MakeCartoonText(UWidgetTree* Tree, const FName Name, const FText& Label, int32 Size, const FLinearColor& Color,
+		const FLinearColor& Outline, int32 OutlineSize)
 	{
-		UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-		UTextBlock* Text = VTWidgetUtils::MakeText(Tree, *(Name.ToString() + TEXT("_Label")), Label, 24, FLinearColor(0.05f, 0.05f, 0.05f));
-		Text->SetShadowOffset(FVector2D::ZeroVector);
+		UTextBlock* Text = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+		Text->SetText(Label);
 		FSlateFontInfo Font = Text->GetFont();
-		Font.OutlineSettings.OutlineSize = 0;
+		Font.Size = Size;
+		Font.TypefaceFontName = TEXT("Bold");
+		Font.OutlineSettings.OutlineSize = OutlineSize;
+		Font.OutlineSettings.OutlineColor = Outline;
 		Text->SetFont(Font);
-		Button->SetContent(Text);
-		return Button;
+		Text->SetColorAndOpacity(FSlateColor(Color));
+		Text->SetShadowOffset(FVector2D(0.f, OutlineSize > 0 ? 6.f : 0.f));
+		Text->SetShadowColorAndOpacity(FLinearColor(Navy.R, Navy.G, Navy.B, 0.35f));
+		Text->SetJustification(ETextJustify::Center);
+		return Text;
 	}
 
-	void AddRow(UVerticalBox* Box, UWidget* Widget, float Top = 12.f)
+	FSlateRoundedBoxBrush Pill(const FLinearColor& Fill, float Outline = 5.f)
+	{
+		return FSlateRoundedBoxBrush(Fill, 36.f, Navy, Outline);
+	}
+
+	/** 두꺼운 테두리 알약 버튼 + 아래쪽 그림자. Outer 를 화면에 넣고 Button 은 이벤트용 */
+	UWidget* MakePillButton(UWidgetTree* Tree, const FName Name, const FText& Label, const FLinearColor& Fill,
+		const FLinearColor& TextColor, int32 FontSize, float Height, float Angle, UButton*& OutButton)
+	{
+		USizeBox* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name.ToString() + TEXT("_Size")));
+		Size->SetHeightOverride(Height + 8.f);
+		UOverlay* Overlay = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *(Name.ToString() + TEXT("_Overlay")));
+		Size->SetContent(Overlay);
+
+		UBorder* Shadow = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(Name.ToString() + TEXT("_Shadow")));
+		Shadow->SetBrush(Pill(Navy, 0.f));
+		UOverlaySlot* ShadowSlot = Overlay->AddChildToOverlay(Shadow);
+		ShadowSlot->SetHorizontalAlignment(HAlign_Fill);
+		ShadowSlot->SetVerticalAlignment(VAlign_Fill);
+		ShadowSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+
+		UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+		FButtonStyle Style;
+		Style.SetNormal(Pill(Fill));
+		Style.SetHovered(Pill(Fill * 1.08f + FLinearColor(0.04f, 0.04f, 0.04f, 0.f)));
+		Style.SetPressed(Pill(Fill * 0.9f));
+		Style.SetDisabled(Pill(FLinearColor(0.75f, 0.75f, 0.78f)));
+		Style.SetNormalPadding(FMargin(0.f));
+		Style.SetPressedPadding(FMargin(0.f, 4.f, 0.f, 0.f));
+		Button->SetStyle(Style);
+		Button->SetContent(MakeCartoonText(Tree, *(Name.ToString() + TEXT("_Label")), Label, FontSize, TextColor, Navy, 0));
+		UOverlaySlot* ButtonSlot = Overlay->AddChildToOverlay(Button);
+		ButtonSlot->SetHorizontalAlignment(HAlign_Fill);
+		ButtonSlot->SetVerticalAlignment(VAlign_Fill);
+		ButtonSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+
+		Size->SetRenderTransformAngle(Angle);
+		OutButton = Button;
+		return Size;
+	}
+
+	void AddRow(UVerticalBox* Box, UWidget* Widget, float Top = 16.f, EHorizontalAlignment Align = HAlign_Fill)
 	{
 		UVerticalBoxSlot* Slot = Box->AddChildToVerticalBox(Widget);
-		Slot->SetHorizontalAlignment(HAlign_Fill);
+		Slot->SetHorizontalAlignment(Align);
 		Slot->SetPadding(FMargin(0.f, Top, 0.f, 0.f));
 	}
 }
@@ -52,29 +116,103 @@ bool UVTMainMenuWidget::Initialize()
 
 void UVTMainMenuWidget::BuildDefaultLayout()
 {
-	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Root"));
-	Root->SetBrushColor(FLinearColor(0.08f, 0.1f, 0.14f, 1.f));
-	Root->SetHorizontalAlignment(HAlign_Center);
-	Root->SetVerticalAlignment(VAlign_Center);
+	// 배경은 비워 둔다: 뒤에 L_MainMenu 의 3D 장면(자판기 둘이 싸우는 모습)이 보인다
+	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
 	WidgetTree->RootWidget = Root;
 
-	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Menu"));
-	Root->SetContent(Box);
+	// ---- 왼쪽: 제목 + 버튼
+	UVerticalBox* Left = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Menu"));
+	UCanvasPanelSlot* LeftSlot = Root->AddChildToCanvas(Left);
+	LeftSlot->SetAnchors(FAnchors(0.f, 0.f));
+	LeftSlot->SetPosition(FVector2D(110.f, 70.f));
+	LeftSlot->SetAutoSize(true);
 
-	AddRow(Box, VTWidgetUtils::MakeText(WidgetTree, TEXT("Title"), LOCTEXT("Title", "자판기 타워"), 64, FLinearColor(1.f, 0.85f, 0.2f)), 0.f);
-	CreateButton = MakeButton(WidgetTree, TEXT("CreateButton"), LOCTEXT("Create", "방 만들기"));
-	FindButton = MakeButton(WidgetTree, TEXT("FindButton"), LOCTEXT("Find", "방 찾기"));
+	UTextBlock* Sub = MakeCartoonText(WidgetTree, TEXT("SubTitle"), LOCTEXT("Sub", "VENDING TOWER"), 30, Coral, FLinearColor::White, 3);
+	Sub->SetRenderTransformAngle(-2.f);
+	AddRow(Left, Sub, 0.f, HAlign_Left);
+
+	// 글자마다 기울이고 색을 달리한 출렁이는 제목
+	const TCHAR* Lines[] = { TEXT("자판기"), TEXT("타워") };
+	const FLinearColor Colors[] = { Coral, Navy, Sky, Navy, Honey };
+	const float Angles[] = { -6.f, 4.f, -3.f, 3.f, -5.f };
+	int32 LetterIndex = 0;
+	for (int32 LineIndex = 0; LineIndex < 2; ++LineIndex)
+	{
+		UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("TitleLine%d"), LineIndex));
+		const FString Word = Lines[LineIndex];
+		for (int32 c = 0; c < Word.Len(); ++c, ++LetterIndex)
+		{
+			UTextBlock* Letter = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("TitleLetter%d"), LetterIndex),
+				FText::FromString(Word.Mid(c, 1)), 120, Colors[LetterIndex % 5], FLinearColor::White, 9);
+			Letter->SetRenderTransformPivot(FVector2D(0.5f, 0.7f));
+			Letter->SetRenderTransformAngle(Angles[LetterIndex % 5]);
+			UHorizontalBoxSlot* LetterSlot = Line->AddChildToHorizontalBox(Letter);
+			LetterSlot->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
+			TitleLetters.Add(Letter);
+			TitleBaseAngles.Add(Angles[LetterIndex % 5]);
+		}
+		AddRow(Left, Line, LineIndex == 0 ? 0.f : -26.f, HAlign_Left);
+	}
+
+	UVerticalBox* Buttons = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Buttons"));
+	USizeBox* ButtonsSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ButtonsSize"));
+	ButtonsSize->SetWidthOverride(380.f);
+	ButtonsSize->SetContent(Buttons);
+	AddRow(Left, ButtonsSize, 36.f, HAlign_Left);
+
+	UButton* Tmp = nullptr;
+	AddRow(Buttons, MakePillButton(WidgetTree, TEXT("CreateButton"), LOCTEXT("Create", "방 만들기"), Coral, FLinearColor::White, 34, 76.f, -2.f, Tmp), 0.f);
+	CreateButton = Tmp;
+	AddRow(Buttons, MakePillButton(WidgetTree, TEXT("FindButton"), LOCTEXT("Find", "방 찾기"), FLinearColor::White, Navy, 28, 64.f, 1.5f, Tmp));
+	FindButton = Tmp;
+
+	// 찾은 방 목록 (흰 카드)
+	UBorder* ListCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MatchListCard"));
+	ListCard->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White, 18.f, Navy, 4.f));
+	ListCard->SetPadding(FMargin(10.f));
 	MatchList = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(), TEXT("MatchList"));
-	JoinButton = MakeButton(WidgetTree, TEXT("JoinButton"), LOCTEXT("Join", "참가"));
-	QuitButton = MakeButton(WidgetTree, TEXT("QuitButton"), LOCTEXT("Quit", "게임 종료"));
-	StatusText = VTWidgetUtils::MakeText(WidgetTree, TEXT("StatusText"), FText::GetEmpty(), 18, FLinearColor(0.8f, 0.8f, 0.8f));
+	ListCard->SetContent(MatchList);
+	AddRow(Buttons, ListCard, 18.f);
 
-	AddRow(Box, CreateButton, 32.f);
-	AddRow(Box, FindButton);
-	AddRow(Box, MatchList);
-	AddRow(Box, JoinButton);
-	AddRow(Box, QuitButton, 32.f);
-	AddRow(Box, StatusText, 24.f);
+	UHorizontalBox* Bottom = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("BottomRow"));
+	UHorizontalBoxSlot* JoinSlot = Bottom->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("JoinButton"), LOCTEXT("Join", "참가"), Mint, Navy, 26, 58.f, -1.f, Tmp));
+	JoinButton = Tmp;
+	JoinSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UHorizontalBoxSlot* QuitSlot = Bottom->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("QuitButton"), LOCTEXT("Quit", "게임 종료"), Cream, Navy, 20, 50.f, 1.f, Tmp));
+	QuitButton = Tmp;
+	QuitSlot->SetPadding(FMargin(14.f, 4.f, 0.f, 0.f));
+	QuitSlot->SetVerticalAlignment(VAlign_Center);
+	AddRow(Buttons, Bottom, 18.f);
+
+	// ---- 오른쪽 아래: 상태 알약
+	UBorder* StatusPill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatusPill"));
+	StatusPill->SetBrush(FSlateRoundedBoxBrush(FLinearColor::White, 20.f, Navy, 3.f));
+	StatusPill->SetPadding(FMargin(18.f, 8.f));
+	StatusText = MakeCartoonText(WidgetTree, TEXT("StatusText"), FText::GetEmpty(), 18, Navy, Navy, 0);
+	StatusPill->SetContent(StatusText);
+	UCanvasPanelSlot* StatusSlot = Root->AddChildToCanvas(StatusPill);
+	StatusSlot->SetAnchors(FAnchors(1.f, 1.f));
+	StatusSlot->SetAlignment(FVector2D(1.f, 1.f));
+	StatusSlot->SetPosition(FVector2D(-32.f, -28.f));
+	StatusSlot->SetAutoSize(true);
+}
+
+void UVTMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	// 제목 글자가 말랑하게 출렁인다
+	WobbleTime += InDeltaTime;
+	for (int32 Index = 0; Index < TitleLetters.Num(); ++Index)
+	{
+		if (UTextBlock* Letter = TitleLetters[Index])
+		{
+			const float Phase = WobbleTime * 2.2f + Index * 0.9f;
+			Letter->SetRenderTransformAngle(TitleBaseAngles[Index] + 3.f * FMath::Sin(Phase));
+			Letter->SetRenderTranslation(FVector2D(0.f, 5.f * FMath::Sin(Phase * 0.8f)));
+		}
+	}
 }
 
 UVTSessionSubsystem* UVTMainMenuWidget::GetSessions() const

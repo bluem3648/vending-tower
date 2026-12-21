@@ -11,6 +11,12 @@
 
 AVTTower::AVTTower()
 {
+    // 아트 아이템(메시·디자인)이 들어 있는 표. 없으면 종류별 기본값(엔진 도형)을 쓴다
+    static ConstructorHelpers::FObjectFinder<UDataTable> DefaultItemTypes(TEXT("/Game/VendingTower/Items/DT_VT_ItemTypes.DT_VT_ItemTypes"));
+    if (DefaultItemTypes.Succeeded())
+    {
+        ItemTypes = DefaultItemTypes.Object;
+    }
     bReplicates = true;
     StackItemClass = AVTStackItem::StaticClass();
     GradeMultipliers.Add(EVTLandingGrade::Perfect, 1.5f);
