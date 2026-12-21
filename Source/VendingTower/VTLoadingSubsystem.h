@@ -40,6 +40,9 @@ public:
 	 */
 	void TriggerCameraCutFade(float TotalDuration = 0.30f);
 
+	/** 맵 이동/트래블 실패 시 대기 중인 이동 콜백과 로딩 오버레이를 즉시 취소한다 */
+	void CancelTravel();
+
 	/** 현재 로딩 오버레이가 화면을 덮고 있는지 */
 	UFUNCTION(BlueprintPure, Category = "VT|Loading")
 	bool IsLoadingVisible() const { return State != ELoadState::Idle; }
@@ -62,7 +65,8 @@ private:
 	bool ShouldUseLoadingUI() const;
 	bool HandleTick(float DeltaTime);
 	void EnsureOverlayAttached();
-	void RemoveOverlay();
+	void RemoveOverlay(bool bRestoreGameplayInput = false);
+	void NotifyGameplayInputRestore();
 	void SetupMoviePlayerScreen(const FText& StatusText);
 
 	void HandlePreLoadMap(const FString& MapName);

@@ -26,6 +26,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "VT|UI")
 	void RefreshRoom();
 
+	/** 대기실을 떠날 때 열려 있던 설정 창을 함께 닫는다 */
+	void CloseSettingsMenu();
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;

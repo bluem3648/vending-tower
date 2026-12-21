@@ -9,6 +9,7 @@
 #include "UObject/UObjectGlobals.h"
 #include "VTCartoonFilter.h"
 #include "VTLoadingScreen.h"
+#include "VTPlayerController.h"
 #include "VTWidgetUtils.h"
 
 #if WITH_EDITOR
@@ -302,7 +303,7 @@ void UVTLoadingSubsystem::EnsureOverlayAttached()
 	}
 }
 
-void UVTLoadingSubsystem::RemoveOverlay()
+void UVTLoadingSubsystem::RemoveOverlay(bool bRestoreGameplayInput)
 {
 	if (OverlayWidget.IsValid())
 	{
@@ -313,6 +314,26 @@ void UVTLoadingSubsystem::RemoveOverlay()
 		OverlayWidget->SetVisibility(EVisibility::Collapsed);
 	}
 	AttachedViewport.Reset();
+	if (bRestoreGameplayInput)
+	{
+		NotifyGameplayInputRestore();
+	}
+}
+
+void UVTLoadingSubsystem::NotifyGameplayInputRestore()
+{
+	UGameInstance* GI = GetGameInstance();
+	if (!GI)
+	{
+		return;
+	}
+	if (AVTPlayerController* PC = Cast<AVTPlayerController>(GI->GetFirstLocalPlayerController()))
+	{
+		if (IsValid(PC) && PC->GetWorld() && !PC->GetWorld()->bIsTearingDown)
+		{
+			PC->RestoreGameplayInputMode();
+		}
+	}
 }
 
 void UVTLoadingSubsystem::SetupMoviePlayerScreen(const FText& StatusText)
@@ -374,6 +395,18 @@ void UVTLoadingSubsystem::BeginTravel(const FText& StatusText, const FString& Ta
 		OverlayWidget->UpdateVisuals(CurrentAlpha, DisplayedProgress, ActiveStatus, true, AnimTime);
 	}
 	State = ELoadState::FadingInToTravel;
+}
+
+void UVTLoadingSubsystem::CancelTravel()
+{
+	CancelActiveLoad();
+	PendingTravelAction = nullptr;
+	bAwaitingMapLoad = false;
+	bQuickMatchStartMode = false;
+	CurrentAlpha = 0.f;
+	StateElapsed = 0.f;
+	State = ELoadState::Idle;
+	RemoveOverlay(false);
 }
 
 void UVTLoadingSubsystem::BeginMatchStartTransition(const FText& StatusText)
@@ -723,6 +756,7 @@ bool UVTLoadingSubsystem::HandleTick(float DeltaTime)
 		{
 			StateElapsed = 0.f;
 			State = ELoadState::FadingOut;
+			NotifyGameplayInputRestore();
 		}
 		break;
 	}
@@ -735,7 +769,7 @@ bool UVTLoadingSubsystem::HandleTick(float DeltaTime)
 			CurrentAlpha = 0.f;
 			bQuickMatchStartMode = false;
 			State = ELoadState::Idle;
-			RemoveOverlay();
+			RemoveOverlay(true);
 			return true;
 		}
 		break;
@@ -747,7 +781,7 @@ bool UVTLoadingSubsystem::HandleTick(float DeltaTime)
 		{
 			CurrentAlpha = 0.f;
 			State = ELoadState::Idle;
-			RemoveOverlay();
+			RemoveOverlay(true);
 			return true;
 		}
 		break;

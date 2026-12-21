@@ -383,9 +383,14 @@ bool FVTLoadingManifestTest::RunTest(const FString& Parameters)
 		Screen->UpdateVisuals(0.4f, 0.25f, FText::FromString(TEXT("UI · 에셋 불러오는 중...")), true, 0.5f);
 		TestTrue(TEXT("Opacity updated"), FMath::IsNearlyEqual(Screen->GetDisplayedOpacity(), 0.4f));
 		TestTrue(TEXT("Progress updated"), FMath::IsNearlyEqual(Screen->GetDisplayedProgress(), 0.25f));
+		TestTrue(TEXT("Loading overlay is HitTestInvisible so it never blocks mouse look"), Screen->GetVisibility() == EVisibility::HitTestInvisible);
 
 		Screen->UpdateVisuals(1.0f, 1.0f, FText::FromString(TEXT("준비 완료!")), true, 1.0f);
 		TestTrue(TEXT("Progress reaches 100%"), FMath::IsNearlyEqual(Screen->GetDisplayedProgress(), 1.0f));
+		TestTrue(TEXT("Loading overlay stays HitTestInvisible at 100%"), Screen->GetVisibility() == EVisibility::HitTestInvisible);
+
+		Screen->UpdateVisuals(0.0f, 1.0f, FText::FromString(TEXT("준비 완료!")), false, 1.0f);
+		TestTrue(TEXT("Loading overlay collapses at 0 opacity"), Screen->GetVisibility() == EVisibility::Collapsed);
 	}
 	return true;
 }

@@ -74,6 +74,9 @@ public:
 	/** 설정에 저장된 마우스 감도를 마우스 시점 입력에 적용 */
 	void ApplyMouseSensitivity();
 
+	/** 로딩 오버레이 해제·폰 빙의 직후 게임플레이 입력 모드와 뷰포트 포커스를 복구 */
+	void RestoreGameplayInputMode();
+
 	/**
 	 * 단계가 바뀌면 이 기기에서 한 번 (로컬 컨트롤러만). C++ 입력 전환 뒤 BP 연출을 추가할 수 있다.
 	 * UI 처리는 C++ 에서 이미 끝난 뒤에 불리므로 Parent 호출이 필요 없다.
@@ -149,6 +152,7 @@ protected:
 	friend class FVTFightInputMappingTest;
 
 	virtual void PostInitializeComponents() override;
+	virtual void AcknowledgePossession(APawn* P) override;
 	virtual void UpdateHiddenComponents(const FVector& ViewLocation,
 		TSet<FPrimitiveComponentId>& HiddenComponents) override;
 	UPROPERTY(EditDefaultsOnly, Category = "VT|Input")

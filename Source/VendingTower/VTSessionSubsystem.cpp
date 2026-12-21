@@ -1,6 +1,7 @@
 #include "VTSessionSubsystem.h"
 
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -85,8 +86,138 @@ FString UVTSessionSubsystem::BuildListenOptions(const FVTRoomCreateOptions& Opti
 	return Params;
 }
 
+void UVTSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	if (GEngine)
+	{
+		TravelFailureHandle = GEngine->OnTravelFailure().AddUObject(this, &ThisClass::HandleTravelFailure);
+		NetworkFailureHandle = GEngine->OnNetworkFailure().AddUObject(this, &ThisClass::HandleNetworkFailure);
+	}
+}
+
+void UVTSessionSubsystem::Deinitialize()
+{
+	CancelDeferredAction();
+	ClearAllSessionDelegates();
+	if (GEngine)
+	{
+		if (TravelFailureHandle.IsValid())
+		{
+			GEngine->OnTravelFailure().Remove(TravelFailureHandle);
+			TravelFailureHandle.Reset();
+		}
+		if (NetworkFailureHandle.IsValid())
+		{
+			GEngine->OnNetworkFailure().Remove(NetworkFailureHandle);
+			NetworkFailureHandle.Reset();
+		}
+	}
+	ActiveOp = EActiveOp::None;
+	AfterDestroy = EAfterDestroy::None;
+	Super::Deinitialize();
+}
+
+void UVTSessionSubsystem::ClearAllSessionDelegates()
+{
+	if (IOnlineSessionPtr Sessions = GetSessionInterface())
+	{
+		if (CreateHandle.IsValid())  { Sessions->ClearOnCreateSessionCompleteDelegate_Handle(CreateHandle); }
+		if (FindHandle.IsValid())    { Sessions->ClearOnFindSessionsCompleteDelegate_Handle(FindHandle); }
+		if (JoinHandle.IsValid())    { Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle); }
+		if (DestroyHandle.IsValid()) { Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle); }
+	}
+	CreateHandle.Reset();
+	FindHandle.Reset();
+	JoinHandle.Reset();
+	DestroyHandle.Reset();
+}
+
+void UVTSessionSubsystem::CancelDeferredAction()
+{
+	if (DeferredActionHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(DeferredActionHandle);
+		DeferredActionHandle.Reset();
+	}
+}
+
+void UVTSessionSubsystem::ScheduleDeferredAction(float DelaySeconds, TFunction<void()> Action)
+{
+	CancelDeferredAction();
+	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
+	DeferredActionHandle = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateLambda([WeakThis, Action = MoveTemp(Action)](float)
+		{
+			if (UVTSessionSubsystem* Self = WeakThis.Get())
+			{
+				Self->DeferredActionHandle.Reset();
+				if (Action)
+				{
+					Action();
+				}
+			}
+			return false;
+		}),
+		FMath::Max(0.01f, DelaySeconds));
+}
+
+void UVTSessionSubsystem::HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& ErrorString)
+{
+	if (World && World->GetGameInstance() != GetGameInstance())
+	{
+		return;
+	}
+	UE_LOG(LogVendingTower, Error, TEXT("[Session] 맵 이동 실패 (%d): %s"), static_cast<int32>(FailureType), *ErrorString);
+
+	CancelDeferredAction();
+	ActiveOp = EActiveOp::None;
+	AfterDestroy = EAfterDestroy::None;
+	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+	{
+		Loading->CancelTravel();
+	}
+
+	// 호스트가 방 생성 직후 이동에 실패했다면 빈 세션 광고가 남지 않게 정리한다
+	if (IOnlineSessionPtr Sessions = GetSessionInterface())
+	{
+		if (Sessions->GetNamedSession(NAME_GameSession))
+		{
+			if (DestroyHandle.IsValid())
+			{
+				Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+				DestroyHandle.Reset();
+			}
+			Sessions->DestroySession(NAME_GameSession);
+		}
+	}
+	Fail(FString::Printf(TEXT("방으로 이동하지 못했습니다 (%s)"), *ErrorString));
+}
+
+void UVTSessionSubsystem::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString)
+{
+	if (World && World->GetGameInstance() != GetGameInstance())
+	{
+		return;
+	}
+	UE_LOG(LogVendingTower, Error, TEXT("[Session] 네트워크 실패 (%d): %s"), static_cast<int32>(FailureType), *ErrorString);
+
+	if (ActiveOp != EActiveOp::None || (GetGameInstance() && GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() && GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>()->IsLoadingVisible()))
+	{
+		CancelDeferredAction();
+		ActiveOp = EActiveOp::None;
+		AfterDestroy = EAfterDestroy::None;
+		if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+		{
+			Loading->CancelTravel();
+		}
+		Fail(FString::Printf(TEXT("연결에 실패했습니다 (%s)"), *ErrorString));
+	}
+}
+
 void UVTSessionSubsystem::Fail(const FString& Reason)
 {
+	ActiveOp = EActiveOp::None;
 	UE_LOG(LogVendingTower, Warning, TEXT("[Session] 실패: %s"), *Reason);
 	OnSessionFailed.Broadcast(Reason);
 }
@@ -100,10 +231,17 @@ void UVTSessionSubsystem::CreateMatch()
 
 void UVTSessionSubsystem::CreateMatchWithOptions(const FVTRoomCreateOptions& Options)
 {
+	if (ActiveOp == EActiveOp::Creating || ActiveOp == EActiveOp::Destroying)
+	{
+		UE_LOG(LogVendingTower, Warning, TEXT("[Session] 방 생성 요청 무시 (현재 작업 진행 중: %d)"), static_cast<int32>(ActiveOp));
+		return;
+	}
+
 	ActiveRoomOptions = Options;
 	ActiveRoomOptions.MaxPlayers = Options.GetEffectiveMaxPlayers();
 	ActiveRoomOptions.bSoloPractice = (ActiveRoomOptions.MaxPlayers == 1);
 	ActiveRoomOptions.RoomName = SanitizeRoomName(Options.RoomName, GetDefaultRoomName());
+	bCreateRetryUsed = false;
 
 	IOnlineSessionPtr Sessions = GetSessionInterface();
 	if (!Sessions.IsValid())
@@ -112,17 +250,41 @@ void UVTSessionSubsystem::CreateMatchWithOptions(const FVTRoomCreateOptions& Opt
 		return;
 	}
 
-	// 이전 판의 세션이 남아 있으면 지우고 나서 만든다
+	// 이전 판의 세션이 남아 있으면 완전히 지운 뒤 다음 틱에 새로 만든다
 	if (Sessions->GetNamedSession(NAME_GameSession))
 	{
+		const EOnlineSessionState::Type State = Sessions->GetSessionState(NAME_GameSession);
+		UE_LOG(LogVendingTower, Log, TEXT("[Session] 기존 세션 감지 (상태 %s) → 제거 후 생성"), EOnlineSessionState::ToString(State));
 		AfterDestroy = EAfterDestroy::Create;
+		ActiveOp = EActiveOp::Destroying;
+
+		if (State == EOnlineSessionState::Destroying)
+		{
+			// 이미 제거 중이면 중복 DestroySession 호출 대신 잠깐 기다렸다 생성 시도
+			ScheduleDeferredAction(0.25f, [this]()
+			{
+				if (AfterDestroy == EAfterDestroy::Create)
+				{
+					AfterDestroy = EAfterDestroy::None;
+					StartCreate();
+				}
+			});
+			return;
+		}
+
+		if (DestroyHandle.IsValid())
+		{
+			Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+			DestroyHandle.Reset();
+		}
 		DestroyHandle = Sessions->AddOnDestroySessionCompleteDelegate_Handle(
 			FOnDestroySessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleDestroyComplete));
 		if (!Sessions->DestroySession(NAME_GameSession))
 		{
 			Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+			DestroyHandle.Reset();
 			AfterDestroy = EAfterDestroy::None;
-			Fail(TEXT("이전 방을 지우지 못했습니다"));
+			Fail(TEXT("이전 방을 지우지 못했습니다. 잠시 후 다시 시도해 주세요"));
 		}
 		return;
 	}
@@ -140,6 +302,16 @@ void UVTSessionSubsystem::StartCreate()
 		return;
 	}
 
+	if (Sessions->GetNamedSession(NAME_GameSession))
+	{
+		const EOnlineSessionState::Type State = Sessions->GetSessionState(NAME_GameSession);
+		if (State == EOnlineSessionState::Creating || State == EOnlineSessionState::Destroying)
+		{
+			Fail(TEXT("이전 방 작업이 아직 끝나지 않았습니다. 잠시 후 다시 시도해 주세요"));
+			return;
+		}
+	}
+
 	FOnlineSessionSettings Settings;
 	Settings.bIsLANMatch = !IsUsingSteam();
 	Settings.NumPublicConnections = ActiveRoomOptions.GetEffectiveMaxPlayers();
@@ -153,12 +325,43 @@ void UVTSessionSubsystem::StartCreate()
 	Settings.Set(QuickMatchKey, ActiveRoomOptions.bQuickMatch ? 1 : 0, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(InProgressKey, 0, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 
+	if (CreateHandle.IsValid())
+	{
+		Sessions->ClearOnCreateSessionCompleteDelegate_Handle(CreateHandle);
+		CreateHandle.Reset();
+	}
+	ActiveOp = EActiveOp::Creating;
 	CreateHandle = Sessions->AddOnCreateSessionCompleteDelegate_Handle(
 		FOnCreateSessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleCreateComplete));
+
+	UE_LOG(LogVendingTower, Log, TEXT("[Session] 방 생성 요청: %s (Max=%d, LAN=%d, Steam=%d)"),
+		*ActiveRoomOptions.RoomName, Settings.NumPublicConnections, Settings.bIsLANMatch ? 1 : 0, IsUsingSteam() ? 1 : 0);
 
 	if (!Sessions->CreateSession(LocalPlayer->GetControllerId(), NAME_GameSession, Settings))
 	{
 		Sessions->ClearOnCreateSessionCompleteDelegate_Handle(CreateHandle);
+		CreateHandle.Reset();
+		if (!bCreateRetryUsed)
+		{
+			bCreateRetryUsed = true;
+			UE_LOG(LogVendingTower, Warning, TEXT("[Session] CreateSession 즉시 거절됨 → 정리 후 1회 재시도"));
+			if (Sessions->GetNamedSession(NAME_GameSession))
+			{
+				AfterDestroy = EAfterDestroy::Create;
+				ActiveOp = EActiveOp::Destroying;
+				DestroyHandle = Sessions->AddOnDestroySessionCompleteDelegate_Handle(
+					FOnDestroySessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleDestroyComplete));
+				if (Sessions->DestroySession(NAME_GameSession))
+				{
+					return;
+				}
+				Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+				DestroyHandle.Reset();
+				AfterDestroy = EAfterDestroy::None;
+			}
+			ScheduleDeferredAction(0.4f, [this]() { StartCreate(); });
+			return;
+		}
 		Fail(TEXT("방 만들기 요청이 거절되었습니다"));
 	}
 }
@@ -167,34 +370,87 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 {
 	if (IOnlineSessionPtr Sessions = GetSessionInterface())
 	{
-		Sessions->ClearOnCreateSessionCompleteDelegate_Handle(CreateHandle);
+		if (CreateHandle.IsValid())
+		{
+			Sessions->ClearOnCreateSessionCompleteDelegate_Handle(CreateHandle);
+		}
 	}
+	CreateHandle.Reset();
 
 	if (!bOk)
 	{
-		Fail(TEXT("방을 만들지 못했습니다"));
+		if (!bCreateRetryUsed)
+		{
+			bCreateRetryUsed = true;
+			UE_LOG(LogVendingTower, Warning, TEXT("[Session] CreateSession 실패 → 0.4초 뒤 1회 재시도"));
+			if (IOnlineSessionPtr Sessions = GetSessionInterface())
+			{
+				if (Sessions->GetNamedSession(NAME_GameSession))
+				{
+					AfterDestroy = EAfterDestroy::Create;
+					ActiveOp = EActiveOp::Destroying;
+					if (DestroyHandle.IsValid())
+					{
+						Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+						DestroyHandle.Reset();
+					}
+					DestroyHandle = Sessions->AddOnDestroySessionCompleteDelegate_Handle(
+						FOnDestroySessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleDestroyComplete));
+					if (Sessions->DestroySession(NAME_GameSession))
+					{
+						return;
+					}
+					Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+					DestroyHandle.Reset();
+					AfterDestroy = EAfterDestroy::None;
+				}
+			}
+			ActiveOp = EActiveOp::Creating;
+			ScheduleDeferredAction(0.4f, [this]() { StartCreate(); });
+			return;
+		}
+		Fail(TEXT("방을 만들지 못했습니다. 네트워크/Steam 상태를 확인 후 다시 시도해 주세요"));
 		return;
 	}
 
+	ActiveOp = EActiveOp::None;
 	bSessionStarted = false;
 	const FString Options = BuildListenOptions(ActiveRoomOptions);
 	UE_LOG(LogVendingTower, Log, TEXT("[Session] 방 생성 완료 (%s) → %s?%s"), *ActiveRoomOptions.RoomName, *ArenaMap, *Options);
 	OnMatchCreated.Broadcast();
 
-	TWeakObjectPtr<UWorld> WeakWorld = GetWorld();
+	TWeakObjectPtr<UGameInstance> WeakGI = GetGameInstance();
+	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
 	const FString TargetMap = ArenaMap;
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
-		Loading->BeginTravel(FText::FromString(TEXT("아레나 불러오는 중...")), TargetMap, [WeakWorld, TargetMap, Options]()
+		Loading->BeginTravel(FText::FromString(TEXT("아레나 불러오는 중...")), TargetMap, [WeakGI, WeakThis, TargetMap, Options]()
 		{
-			if (UWorld* World = WeakWorld.Get())
+			UWorld* World = WeakGI.IsValid() ? WeakGI->GetWorld() : nullptr;
+			if (!World)
 			{
-				UGameplayStatics::OpenLevel(World, FName(*TargetMap), true, Options);
+				if (UVTSessionSubsystem* Self = WeakThis.Get())
+				{
+					if (UVTLoadingSubsystem* Load = Self->GetGameInstance() ? Self->GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+					{
+						Load->CancelTravel();
+					}
+					Self->Fail(TEXT("아레나 월드를 열지 못했습니다"));
+				}
+				return;
 			}
+			UGameplayStatics::OpenLevel(World, FName(*TargetMap), true, Options);
 		});
 		return;
 	}
-	UGameplayStatics::OpenLevel(GetWorld(), FName(*ArenaMap), true, Options);
+	if (UWorld* World = GetWorld())
+	{
+		UGameplayStatics::OpenLevel(World, FName(*ArenaMap), true, Options);
+	}
+	else
+	{
+		Fail(TEXT("아레나 월드를 열지 못했습니다"));
+	}
 }
 
 void UVTSessionSubsystem::SetMatchInProgress(bool bInProgress)
@@ -240,12 +496,19 @@ void UVTSessionSubsystem::FindMatches()
 	LastSearch->MaxSearchResults = 100; // 480 은 남의 방이 많이 섞이므로 넉넉히
 	LastSearch->QuerySettings.Set(SEARCH_LOBBIES, true, EOnlineComparisonOp::Equals);
 
+	if (FindHandle.IsValid())
+	{
+		Sessions->ClearOnFindSessionsCompleteDelegate_Handle(FindHandle);
+		FindHandle.Reset();
+	}
+	ActiveOp = EActiveOp::Finding;
 	FindHandle = Sessions->AddOnFindSessionsCompleteDelegate_Handle(
 		FOnFindSessionsCompleteDelegate::CreateUObject(this, &ThisClass::HandleFindComplete));
 
 	if (!Sessions->FindSessions(LocalPlayer->GetControllerId(), LastSearch.ToSharedRef()))
 	{
 		Sessions->ClearOnFindSessionsCompleteDelegate_Handle(FindHandle);
+		FindHandle.Reset();
 		Fail(TEXT("방 찾기 요청이 거절되었습니다"));
 	}
 }
@@ -254,8 +517,13 @@ void UVTSessionSubsystem::HandleFindComplete(bool bOk)
 {
 	if (IOnlineSessionPtr Sessions = GetSessionInterface())
 	{
-		Sessions->ClearOnFindSessionsCompleteDelegate_Handle(FindHandle);
+		if (FindHandle.IsValid())
+		{
+			Sessions->ClearOnFindSessionsCompleteDelegate_Handle(FindHandle);
+		}
 	}
+	FindHandle.Reset();
+	ActiveOp = EActiveOp::None;
 
 	if (!bOk || !LastSearch.IsValid())
 	{
@@ -320,12 +588,23 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 		return;
 	}
 
+	if (ActiveOp == EActiveOp::Joining || ActiveOp == EActiveOp::Destroying)
+	{
+		return;
+	}
+	if (JoinHandle.IsValid())
+	{
+		Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle);
+		JoinHandle.Reset();
+	}
+	ActiveOp = EActiveOp::Joining;
 	JoinHandle = Sessions->AddOnJoinSessionCompleteDelegate_Handle(
 		FOnJoinSessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleJoinComplete));
 
 	if (!Sessions->JoinSession(LocalPlayer->GetControllerId(), NAME_GameSession, LastSearch->SearchResults[Index]))
 	{
 		Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle);
+		JoinHandle.Reset();
 		Fail(TEXT("참가 요청이 거절되었습니다"));
 	}
 }
@@ -333,10 +612,12 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
 {
 	IOnlineSessionPtr Sessions = GetSessionInterface();
-	if (Sessions.IsValid())
+	if (Sessions.IsValid() && JoinHandle.IsValid())
 	{
 		Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle);
 	}
+	JoinHandle.Reset();
+	ActiveOp = EActiveOp::None;
 
 	if (Result != EOnJoinSessionCompleteResult::Success)
 	{
@@ -361,15 +642,26 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 	}
 
 	UE_LOG(LogVendingTower, Log, TEXT("[Session] 참가 완료 → %s 로 이동"), *Address);
-	TWeakObjectPtr<APlayerController> WeakPC = PC;
+	TWeakObjectPtr<UGameInstance> WeakGI = GetGameInstance();
+	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
-		Loading->BeginTravel(FText::FromString(TEXT("방에 참가하는 중...")), ArenaMap, [WeakPC, Address]()
+		Loading->BeginTravel(FText::FromString(TEXT("방에 참가하는 중...")), ArenaMap, [WeakGI, WeakThis, Address]()
 		{
-			if (APlayerController* TargetPC = WeakPC.Get())
+			APlayerController* TargetPC = WeakGI.IsValid() ? WeakGI->GetFirstLocalPlayerController() : nullptr;
+			if (!TargetPC)
 			{
-				TargetPC->ClientTravel(Address, TRAVEL_Absolute);
+				if (UVTSessionSubsystem* Self = WeakThis.Get())
+				{
+					if (UVTLoadingSubsystem* Load = Self->GetGameInstance() ? Self->GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+					{
+						Load->CancelTravel();
+					}
+					Self->Fail(TEXT("플레이어 컨트롤러가 없습니다"));
+				}
+				return;
 			}
+			TargetPC->ClientTravel(Address, TRAVEL_Absolute);
 		});
 		return;
 	}
@@ -380,6 +672,7 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 
 void UVTSessionSubsystem::LeaveMatch()
 {
+	CancelDeferredAction();
 	ActiveRoomOptions = FVTRoomCreateOptions();
 	bSessionStarted = false;
 
@@ -387,6 +680,12 @@ void UVTSessionSubsystem::LeaveMatch()
 	if (Sessions.IsValid() && Sessions->GetNamedSession(NAME_GameSession))
 	{
 		AfterDestroy = EAfterDestroy::MainMenu;
+		ActiveOp = EActiveOp::Destroying;
+		if (DestroyHandle.IsValid())
+		{
+			Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+			DestroyHandle.Reset();
+		}
 		DestroyHandle = Sessions->AddOnDestroySessionCompleteDelegate_Handle(
 			FOnDestroySessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleDestroyComplete));
 		if (Sessions->DestroySession(NAME_GameSession))
@@ -394,7 +693,9 @@ void UVTSessionSubsystem::LeaveMatch()
 			return; // 지워지면 HandleDestroyComplete 에서 이동
 		}
 		Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+		DestroyHandle.Reset();
 		AfterDestroy = EAfterDestroy::None;
+		ActiveOp = EActiveOp::None;
 	}
 
 	TravelToMainMenu();
@@ -404,16 +705,28 @@ void UVTSessionSubsystem::HandleDestroyComplete(FName SessionName, bool bOk)
 {
 	if (IOnlineSessionPtr Sessions = GetSessionInterface())
 	{
-		Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+		if (DestroyHandle.IsValid())
+		{
+			Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
+		}
 	}
+	DestroyHandle.Reset();
 
 	const EAfterDestroy Next = AfterDestroy;
 	AfterDestroy = EAfterDestroy::None;
+	ActiveOp = EActiveOp::None;
 
 	switch (Next)
 	{
 	case EAfterDestroy::Create:
-		StartCreate();
+		if (!bOk)
+		{
+			Fail(TEXT("이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"));
+			return;
+		}
+		// OSS 가 세션 정리를 완전히 끝낼 수 있게 다음 틱으로 지연해 생성한다
+		ActiveOp = EActiveOp::Creating;
+		ScheduleDeferredAction(0.10f, [this]() { StartCreate(); });
 		break;
 	case EAfterDestroy::MainMenu:
 		TravelToMainMenu();
@@ -426,18 +739,21 @@ void UVTSessionSubsystem::HandleDestroyComplete(FName SessionName, bool bOk)
 void UVTSessionSubsystem::TravelToMainMenu()
 {
 	UE_LOG(LogVendingTower, Log, TEXT("[Session] 메인 메뉴로 이동"));
-	TWeakObjectPtr<UWorld> WeakWorld = GetWorld();
+	TWeakObjectPtr<UGameInstance> WeakGI = GetGameInstance();
 	const FString TargetMap = MainMenuMap;
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
-		Loading->BeginTravel(FText::FromString(TEXT("메인 메뉴로 돌아가는 중...")), TargetMap, [WeakWorld, TargetMap]()
+		Loading->BeginTravel(FText::FromString(TEXT("메인 메뉴로 돌아가는 중...")), TargetMap, [WeakGI, TargetMap]()
 		{
-			if (UWorld* World = WeakWorld.Get())
+			if (UWorld* World = WeakGI.IsValid() ? WeakGI->GetWorld() : nullptr)
 			{
 				UGameplayStatics::OpenLevel(World, FName(*TargetMap), true);
 			}
 		});
 		return;
 	}
-	UGameplayStatics::OpenLevel(GetWorld(), FName(*MainMenuMap), true);
+	if (UWorld* World = GetWorld())
+	{
+		UGameplayStatics::OpenLevel(World, FName(*MainMenuMap), true);
+	}
 }

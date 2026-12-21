@@ -32,9 +32,12 @@ bool AVTPlayerController::HasHitTower(const AActor* Tower) const
 #include "Blueprint/UserWidget.h"
 #include "Combat/VTVendingCharacter.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
+#include "Widgets/SViewport.h"
+#include "Widgets/SWindow.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Pawns/VTCranePawn.h"
@@ -266,6 +269,7 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 		}
 		else
 		{
+			RoomWidget->CloseSettingsMenu();
 			RoomWidget->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
@@ -296,6 +300,30 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 	RefreshPhase();
 	UpdateInputMode();
 	OnPhaseChanged(NewPhase);
+}
+
+void AVTPlayerController::AcknowledgePossession(APawn* P)
+{
+	Super::AcknowledgePossession(P);
+	if (IsLocalController())
+	{
+		// 클라에서 OnRep_CurrentPhase 와 ClientRestart 도착 순서가 어긋나도 입력 매핑과 시점 캡처를 복구한다
+		RefreshPhase();
+		UpdateInputMode();
+	}
+}
+
+void AVTPlayerController::RestoreGameplayInputMode()
+{
+	if (!IsLocalController() || bPauseMenuOpen)
+	{
+		return;
+	}
+	if (GameplayPhase == EVTMatchPhase::WaitingForPlayers || GameplayPhase == EVTMatchPhase::Result)
+	{
+		return;
+	}
+	UpdateInputMode();
 }
 
 void AVTPlayerController::UpdateInputMode()
@@ -329,8 +357,36 @@ void AVTPlayerController::UpdateInputMode()
 	}
 	else
 	{
-		SetInputMode(FInputModeGameOnly());
+		ResetIgnoreInputFlags();
 		SetShowMouseCursor(false);
+
+		FInputModeGameOnly Mode;
+		Mode.SetConsumeCaptureMouseDown(false);
+		SetInputMode(Mode);
+
+		if (UGameViewportClient* ViewportClient = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		{
+			ViewportClient->SetIgnoreInput(false);
+			ViewportClient->SetMouseLockMode(EMouseLockMode::LockOnCapture);
+			ViewportClient->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown);
+
+			if (TSharedPtr<SViewport> ViewportWidget = ViewportClient->GetGameViewportWidget())
+			{
+				const TSharedPtr<SWindow> Window = ViewportClient->GetWindow();
+				if (Window.IsValid() && Window->IsActive())
+				{
+					if (ULocalPlayer* LP = GetLocalPlayer())
+					{
+						FReply& SlateOps = LP->GetSlateOperations();
+						const TSharedRef<SViewport> ViewportRef = ViewportWidget.ToSharedRef();
+						SlateOps.UseHighPrecisionMouseMovement(ViewportRef);
+						SlateOps.SetUserFocus(ViewportRef);
+						SlateOps.LockMouseToWidget(ViewportRef);
+						SlateOps.CaptureMouse(ViewportRef);
+					}
+				}
+			}
+		}
 	}
 }
 

@@ -297,7 +297,7 @@ void SVTLoadingScreen::UpdateVisuals(float InOpacity, float InProgress, const FT
 	bCardVisible = bShowCard;
 
 	SetRenderOpacity(DisplayedOpacity);
-	SetVisibility(DisplayedOpacity > 0.01f ? EVisibility::Visible : EVisibility::Collapsed);
+	SetVisibility(DisplayedOpacity > 0.01f ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 
 	if (CardRoot.IsValid())
 	{

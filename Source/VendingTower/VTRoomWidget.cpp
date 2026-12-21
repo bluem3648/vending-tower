@@ -529,6 +529,14 @@ void UVTRoomWidget::HandleSettingsClicked()
 	SettingsMenu->SetKeyboardFocus();
 }
 
+void UVTRoomWidget::CloseSettingsMenu()
+{
+	if (SettingsMenu)
+	{
+		SettingsMenu->RemoveFromParent();
+	}
+}
+
 void UVTRoomWidget::HandleSettingsClosed()
 {
 	SetKeyboardFocus();

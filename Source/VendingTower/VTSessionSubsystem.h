@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Interfaces/OnlineSessionInterface.h"
 #include "VTSessionSubsystem.generated.h"
@@ -85,6 +87,9 @@ class VENDINGTOWER_API UVTSessionSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
 	/** 기본 옵션으로 세션을 만들고 ArenaMap 을 리슨 서버로 연다 */
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
 	void CreateMatch();
@@ -156,6 +161,9 @@ public:
 private:
 	IOnlineSessionPtr GetSessionInterface() const;
 	void StartCreate();
+	void ScheduleDeferredAction(float DelaySeconds, TFunction<void()> Action);
+	void CancelDeferredAction();
+	void ClearAllSessionDelegates();
 	void Fail(const FString& Reason);
 	void TravelToMainMenu();
 	FString BuildListenOptions(const FVTRoomCreateOptions& Options) const;
@@ -165,18 +173,28 @@ private:
 	void HandleFindComplete(bool bOk);
 	void HandleJoinComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
 	void HandleDestroyComplete(FName SessionName, bool bOk);
+	void HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& ErrorString);
+	void HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString);
 
 	TSharedPtr<FOnlineSessionSearch> LastSearch;
 	TArray<FVTMatchInfo> LastMatches;
 	FVTRoomCreateOptions ActiveRoomOptions;
 	bool bSessionStarted = false;
+	bool bCreateRetryUsed = false;
 
 	FDelegateHandle CreateHandle;
 	FDelegateHandle FindHandle;
 	FDelegateHandle JoinHandle;
 	FDelegateHandle DestroyHandle;
+	FDelegateHandle TravelFailureHandle;
+	FDelegateHandle NetworkFailureHandle;
+	FTSTicker::FDelegateHandle DeferredActionHandle;
 
 	/** 이전 세션을 지운 뒤 할 일 */
 	enum class EAfterDestroy : uint8 { None, Create, MainMenu };
 	EAfterDestroy AfterDestroy = EAfterDestroy::None;
+
+	/** 중복 요청·콜백 충돌 방지용 현재 작업 상태 */
+	enum class EActiveOp : uint8 { None, Destroying, Creating, Finding, Joining };
+	EActiveOp ActiveOp = EActiveOp::None;
 };
