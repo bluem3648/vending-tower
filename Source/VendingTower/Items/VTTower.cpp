@@ -1,4 +1,5 @@
 #include "VTTower.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 
 #include "VTItemRules.h"
 #include "VTItemVisuals.h"
@@ -151,6 +152,14 @@ void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
     if (Grade == EVTLandingGrade::Miss)
     {
         Location.Z = FMath::Max(Location.Z, static_cast<double>(DropFromZ));
+        // Under a roof (container, cabin, deck): start the fall just below the ceiling, not on top of it.
+        const FVector Up(Location.X, Location.Y, GetTopZ() + 5.0);
+        FHitResult Ceiling;
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(VTMissCeiling), false, this);
+        if (Location.Z > Up.Z && GetWorld()->LineTraceSingleByChannel(Ceiling, Up, Location, ECC_WorldStatic, Query))
+        {
+            Location.Z = FMath::Max(Up.Z, Ceiling.ImpactPoint.Z - Type.Height - 5.0);
+        }
         MulticastShowMiss(Kind, Location, DropOffset >= SupportCenter ? 1.f : -1.f);
         Controller->ShowLandingGrade(Grade);
         return;
@@ -197,6 +206,10 @@ void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController)
     Top->Destroy();
     RecalculateHeight();
     MulticastShowBreak(Kind, Location);
+    if (Items.IsEmpty())
+    {
+        OnTowerCollapsed.Broadcast(this);
+    }
 }
 
 void AVTTower::RecalculateHeight()
@@ -249,11 +262,17 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
     Mesh->SetCollisionObjectType(ECC_PhysicsBody);
     Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
     Mesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+    Mesh->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);   // stacked items below
+    Mesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+    // Falls straight down from the crane, then bounces off whatever is under it (item edge or ground).
+    UPhysicalMaterial* Bouncy = NewObject<UPhysicalMaterial>(Mesh);
+    Bouncy->Restitution = 0.45f;
+    Bouncy->Friction = 0.6f;
+    Mesh->SetPhysMaterialOverride(Bouncy);
     Mesh->RegisterComponent();
     Mesh->SetSimulatePhysics(true);
-    Mesh->AddImpulse(FVector(0.0, 120.0 * LateralDirection, 0.0), NAME_None, true);
-    Mesh->AddAngularImpulseInDegrees(FVector(180.0 * LateralDirection, 0.0, 0.0), NAME_None, true);
-    Debris->SetLifeSpan(3.f);
+    Mesh->AddAngularImpulseInDegrees(FVector(15.0 * LateralDirection, 0.0, 0.0), NAME_None, true);   // slight tilt toward the missed side
+    Debris->SetLifeSpan(4.f);
 }
 
 void AVTTower::MulticastShowBreak_Implementation(EVTItemKind Kind, FVector Location)

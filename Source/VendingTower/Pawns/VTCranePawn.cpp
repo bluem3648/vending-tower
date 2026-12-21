@@ -1,18 +1,63 @@
 #include "VTCranePawn.h"
 
 #include "../Items/VTItemRules.h"
+#include "../Items/VTStackItem.h"
 #include "../Items/VTTower.h"
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
 #include "Camera/CameraComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+    const FName CraneBuildableTag(TEXT("Buildable"));
+
+    bool CanHideCraneOccluder(const AActor* Actor, const AVTTower* Tower)
+    {
+        return IsValid(Actor) && !Actor->IsHidden() && !Actor->ActorHasTag(CraneBuildableTag)
+            && Actor != Tower && Actor->GetOwner() != Tower;
+    }
+
+    FName GetArenaProxySurface(const UMeshComponent& Proxy)
+    {
+        const UMaterialInterface* Material = Proxy.GetMaterial(0);
+        if (!Material)
+        {
+            return NAME_None;
+        }
+
+        // Arena generation gives hidden proxy cubes and merged surfaces the same color suffix.
+        FString Color = Material->GetName();
+        if (!Color.RemoveFromStart(TEXT("MI_VT_Blockout_")))
+        {
+            return NAME_None;
+        }
+
+        Color.ReplaceInline(TEXT("_"), TEXT(""));
+        return FName(*(TEXT("SM_VT_Arena_") + Color));
+    }
+
+    bool IsArenaGroundSurface(FName Asset)
+    {
+        static const TSet<FName> GroundSurfaces{
+            TEXT("SM_VT_Arena_Asphalt"), TEXT("SM_VT_Arena_Dirt"), TEXT("SM_VT_Arena_Grass"),
+            TEXT("SM_VT_Arena_GrassHill"), TEXT("SM_VT_Arena_Road"), TEXT("SM_VT_Arena_Sand"),
+            TEXT("SM_VT_Arena_Terrace"), TEXT("SM_VT_Arena_Tile")
+        };
+        return GroundSurfaces.Contains(Asset);
+    }
+}
 
 AVTCranePawn::AVTCranePawn()
 {
@@ -120,6 +165,114 @@ bool AVTCranePawn::IsStacking() const
 {
     const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
     return PC && PC->GetPawn() == this && PC->GetGameplayPhase() == EVTMatchPhase::Stack;
+}
+
+void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
+    TSet<FPrimitiveComponentId>& HiddenComponents)
+{
+    if (!HasOwnedTower())
+    {
+        return;
+    }
+
+    // Arena art includes static mesh actors with collision disabled. Cache candidates across views.
+    UWorld* World = GetWorld();
+    const double Now = World->GetRealTimeSeconds();
+    if (Now >= NextOccluderScanTime)
+    {
+        NextOccluderScanTime = Now + 0.5;
+        CollisionlessMeshes.Reset();
+        for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+        {
+            UStaticMeshComponent* Mesh = It->GetStaticMeshComponent();
+            if (Mesh && !Mesh->IsQueryCollisionEnabled())
+            {
+                CollisionlessMeshes.Add(Mesh);
+            }
+        }
+    }
+
+    // Match AddItem's world-Y swing and landing height. During reload, keep the support visible.
+    const FVector TowerLocation = Tower->GetActorLocation();
+    const AVTStackItem* TopItem = Tower->GetTopItem();
+    const double SupportY = IsValid(TopItem) ? TopItem->GetActorLocation().Y : TowerLocation.Y;
+    const double TopZ = Tower->GetTopZ();
+    const FVector Support(TowerLocation.X, SupportY, TopZ);
+    const FVector Aim(TowerLocation.X, TowerLocation.Y + SwingOffset, TopZ);
+
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(CraneDropOcclusion), true, this);
+    Params.AddIgnoredActor(Tower);
+    const auto TraceTo = [&](const FVector& Target)
+    {
+        TArray<FHitResult> Hits;
+        World->LineTraceMultiByObjectType(Hits, ViewLocation, Target, FCollisionObjectQueryParams::AllObjects, Params);
+        TSet<FName> ArenaSurfaces;
+        for (const FHitResult& Hit : Hits)
+        {
+            const AActor* Blocker = Hit.GetActor();
+            if (!CanHideCraneOccluder(Blocker, Tower))
+            {
+                continue;
+            }
+
+            if (const UMeshComponent* Mesh = Cast<UMeshComponent>(Hit.GetComponent()))
+            {
+                if (Mesh->IsRegistered() && Mesh->IsVisible())
+                {
+                    HiddenComponents.Add(Mesh->GetPrimitiveSceneId());
+                }
+                else if (const FName Surface = GetArenaProxySurface(*Mesh); !Surface.IsNone())
+                {
+                    ArenaSurfaces.Add(Surface);
+                }
+                continue;
+            }
+
+            // A box or capsule can provide collision for an otherwise collisionless mesh.
+            TInlineComponentArray<UMeshComponent*> Meshes;
+            Blocker->GetComponents(Meshes);
+            for (const UMeshComponent* Mesh : Meshes)
+            {
+                if (Mesh->IsRegistered() && Mesh->IsVisible()
+                    && FMath::LineBoxIntersection(Mesh->Bounds.GetBox(), ViewLocation, Target, Target - ViewLocation))
+                {
+                    HiddenComponents.Add(Mesh->GetPrimitiveSceneId());
+                }
+            }
+        }
+
+        for (const TWeakObjectPtr<UStaticMeshComponent>& Candidate : CollisionlessMeshes)
+        {
+            const UStaticMeshComponent* Mesh = Candidate.Get();
+            if (!Mesh || !Mesh->IsRegistered() || !Mesh->IsVisible() || Mesh->IsQueryCollisionEnabled()
+                || !CanHideCraneOccluder(Mesh->GetOwner(), Tower) || !Mesh->GetStaticMesh())
+            {
+                continue;
+            }
+
+            const FName Asset = Mesh->GetStaticMesh()->GetFName();
+            const bool bMergedArenaSurface = Asset.ToString().StartsWith(TEXT("SM_VT_Arena_"));
+            // Merged arena art has map-sized bounds. Require an actual hit on a proxy of its kind.
+            if (bMergedArenaSurface && (!ArenaSurfaces.Contains(Asset) || IsArenaGroundSurface(Asset)))
+            {
+                continue;
+            }
+
+            const FBox Bounds = Mesh->Bounds.GetBox();
+            const FVector Extent = Bounds.GetExtent();
+            if ((bMergedArenaSurface || Extent.Z > FMath::Min(Extent.X, Extent.Y) * 0.1)
+                && FMath::LineBoxIntersection(Bounds, ViewLocation, Target, Target - ViewLocation))
+            {
+                HiddenComponents.Add(Mesh->GetPrimitiveSceneId());
+            }
+        }
+    };
+
+    TraceTo(Support);
+    if (bCanDrop && !Aim.Equals(Support))
+    {
+        TraceTo(Aim);
+    }
 }
 
 void AVTCranePawn::Tick(float DeltaSeconds)

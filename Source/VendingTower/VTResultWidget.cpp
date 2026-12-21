@@ -256,9 +256,23 @@ void UVTResultWidget::ShowResult()
 
 		if (RC.RankText)
 		{
-			const FText RankLabel = bDraw && CurrentRank == 1
-				? LOCTEXT("TieFirst", "공동 1위")
-				: FText::Format(LOCTEXT("RankFmt", "{0}위"), FText::AsNumber(CurrentRank));
+			FText RankLabel;
+			if (bDraw && CurrentRank == 1)
+			{
+				RankLabel = LOCTEXT("TieFirst", "공동 1위");
+			}
+			else if (bIsWinner && GS->bWonByCollapse)
+			{
+				RankLabel = FText::Format(LOCTEXT("RankCollapseWinFmt", "{0}위 · 붕괴 승!"), FText::AsNumber(CurrentRank));
+			}
+			else if (!bIsWinner && GS->bWonByCollapse && FMath::IsNearlyZero(PS->TowerHeight))
+			{
+				RankLabel = FText::Format(LOCTEXT("RankCollapsedFmt", "{0}위 · 탑 붕괴"), FText::AsNumber(CurrentRank));
+			}
+			else
+			{
+				RankLabel = FText::Format(LOCTEXT("RankFmt", "{0}위"), FText::AsNumber(CurrentRank));
+			}
 			RC.RankText->SetText(bIsMe
 				? FText::Format(LOCTEXT("RankMeFmt", "{0} · 나"), RankLabel)
 				: RankLabel);

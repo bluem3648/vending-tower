@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
 #include "VTVendingCharacter.generated.h"
 
@@ -9,6 +10,7 @@ class AVTPlayerController;
 class UAnimMontage;
 class UAnimSequence;
 class UMaterialInterface;
+class UPointLightComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
@@ -58,14 +60,20 @@ class VENDINGTOWER_API AVTVendingCharacter : public ACharacter
     GENERATED_BODY()
 
 public:
-    AVTVendingCharacter();
+    AVTVendingCharacter(const FObjectInitializer& ObjectInitializer);
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
     UFUNCTION(BlueprintPure, Category="VT|Combat")
     bool IsGuarding() const { return bIsGuarding; }
 
+    bool IsHitStunned() const;
+    // Rooted while a punch or kick plays: no walking, no turning.
+    bool IsAttackLocked() const;
+    void StopForResult();
+
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+    virtual bool CanJumpInternal_Implementation() const override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void OnJumped_Implementation() override;
     virtual void Landed(const FHitResult& Hit) override;
@@ -90,11 +98,13 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> IdleAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> WalkAnim;
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpStartAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> RunAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpAirAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLoopAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> JumpLandAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> KickAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> GuardAnim;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> GuardWalkAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> HitReactAnim;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Art|Anim") TObjectPtr<UAnimSequence> VictoryAnim;
 
@@ -116,12 +126,32 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0"))
     float AttackTraceStart = 50.f;
 
+    /** 피격 판정 하단 여유(발바닥 위 cm). 낮은 아이템도 맞고 평지 바닥에는 가려지지 않게 둔다 */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0"))
+    float AttackTraceBottomClearance = 5.f;
+
+    /** 피격 판정 상단 오프셋(캐릭터 중심 위 cm) */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0"))
+    float AttackTraceTopOffset = 60.f;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0.01"))
     float FallbackHitDelay = 0.2f;
 
     /** 가드 중 이동 속도 비율 (문서 03: 평소 50%) */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
     float GuardSpeedScale = 0.5f;
+
+    // Walk speed while a punch or kick plays.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
+    float AttackSpeedScale = 0.35f;
+
+    // Freeze on a clean hit; the last combo hit and the kick freeze longer. Guarded hits freeze briefly.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float HitStopDuration = 0.11f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float HeavyHitStopDuration = 0.18f;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat")
+    float GuardHitStopDuration = 0.06f;
 
     /** 가드 중 피격 시 넉백 비율 */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
@@ -130,6 +160,10 @@ protected:
 private:
     friend class UVTAnimNotify_Hit;
     friend class FVTCombatFallbackTest;
+    friend class FVTCharacterMotionTest;
+    friend class UVTVendingMovementComponent;
+
+    bool IsInResultPhase() const;
 
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);
@@ -148,11 +182,17 @@ private:
     UFUNCTION(NetMulticast, Reliable)
     void MulticastPlayAttack(EVTAttackType AttackType, uint8 Stage);
 
-    UFUNCTION(NetMulticast, Unreliable)
-    void MulticastHitReact();
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastHitReact(FVector_NetQuantize ImpactLocation);
 
     UFUNCTION(NetMulticast, Unreliable)
     void MulticastGuardBlock();
+
+    // Hit stop: freeze this character for a moment at the impact (attacker and target both).
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastHitStop(float Duration);
+    void EndHitStop();
+    FTimerHandle HitStopTimer;
 
     UFUNCTION()
     void OnRep_IsGuarding();
@@ -166,16 +206,23 @@ private:
     float BaseWalkSpeed = 500.f;
 
     /** 시퀀스를 바꿔 끼운다 (바뀔 때만) */
-    void PlayArtAnim(UAnimSequence* Anim, bool bLoop);
+    void PlayArtAnim(UAnimSequence* Anim, bool bLoop, float PlayRate = 1.f, float StartPosition = 0.f);
     void UpdateArtAnim();
+    void UpdateHitFlash();
     void UpdateTeamMaterial();
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimSequence> CurrentArtAnim;
+    UPROPERTY(VisibleAnywhere, Category="VT|Art")
+    TObjectPtr<UPointLightComponent> HitFlash;
+
     double OneShotUntil = 0.0;
+    double AttackMoveUntil = 0.0;
+    double HitStunUntil = 0.0;
     double LastPunchTime = -100.0;
     uint8 ComboStage = 0;
     bool bTeamMaterialSet = false;
+    bool bWasFalling = false;
 
     AVTPlayerController* GetFightController() const;
     const FVTAttackSettings* GetAttackSettings(EVTAttackType AttackType) const;
@@ -192,4 +239,16 @@ private:
     double NextPunchTime = 0.0;
     double NextKickTime = 0.0;
     double NextFootstepTime = 0.0;
+};
+
+UCLASS()
+class UVTVendingMovementComponent : public UCharacterMovementComponent
+{
+    GENERATED_BODY()
+
+    friend class FVTCombatFallbackTest;
+
+protected:
+    virtual FVector ConstrainInputAcceleration(const FVector& InputAcceleration) const override;
+    virtual void PhysicsRotation(float DeltaSeconds) override;
 };

@@ -34,6 +34,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
 	TObjectPtr<APlayerState> WinnerPlayerState;
 
+	/** 상대 탑이 먼저 완전히 무너져서 끝난 경기인지 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
+	bool bWonByCollapse = false;
+
 	// ---- 방 정보 (대기실 표시용) ----
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	FString RoomName = TEXT("자판기 타워 대결");

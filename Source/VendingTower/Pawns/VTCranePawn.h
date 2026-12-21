@@ -7,6 +7,7 @@
 #include "VTCranePawn.generated.h"
 
 class AVTTower;
+class FPrimitiveComponentId;
 class UCameraComponent;
 class USpringArmComponent;
 class UStaticMesh;
@@ -20,6 +21,8 @@ class VENDINGTOWER_API AVTCranePawn : public APawn
 public:
     AVTCranePawn();
     virtual void Tick(float DeltaSeconds) override;
+
+    void AppendDropOccluders(const FVector& ViewLocation, TSet<FPrimitiveComponentId>& HiddenComponents);
 
     UFUNCTION(BlueprintSetter, BlueprintAuthorityOnly, Category="VT|Crane")
     void SetTower(AVTTower* NewTower);
@@ -56,6 +59,7 @@ protected:
 
 private:
     friend class FVTCraneDropTest;
+    friend class FVTCraneOcclusionTest;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter=SetTower, ReplicatedUsing=OnRep_Tower,
         Category="VT|Crane", meta=(ExposeOnSpawn="true", AllowPrivateAccess="true"))
@@ -100,4 +104,6 @@ private:
     float SwingOffset = 0.f;
     float PreviewHeightOffset = 0.f;
     bool bWasCanDrop = false;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> CollisionlessMeshes;
+    double NextOccluderScanTime = -1.0;
 };

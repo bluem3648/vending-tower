@@ -11,6 +11,7 @@ class AVTStackItem;
 class UStaticMeshComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnHeightChanged, float, Height);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnTowerCollapsed, AVTTower*, Tower);
 
 UCLASS(Blueprintable)
 class VENDINGTOWER_API AVTTower : public AActor, public IVTTowerInfo
@@ -29,6 +30,9 @@ public:
     UFUNCTION(BlueprintPure, Category="VT|Items")
     AVTStackItem* GetTopItem() const;
 
+    UFUNCTION(BlueprintPure, Category="VT|Items")
+    int32 GetItemCount() const { return Items.Num(); }
+
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
     void AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ);
 
@@ -43,6 +47,10 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category="VT|Items")
     FVTOnHeightChanged OnHeightChanged;
+
+    /** 싸움 중 마지막 아이템까지 부서져 탑이 완전히 무너졌을 때 서버에서 한 번 */
+    UPROPERTY(BlueprintAssignable, Category="VT|Items")
+    FVTOnTowerCollapsed OnTowerCollapsed;
 
 protected:
     virtual void BeginPlay() override;

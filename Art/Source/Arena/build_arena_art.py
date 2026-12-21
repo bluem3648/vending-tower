@@ -12,10 +12,11 @@ Reads arena_layout.json (made by gen_arena.py) and writes Art/Source/Arena/Expor
       every box without a prop model, merged per colour, UVs in world metres so the
       Poly Haven texture (Textures/, get_textures.ps1) tiles evenly. Placed at the world origin.
   preview_arena_art_*.png
+Set VT_ARENA_SURFACES_ONLY=1 to rebuild the surface FBXs from the layout without the prop GLBs.
 Collision is not in these meshes: in Unreal the blockout cubes stay as invisible collision.
 Coordinates: layout (Unreal) y = -Blender y, the FBX export flips it back.
 """
-import bpy, bmesh, json, math, os
+import bpy, json, math, os
 from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,7 +28,8 @@ TEX.setdefault("grass_hill", TEX.get("grass"))
 TEX.setdefault("container_open", TEX.get("container"))
 TINT = {"hedge": (0.25, 0.55, 0.18), "container": (0.35, 0.7, 0.8), "container_open": (0.35, 0.7, 0.8), "grass": (0.8, 1.0, 0.7), "grass_hill": (0.8, 1.0, 0.7)}  # multiplies the texture
 TILE = {"road": 4, "tile": 3, "dirt": 4, "asphalt": 4, "grass": 4, "grass_hill": 4}   # metres per texture repeat; else 2
-VIDEO = os.environ.get("VT_PREVIEW", "1") == "1"
+SURFACES_ONLY = os.environ.get("VT_ARENA_SURFACES_ONLY") == "1"
+VIDEO = not SURFACES_ONLY and os.environ.get("VT_PREVIEW", "1") == "1"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -44,7 +46,8 @@ def pascal(s):
 # ------------------------------------------------------------------ props
 props = {}
 tris = {}
-for key in sorted({b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")}):
+prop_keys = {b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")}
+for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     src = os.path.join(HERE, "Props", "meshy", key + ".glb")
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=src)
@@ -97,6 +100,7 @@ log("props", {k: tris[k] for k in sorted(tris)})
 # ------------------------------------------------------------------ surfaces
 def surface_material(color):
     mat = bpy.data.materials.new("M_VT_Arena_" + pascal(color))
+    mat.use_nodes = True
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     tid = TEX.get(color)
@@ -129,38 +133,75 @@ def surface_material(color):
     return mat
 
 
+def subtract(rect, cover):
+    """Keep the portions of a face rectangle outside a covering rectangle."""
+    u0, u1, v0, v1 = rect
+    a, b, c, d = cover
+    a, b, c, d = max(a, u0), min(b, u1), max(c, v0), min(d, v1)
+    if a >= b or c >= d:
+        return [rect]
+    return [
+        (x0, x1, y0, y1)
+        for x0, x1, y0, y1 in ((u0, a, v0, v1), (b, u1, v0, v1),
+                               (a, b, v0, c), (a, b, d, v1))
+        if x0 < x1 and y0 < y1
+    ]
+
+
+def exposed_quads(bounds, index):
+    """Generate visible faces of the box, removing shared and overlapping area."""
+    lo, hi = bounds[index]
+    for axis in range(3):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        for side, plane in ((-1, lo[axis]), (1, hi[axis])):
+            visible = [(lo[u], hi[u], lo[v], hi[v])]
+            for other_index, (other_lo, other_hi) in enumerate(bounds):
+                if other_index == index or not other_lo[axis] <= plane <= other_hi[axis]:
+                    continue
+                extends_out = other_hi[axis] > plane if side == 1 else other_lo[axis] < plane
+                if extends_out or other_index > index:
+                    cover = (other_lo[u], other_hi[u], other_lo[v], other_hi[v])
+                    visible = [part for rect in visible for part in subtract(rect, cover)]
+                    if not visible:
+                        break
+
+            for a, b, c, d in visible:
+                quad = []
+                for s, t in ((a, c), (b, c), (b, d), (a, d)):
+                    p = [0, 0, 0]
+                    p[axis], p[u], p[v] = plane, s, t
+                    quad.append(tuple(coord / 100 for coord in p))
+                yield axis, quad if side == 1 else list(reversed(quad))
+
+
 groups = {}
+bounds = []
 for b in L["boxes"]:
     if b.get("hidden") or b.get("mesh"):
         continue
-    groups.setdefault(b["color"], []).append(b)
+    sx, sy, sz = b["s"]
+    cx, cy, z = b["c"][0], -b["c"][1], b["z"]
+    groups.setdefault(b["color"], []).append(len(bounds))
+    bounds.append(((cx - sx / 2, cy - sy / 2, z), (cx + sx / 2, cy + sy / 2, z + sz)))
 surface_count = {}
-for color, bs in sorted(groups.items()):
+for color, indices in sorted(groups.items()):
     t = TILE.get(color, 2)
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new("UVMap")
-    for b in bs:
-        sx, sy, sz = (v / 100 for v in b["s"])
-        cx, cy, z = b["c"][0] / 100, -b["c"][1] / 100, b["z"] / 100
-        r = bmesh.ops.create_cube(bm, size=1.0)
-        for v in r["verts"]:
-            v.co = Vector((cx + v.co.x * sx, cy + v.co.y * sy, z + (v.co.z + 0.5) * sz))
-        faces = {f for v in r["verts"] for f in v.link_faces}
-        for f in faces:
-            f.normal_update()
-            n = f.normal
-            for lp in f.loops:
-                p = lp.vert.co
-                if abs(n.z) > 0.5:
-                    lp[uv].uv = (p.x / t, p.y / t)
-                elif abs(n.x) > 0.5:
-                    lp[uv].uv = (p.y / t, p.z / t)
-                else:
-                    lp[uv].uv = (p.x / t, p.z / t)
+    vertices, faces, face_uvs = [], [], []
+    for index in indices:
+        for axis, quad in exposed_quads(bounds, index):
+            faces.append(tuple(range(len(vertices), len(vertices) + 4)))
+            vertices.extend(quad)
+            u, v = [(1, 2), (0, 2), (0, 1)][axis]
+            face_uvs.append([(p[u] / t, p[v] / t) for p in quad])
+    if not faces:
+        continue
     name = "SM_VT_Arena_" + pascal(color)
     me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
+    me.from_pydata(vertices, [], faces)
+    uv = me.uv_layers.new(name="UVMap")
+    for face, coords in zip(me.polygons, face_uvs):
+        for i, coord in zip(face.loop_indices, coords):
+            uv.data[i].uv = coord
     ob = bpy.data.objects.new(name, me)
     scene.collection.objects.link(ob)
     me.materials.append(surface_material(color))
@@ -169,7 +210,7 @@ for color, bs in sorted(groups.items()):
     bpy.context.view_layer.objects.active = ob
     bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, name + ".fbx"), use_selection=True, object_types={"MESH"},
                              apply_scale_options="FBX_SCALE_NONE", mesh_smooth_type="FACE", path_mode="STRIP")
-    surface_count[color] = len(bs)
+    surface_count[color] = len(faces)
 log("surfaces", surface_count)
 
 # ------------------------------------------------------------------ preview

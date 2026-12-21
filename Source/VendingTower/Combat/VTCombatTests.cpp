@@ -4,9 +4,16 @@
 #include "../VTPlayerController.h"
 #include "../Items/VTTower.h"
 #include "../Items/VTStackItem.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "InputActionValue.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 
@@ -73,31 +80,117 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A second attack cannot replace the pending hit"), Attacker->PendingAttack == EVTAttackType::Punch);
 
     // Invoke the timer callback explicitly so this synchronous test does not depend on frame ticks.
-    UCharacterMovementComponent* DefenderMovement = Defender->GetCharacterMovement();
+    UVTVendingMovementComponent* DefenderMovement = CastChecked<UVTVendingMovementComponent>(Defender->GetCharacterMovement());
+    const FInputActionValue MoveSideways(FVector2D(1.f, 0.f));
+    Defender->Move(MoveSideways);
+    TestFalse(TEXT("Movement is accepted before impact"), Defender->GetPendingMovementInputVector().IsNearlyZero());
+    Defender->ServerAttack(EVTAttackType::Kick);
+    TestTrue(TEXT("Defender has an attack pending before impact"), Defender->PendingAttacker.IsValid());
+    TestFalse(TEXT("Defender is not stunned before impact"), Defender->IsHitStunned());
     Attacker->ResolvePendingHit();
     TestEqual(TEXT("Multi-hit sweep damages top once"), Upper->GetCurrentHP(), 35.f);
     TestEqual(TEXT("Bottom can is untouched"), Lower->GetCurrentHP(), 45.f);
     TestTrue(TEXT("Punch launches the opponent"), DefenderMovement->HandlePendingLaunch());
     TestTrue(TEXT("Punch launch uses 300 forward and 100 up"),
         DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f)));
+    TestTrue(TEXT("Impact starts stun"), Defender->IsHitStunned());
+    TestFalse(TEXT("Impact interrupts the defender's pending attack"), Defender->PendingAttacker.IsValid());
+    TestFalse(TEXT("Impact clears the defender's fallback timer"), Defender->FallbackHitTimer.IsValid());
+    TestTrue(TEXT("Impact starts hit animation"), Defender->CurrentArtAnim == Defender->HitReactAnim);
+    TestTrue(TEXT("Impact starts hit flash"), Defender->HitFlash->Intensity > 0.f);
+    Defender->Move(MoveSideways);
+    TestTrue(TEXT("Stun clears queued input and rejects new movement"), Defender->GetPendingMovementInputVector().IsNearlyZero());
+    TestTrue(TEXT("Stun rejects movement acceleration from network moves"),
+        DefenderMovement->ConstrainInputAcceleration(FVector(0.f, 1.f, 0.f)).IsNearlyZero());
+    const FRotator HitRotation = Defender->GetActorRotation();
+    DefenderMovement->bOrientRotationToMovement = false;
+    DefenderMovement->bUseControllerDesiredRotation = true;
+    DefenderPC->SetControlRotation(HitRotation + FRotator(0.f, 90.f, 0.f));
+    DefenderMovement->PhysicsRotation(0.1f);
+    TestTrue(TEXT("Stun preserves facing"), Defender->GetActorRotation().Equals(HitRotation));
+    TestTrue(TEXT("Stun preserves launch velocity"), DefenderMovement->Velocity.Equals(FVector(300.f, 0.f, 100.f)));
+    Defender->StartJump();
+    TestFalse(TEXT("Stun rejects jump input"), Defender->bPressedJump);
+    Defender->ServerAttack(EVTAttackType::Punch);
+    TestFalse(TEXT("Stun rejects new attacks"), Defender->PendingAttacker.IsValid());
+    Defender->HitStunUntil = World->GetTimeSeconds();
+    Defender->UpdateHitFlash();
+    TestEqual(TEXT("Flash turns off after impact"), Defender->HitFlash->Intensity, 0.f);
+    Defender->Move(MoveSideways);
+    TestFalse(TEXT("Movement is restored after stun"), Defender->GetPendingMovementInputVector().IsNearlyZero());
+    TestFalse(TEXT("Acceleration is restored after stun"),
+        DefenderMovement->ConstrainInputAcceleration(FVector(0.f, 1.f, 0.f)).IsNearlyZero());
+    DefenderMovement->PhysicsRotation(0.1f);
+    TestFalse(TEXT("Rotation is restored after stun"), Defender->GetActorRotation().Equals(HitRotation));
     TestFalse(TEXT("An attack cannot resolve twice"), Attacker->PendingAttacker.IsValid());
 
     Attacker->ServerAttack(EVTAttackType::Punch);
     TestFalse(TEXT("Punch cooldown blocks repeat"), Attacker->PendingAttacker.IsValid());
     Attacker->ServerAttack(EVTAttackType::Kick);
     TestTrue(TEXT("Kick has an independent cooldown"), Attacker->PendingAttacker.IsValid());
+
+    // Isolate the landing from the tower and the other fighter.
+    AActor* Floor = World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("Result landing floor"), Floor)) return false;
+    UBoxComponent* Surface = NewObject<UBoxComponent>(Floor);
+    Floor->SetRootComponent(Surface);
+    Surface->InitBoxExtent(FVector(300.f, 300.f, 10.f));
+    Surface->SetCollisionProfileName(TEXT("BlockAll"));
+    Surface->RegisterComponent();
+    Surface->SetWorldLocation(FVector(-1000.f, 0.f, -10.f));
+
+    const double CapsuleHalfHeight = Attacker->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const FVector AirborneLocation(-1000.f, 0.f, CapsuleHalfHeight + 50.f);
+    UVTVendingMovementComponent* AttackerMovement = CastChecked<UVTVendingMovementComponent>(Attacker->GetCharacterMovement());
+    AttackerMovement->SetMovementMode(MOVE_Falling);
+    const FVector AirborneVelocity(100.f, 0.f, 75.f);
+    AttackerMovement->Velocity = AirborneVelocity;
+    Attacker->AddMovementInput(FVector::RightVector, 1.f, true);
+    Attacker->Jump();
+    Attacker->LaunchCharacter(FVector(300.f, 0.f, 100.f), true, true);
+
     AttackerPC->SetGameplayPhase(EVTMatchPhase::Result);
-    TestTrue(TEXT("Result disables movement"), Attacker->GetCharacterMovement()->MovementMode == MOVE_None);
+    TestTrue(TEXT("Airborne Result keeps falling physics"), AttackerMovement->IsFalling());
+    TestTrue(TEXT("Airborne Result preserves current momentum"), AttackerMovement->Velocity.Equals(AirborneVelocity));
+    TestFalse(TEXT("Result releases held jump"), Attacker->bPressedJump);
+    TestFalse(TEXT("Result discards a queued launch"), AttackerMovement->HandlePendingLaunch());
+    Attacker->Move(MoveSideways);
+    TestTrue(TEXT("Result clears queued input and rejects new movement"), Attacker->GetPendingMovementInputVector().IsNearlyZero());
+    TestTrue(TEXT("Result rejects movement acceleration from network moves"),
+        AttackerMovement->ConstrainInputAcceleration(FVector::RightVector).IsNearlyZero());
     TestFalse(TEXT("Result clears the queued fallback"), Attacker->FallbackHitTimer.IsValid());
+    TestFalse(TEXT("Result clears the pending attack"), Attacker->PendingAttacker.IsValid());
     Attacker->ResolvePendingHit();
     TestEqual(TEXT("Late kick cannot damage tower"), Upper->GetCurrentHP(), 35.f);
     TestFalse(TEXT("Late callback after Result cannot launch"), DefenderMovement->HandlePendingLaunch());
+    Attacker->NextKickTime = 0.0;
+    Attacker->ServerAttack(EVTAttackType::Kick);
+    TestFalse(TEXT("Airborne Result rejects new attacks"), Attacker->PendingAttacker.IsValid());
 
-    // 가드: 에셋 로드, 이동속도 50%, 공격 차단, 넉백 25% 경감, 결과 단계에서 해제
+    constexpr float SimulationStep = 1.f / 60.f;
+    const FVector CombatLocation = Attacker->GetActorLocation();
+    const FRotator CombatRotation = Attacker->GetActorRotation();
+    Attacker->SetActorLocation(AirborneLocation, false, nullptr, ETeleportType::TeleportPhysics);
+    AttackerMovement->PerformMovement(SimulationStep);
+    TestTrue(TEXT("The in-progress jump can finish rising"), Attacker->GetActorLocation().Z > AirborneLocation.Z);
+    for (int32 Step = 0; Step < 60 && AttackerMovement->IsFalling(); ++Step)
+    {
+        AttackerMovement->PerformMovement(SimulationStep);
+    }
+    const FVector LandedLocation = Attacker->GetActorLocation();
+    TestTrue(TEXT("The character reaches the floor"), FMath::IsNearlyEqual(LandedLocation.Z, CapsuleHalfHeight, 5.0));
+    TestTrue(TEXT("Landing in Result disables movement"), AttackerMovement->MovementMode == MOVE_None);
+    TestTrue(TEXT("Landing in Result clears velocity"), AttackerMovement->Velocity.IsNearlyZero());
+    AttackerMovement->PerformMovement(SimulationStep);
+    TestTrue(TEXT("The character stays in place after landing"), Attacker->GetActorLocation().Equals(LandedLocation));
+    Attacker->SetActorLocationAndRotation(CombatLocation, CombatRotation, false, nullptr, ETeleportType::TeleportPhysics);
+
+    // 가드: 에셋 로드, 이동속도 50%, 공격 차단, 넉백 25% 경감
     TestNotNull(TEXT("Guard animation A_VT_Guard loaded"), Defender->GuardAnim.Get());
     AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
     Attacker->NextPunchTime = 0.0;
+    Defender->AttackMoveUntil = 0.0;   // earlier swings' slow-down is not part of the guard speed check
     Defender->ServerSetGuarding(true);
     TestTrue(TEXT("Guard activates during Fight"), Defender->IsGuarding());
     TestEqual(TEXT("Guard halves walk speed"), DefenderMovement->MaxWalkSpeed, Defender->BaseWalkSpeed * Defender->GuardSpeedScale);
@@ -111,6 +204,106 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     Defender->ServerSetGuarding(false);
     TestFalse(TEXT("Guard releases cleanly"), Defender->IsGuarding());
     TestEqual(TEXT("Walk speed restored after guard"), DefenderMovement->MaxWalkSpeed, Defender->BaseWalkSpeed);
+
+    // Result locks the defender's movement mode, so exercise it after the Fight launch checks.
+    DefenderMovement->SetMovementMode(MOVE_Walking);
+    Defender->ServerSetGuarding(true);
+    TestTrue(TEXT("Defender is guarding before Result"), Defender->IsGuarding());
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Result);
+    TestTrue(TEXT("Grounded Result disables movement immediately"), DefenderMovement->MovementMode == MOVE_None);
+    TestFalse(TEXT("Result clears guarding"), Defender->IsGuarding());
+
+    // Low object sitting flush on a Visibility-blocking floor (Snack: 10..22.5cm above ground)
+    // must be hit by a grounded Punch, while a vertical wall between attacker and target still blocks.
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Stack);
+    AVTTower* LowTower = World->SpawnActor<AVTTower>(FVector(-900.f, 0.f, 0.f), FRotator::ZeroRotator, Spawn);
+    if (!TestNotNull(TEXT("Low ground tower"), LowTower)) return false;
+    LowTower->AddItem(EVTItemKind::Snack, 0.f, 200.f);
+    AVTStackItem* LowSnack = LowTower->GetTopItem();
+    if (!TestNotNull(TEXT("Low snack spawned"), LowSnack)) return false;
+    const float SnackInitialHP = LowSnack->GetCurrentHP();
+
+    Defender->SetActorLocation(FVector(-500.f, 0.f, CapsuleHalfHeight), false, nullptr, ETeleportType::TeleportPhysics);
+    Attacker->SetActorLocationAndRotation(FVector(-1000.f, 0.f, CapsuleHalfHeight), FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
+    Attacker->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    AttackerPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Fight);
+    Attacker->NextPunchTime = 0.0;
+    Attacker->ServerAttack(EVTAttackType::Punch);
+    Attacker->ResolvePendingHit();
+    TestEqual(TEXT("Grounded punch hits low snack on blocking floor"), LowSnack->GetCurrentHP(), SnackInitialHP - 10.f);
+
+    AActor* Wall = World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("Wall occluder"), Wall)) return false;
+    UBoxComponent* WallBox = NewObject<UBoxComponent>(Wall);
+    Wall->SetRootComponent(WallBox);
+    WallBox->InitBoxExtent(FVector(5.f, 100.f, 100.f));
+    WallBox->SetCollisionProfileName(TEXT("BlockAll"));
+    WallBox->RegisterComponent();
+    WallBox->SetWorldLocation(FVector(-935.f, 0.f, 100.f));
+    Attacker->NextPunchTime = 0.0;
+    Attacker->ServerAttack(EVTAttackType::Punch);
+    Attacker->ResolvePendingHit();
+    TestEqual(TEXT("Vertical wall still occludes punch"), LowSnack->GetCurrentHP(), SnackInitialHP - 10.f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTCharacterMotionTest, "VendingTower.Combat.CharacterMotion",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTCharacterMotionTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("Motion test world"), World)) return false;
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    AVTVendingCharacter* Character = World->SpawnActor<AVTVendingCharacter>();
+    if (!TestNotNull(TEXT("Motion test character"), Character)
+        || !TestNotNull(TEXT("Run asset"), Character->RunAnim.Get())
+        || !TestNotNull(TEXT("Aerial jump asset"), Character->JumpAirAnim.Get()))
+    {
+        return false;
+    }
+
+    UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+    USkeletalMeshComponent* Mesh = Character->GetMesh();
+    Movement->SetMovementMode(MOVE_Walking);
+    Movement->Velocity = FVector(500.f, 0.f, 0.f);
+    Character->UpdateArtAnim();
+    TestTrue(TEXT("Full movement speed uses the run cycle"), Character->CurrentArtAnim == Character->RunAnim);
+    if (!TestNotNull(TEXT("Single-node animation instance"), Mesh->GetSingleNodeInstance())) return false;
+    TestTrue(TEXT("Run animation loops"), Mesh->GetSingleNodeInstance()->IsLooping());
+    Movement->Velocity = FVector(175.f, 0.f, 0.f);
+    Character->UpdateArtAnim();
+    TestTrue(TEXT("Low movement speed uses the walk"), Character->CurrentArtAnim == Character->WalkAnim);
+
+    Movement->SetMovementMode(MOVE_Falling);
+    Movement->Velocity.Z = Movement->JumpZVelocity;
+    Character->UpdateArtAnim();
+    TestTrue(TEXT("Takeoff uses aerial animation"), Character->CurrentArtAnim == Character->JumpAirAnim);
+    TestFalse(TEXT("Aerial animation never loops"), Mesh->GetSingleNodeInstance()->IsLooping());
+    TestTrue(TEXT("Aerial animation begins at takeoff"), FMath::IsNearlyZero(Mesh->GetPosition()));
+
+    Movement->Velocity.Z = 0.f;
+    Character->UpdateArtAnim();
+    const float Apex = Mesh->GetPosition();
+    TestTrue(TEXT("Apex is halfway through the same animation"),
+        FMath::IsNearlyEqual(Apex, Character->JumpAirAnim->GetPlayLength() * 0.5f));
+    Movement->Velocity.Z = 20.f;
+    Character->UpdateArtAnim();
+    TestEqual(TEXT("A correction does not rewind the jump"), Mesh->GetPosition(), Apex);
+
+    Movement->Velocity.Z = -Movement->JumpZVelocity * 2.f;
+    Character->UpdateArtAnim();
+    const float FallEnd = Mesh->GetPosition();
+    TestTrue(TEXT("A long fall reaches the last aerial pose"),
+        FMath::IsNearlyEqual(FallEnd, Character->JumpAirAnim->GetPlayLength()));
+    Character->UpdateArtAnim();
+    TestEqual(TEXT("A long fall holds its pose"), Mesh->GetPosition(), FallEnd);
+
+    Movement->SetMovementMode(MOVE_Walking);
+    Character->UpdateArtAnim();
+    TestTrue(TEXT("Ground contact plays the landing animation"), Character->CurrentArtAnim == Character->JumpLandAnim);
+    TestFalse(TEXT("Landing does not loop"), Mesh->GetSingleNodeInstance()->IsLooping());
     return true;
 }
 
