@@ -332,7 +332,8 @@ void AVTVendingCharacter::UpdateGuardMovement()
         {
             BaseWalkSpeed = Movement->MaxWalkSpeed;
         }
-        Movement->MaxWalkSpeed = bIsGuarding ? (BaseWalkSpeed * GuardSpeedScale) : BaseWalkSpeed;
+        const bool bAttacking = GetWorld() && GetWorld()->GetTimeSeconds() < AttackMoveUntil;
+        Movement->MaxWalkSpeed = BaseWalkSpeed * (bIsGuarding ? GuardSpeedScale : 1.f) * (bAttacking ? AttackSpeedScale : 1.f);
     }
 }
 
@@ -489,6 +490,7 @@ void AVTVendingCharacter::MulticastPlayAttack_Implementation(EVTAttackType Attac
             CurrentArtAnim = nullptr;
             PlayArtAnim(Anim, false);
             OneShotUntil = GetWorld()->GetTimeSeconds() + Anim->GetPlayLength();
+            AttackMoveUntil = OneShotUntil;
         }
     }
 
@@ -721,6 +723,7 @@ void AVTVendingCharacter::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     UpdateHitFlash();
     UpdateTeamMaterial();
+    UpdateGuardMovement();   // also slows the walk while an attack plays
     UpdateArtAnim();
 }
 

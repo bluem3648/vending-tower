@@ -254,8 +254,8 @@ for b in boxes:
     elif b.get("mesh") == "bench":
         b["mesh_box"] = {"c": b["c"], "z": 0, "s": [b["s"][0], b["s"][1] + 10, 85]}
 # Props whose shape is open (legs, posts, gaps, canopies): collide with the model itself, not the box.
-# Box-shaped props (containers, shops, store, vending, crate, cabin) keep the box: flat tops for towers.
-MESH_COLLIDE = {"stall", "truck", "mixer", "forklift", "pallets", "pipes", "kiosk", "billboard", "bench",
+# Sloped roofs (shop, store) too. Box-shaped props (containers, vending, crate, cabin) keep the box: flat tops for towers.
+MESH_COLLIDE = {"shop", "store", "stall", "truck", "mixer", "forklift", "pallets", "pipes", "kiosk", "billboard", "bench",
                 "fountain", "tree", "gazebo"}
 for b in boxes:
     if b.get("mesh") in MESH_COLLIDE or b.get("mesh") == "-":

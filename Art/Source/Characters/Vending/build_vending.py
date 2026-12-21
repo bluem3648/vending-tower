@@ -570,10 +570,22 @@ clip_ranges["A_VT_Guard"] = (1, 30)
 _w = actions["A_VT_Walk"]
 _r = clip_ranges.get("A_VT_Walk") or tuple(int(v) for v in _w.frame_range)
 _gw = []
+GUARD_CROUCH = 0.16   # metres the body sinks while guard-walking
 for _f in range(_r[0], _r[1] + 1):
     _p = sample(_w, _f)
     for _bn in ARM_BONES:
         _p[_bn] = guard_pose[_bn]
+    # crouch: hips down, legs IK'd back onto the same foot spots
+    set_pose(_p)
+    _feet = {s: arm.pose.bones[s + "Foot"].head.copy() for s in ("Left", "Right")}
+    _hb = arm.pose.bones["Hips"]
+    _M = _hb.matrix.copy()
+    _M.translation += arm.matrix_world.inverted().to_3x3() @ Vector((0, 0, -GUARD_CROUCH))
+    _hb.matrix = _M
+    bpy.context.view_layer.update()
+    for s in ("Left", "Right"):
+        two_bone_chain((s + "UpLeg", s + "Leg", s + "Foot"), _feet[s])
+    _p = {bn: (arm.pose.bones[bn].location.copy(), arm.pose.bones[bn].rotation_quaternion.copy()) for bn in KEYED}
     _gw.append(_p)
 actions["A_VT_GuardWalk"] = write_action("A_VT_GuardWalk", _gw)
 clip_ranges["A_VT_GuardWalk"] = (1, len(_gw))

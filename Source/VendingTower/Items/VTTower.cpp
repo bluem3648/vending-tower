@@ -1,4 +1,5 @@
 #include "VTTower.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 
 #include "VTItemRules.h"
 #include "VTItemVisuals.h"
@@ -249,11 +250,17 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
     Mesh->SetCollisionObjectType(ECC_PhysicsBody);
     Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
     Mesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+    Mesh->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);   // stacked items below
+    Mesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+    // Falls straight down from the crane, then bounces off whatever is under it (item edge or ground).
+    UPhysicalMaterial* Bouncy = NewObject<UPhysicalMaterial>(Mesh);
+    Bouncy->Restitution = 0.45f;
+    Bouncy->Friction = 0.6f;
+    Mesh->SetPhysMaterialOverride(Bouncy);
     Mesh->RegisterComponent();
     Mesh->SetSimulatePhysics(true);
-    Mesh->AddImpulse(FVector(0.0, 120.0 * LateralDirection, 0.0), NAME_None, true);
-    Mesh->AddAngularImpulseInDegrees(FVector(180.0 * LateralDirection, 0.0, 0.0), NAME_None, true);
-    Debris->SetLifeSpan(3.f);
+    Mesh->AddAngularImpulseInDegrees(FVector(15.0 * LateralDirection, 0.0, 0.0), NAME_None, true);   // slight tilt toward the missed side
+    Debris->SetLifeSpan(4.f);
 }
 
 void AVTTower::MulticastShowBreak_Implementation(EVTItemKind Kind, FVector Location)

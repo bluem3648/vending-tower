@@ -484,9 +484,7 @@
    ],
    "color": "building",
    "mesh": "shop",
-   "tags": [
-    "Buildable"
-   ]
+   "collide": "mesh"
   },
   {
    "name": "Market_Shop_1_Awning",
@@ -521,9 +519,7 @@
    ],
    "color": "building",
    "mesh": "shop",
-   "tags": [
-    "Buildable"
-   ]
+   "collide": "mesh"
   },
   {
    "name": "Market_Shop_2_Awning",
@@ -557,7 +553,8 @@
     600
    ],
    "color": "building",
-   "mesh": "store"
+   "mesh": "store",
+   "collide": "mesh"
   },
   {
    "name": "Market_Shop_3_Awning",
@@ -592,9 +589,7 @@
    ],
    "color": "building",
    "mesh": "store",
-   "tags": [
-    "Buildable"
-   ]
+   "collide": "mesh"
   },
   {
    "name": "Market_Shop_4_Awning",

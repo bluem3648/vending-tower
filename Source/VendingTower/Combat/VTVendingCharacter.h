@@ -131,6 +131,10 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
     float GuardSpeedScale = 0.5f;
 
+    // Walk speed while a punch or kick plays.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
+    float AttackSpeedScale = 0.35f;
+
     /** 가드 중 피격 시 넉백 비율 */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Combat", meta=(ClampMin="0", ClampMax="1"))
     float GuardKnockbackScale = 0.25f;
@@ -189,6 +193,7 @@ private:
     TObjectPtr<UPointLightComponent> HitFlash;
 
     double OneShotUntil = 0.0;
+    double AttackMoveUntil = 0.0;
     double HitStunUntil = 0.0;
     double LastPunchTime = -100.0;
     uint8 ComboStage = 0;
