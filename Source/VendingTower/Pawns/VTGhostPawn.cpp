@@ -5,6 +5,9 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/TriggerBox.h"
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
@@ -19,6 +22,9 @@
 namespace
 {
     const FName BuildableTag(TEXT("Buildable"));
+    // room the tower needs above its anchor: no wall, prop or roof edge inside it
+    const FVector GhostTowerClearance(45.f, 45.f, 110.f);
+    constexpr float GhostTowerClearanceLift = 15.f;
     const FName ExploreBoundsTag(TEXT("VTExploreBounds"));
     const FName PreviewColorParameter(TEXT("Color"));
     constexpr double PreviewInterval = 0.1;
@@ -46,6 +52,35 @@ AVTGhostPawn::AVTGhostPawn()
     if (TranslucentMaterial.Succeeded())
     {
         GetMeshComponent()->SetMaterial(0, TranslucentMaterial.Object);
+    }
+
+    // the floating ghost looks like our character instead of a ball
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> GhostMesh(TEXT("/Game/VendingTower/Characters/Art/SK_VT_Vending.SK_VT_Vending"));
+    static ConstructorHelpers::FObjectFinder<UAnimSequence> GhostFloat(TEXT("/Game/VendingTower/Characters/Art/A_VT_GhostFloat.A_VT_GhostFloat"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMaterial(TEXT("/Game/VendingTower/FX/M_VT_Ghost.M_VT_Ghost"));
+    GhostBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("GhostBody"));
+    GhostBody->SetupAttachment(GetRootComponent());
+    GhostBody->SetRelativeLocation(FVector(0.0, 0.0, -90.0));
+    GhostBody->SetCollisionProfileName(TEXT("NoCollision"));
+    GhostBody->SetCastShadow(false);
+    GhostBody->SetOnlyOwnerSee(true);
+    if (GhostMesh.Succeeded() && GhostMaterial.Succeeded())
+    {
+        GhostBody->SetSkeletalMesh(GhostMesh.Object);
+        GhostBodyMaterial = GhostMaterial.Object;
+        GhostBody->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+        if (GhostFloat.Succeeded())
+        {
+            GhostBody->AnimationData.AnimToPlay = GhostFloat.Object;
+            GhostBody->AnimationData.bSavedLooping = true;
+            GhostBody->AnimationData.bSavedPlaying = true;
+            GhostBody->AnimationData.SavedPlayRate = 0.8f;
+        }
+        GetMeshComponent()->SetVisibility(false);   // the old ball
+    }
+    else
+    {
+        GhostBody->SetVisibility(false);
     }
 
     SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
@@ -82,6 +117,13 @@ void AVTGhostPawn::BeginPlay()
 {
     Super::BeginPlay();
     SpawnLocation = GetActorLocation();
+    if (GhostBodyMaterial)
+    {
+        for (int32 Slot = 0; Slot < GhostBody->GetNumMaterials(); ++Slot)
+        {
+            GhostBody->SetMaterial(Slot, GhostBodyMaterial);
+        }
+    }
     ExploreBounds = FBox::BuildAABB(SpawnLocation, ExploreHalfExtent.GetAbs());
     for (TActorIterator<ATriggerBox> It(GetWorld()); It; ++It)
     {
@@ -184,6 +226,11 @@ void AVTGhostPawn::FlyUpDown(const FInputActionValue& Value)
 void AVTGhostPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (IsLocallyControlled() && GhostBody)
+    {
+        // the floating body turns to where the camera looks
+        GhostBody->SetWorldRotation(FRotator(0.f, GetControlRotation().Yaw, 0.f));
+    }
     if (!IsLocallyControlled() || !IsExploring())
     {
         AnchorPreview->SetVisibility(false);
@@ -255,7 +302,12 @@ bool AVTGhostPawn::IsBuildableHit(const FHitResult& Hit) const
         && IsValid(Floor)
         && Floor->ActorHasTag(BuildableTag)
         && Hit.ImpactNormal.Z >= MinFloorNormalZ
-        && ExploreBounds.IsInsideOrOn(Hit.ImpactPoint);
+        && ExploreBounds.IsInsideOrOn(Hit.ImpactPoint)
+        && !GetWorld()->OverlapAnyTestByObjectType(
+            Hit.ImpactPoint + FVector(0.f, 0.f, GhostTowerClearanceLift + GhostTowerClearance.Z),
+            FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+            FCollisionShape::MakeBox(GhostTowerClearance),
+            FCollisionQueryParams(SCENE_QUERY_STAT(VTGhostClearance), false, this));   // overlapping a wall
 }
 
 bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const

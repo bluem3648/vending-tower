@@ -1,4 +1,5 @@
 #include "VTGameMode.h"
+#include "VTHUD.h"
 #include "Items/VTStackItem.h"
 #include "Items/VTTower.h"
 #include "Pawns/VTGhostPawn.h"
@@ -32,6 +33,7 @@ AVTGameMode::AVTGameMode()
 	PlayerControllerClass = AVTPlayerController::StaticClass();
 	// 단계마다 폰을 직접 만들어 빙의시키므로 기본 폰은 없다
 	DefaultPawnClass = nullptr;
+	HUDClass = AVTHUD::StaticClass();
 	GhostPawnClass = AVTGhostPawn::StaticClass();
 	CranePawnClass = AVTCranePawn::StaticClass();
 	TowerClass = AVTTower::StaticClass();
@@ -414,16 +416,13 @@ void AVTGameMode::StartStack()
 
 void AVTGameMode::StartFight()
 {
+	// 모두 맵 가운데에서 함께 시작: 탑 옆에서 태어나면 탑 위치가 드러난다
 	const TArray<APlayerController*> Players = GetMatchPlayers();
-	for (APlayerController* PC : Players)
+	for (int32 Index = 0; Index < Players.Num(); ++Index)
 	{
-		const AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
-		const FVector Anchor = PS ? PS->TowerAnchor : FVector::ZeroVector;
-
-		// 자기 탑에서 3m 옆, 탑을 바라보게
-		const FVector Offset(-CharacterOffsetFromTower, 0.f, 0.f);
-		const FVector Location = Anchor + Offset + FVector(0, 0, 120);
-		const FRotator Rotation = (-Offset).Rotation();
+		APlayerController* PC = Players[Index];
+		FRotator Rotation;
+		const FVector Location = FindArenaSpawn(90.f + 360.f * Index / FMath::Max(1, Players.Num()), Rotation);
 
 		if (CharacterClass)
 		{
@@ -711,6 +710,29 @@ APawn* AVTGameMode::SwapPawn(APlayerController* PC, TSubclassOf<APawn> Class, co
 	PC->Possess(NewPawn);
 	PC->ClientSetRotation(Rotation, true);
 	return NewPawn;
+}
+
+FVector AVTGameMode::FindArenaSpawn(float AngleDeg, FRotator& OutRotation) const
+{
+	// rings around the centre; skip spots on top of props or other fighters
+	for (const float Radius : { 350.f, 550.f, 250.f, 750.f })
+	{
+		for (int32 Step = 0; Step < 6; ++Step)
+		{
+			const float Angle = FMath::DegreesToRadians(AngleDeg + Step * 60.f);
+			const FVector Spot(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.0);
+			FHitResult Hit;
+			const FCollisionQueryParams Params(SCENE_QUERY_STAT(VTArenaSpawn), false);
+			if (GetWorld()->LineTraceSingleByChannel(Hit, Spot + FVector(0, 0, 3000), Spot - FVector(0, 0, 1000), ECC_WorldStatic, Params)
+				&& Hit.ImpactPoint.Z < 60.0)
+			{
+				OutRotation = FRotator(0.f, (-Spot).Rotation().Yaw, 0.f);
+				return Hit.ImpactPoint + FVector(0, 0, 100);
+			}
+		}
+	}
+	OutRotation = FRotator::ZeroRotator;
+	return FVector(0, 0, 150);
 }
 
 FVector AVTGameMode::QueryTowerAnchor(APawn* Ghost) const

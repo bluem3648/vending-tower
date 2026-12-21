@@ -1,5 +1,34 @@
 #include "VTPlayerController.h"
 
+void AVTPlayerController::MarkTowerHit(AActor* Tower)
+{
+	if (!Tower) return;
+	if (IsLocalController())
+	{
+		HitTowers.Add(Tower, GetWorld()->GetTimeSeconds());
+		return;
+	}
+	// remote player: tell them, at most a few times a second per tower
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (LastTowerHitTarget.Get() != Tower || Now - LastTowerHitSent > 0.5)
+	{
+		LastTowerHitTarget = Tower;
+		LastTowerHitSent = Now;
+		ClientMarkTowerHit(Tower);
+	}
+}
+
+void AVTPlayerController::ClientMarkTowerHit_Implementation(AActor* Tower)
+{
+	if (Tower) HitTowers.Add(Tower, GetWorld()->GetTimeSeconds());
+}
+
+bool AVTPlayerController::HasHitTower(const AActor* Tower) const
+{
+	const double* When = HitTowers.Find(Tower);
+	return When && GetWorld()->GetTimeSeconds() - *When < TowerHPShowSeconds;
+}
+
 #include "Blueprint/UserWidget.h"
 #include "Combat/VTVendingCharacter.h"
 #include "Engine/GameInstance.h"
@@ -50,7 +79,7 @@ void AVTPlayerController::PostInitializeComponents()
 	EnsureAction(MoveAction, EInputActionValueType::Axis2D);
 	EnsureAction(MouseLookAction, EInputActionValueType::Axis2D);
 	EnsureAction(FlyUpDownAction, EInputActionValueType::Axis1D);
-	for (auto* Action : { &ConfirmAction, &DropAction, &JumpAction, &PunchAction, &KickAction, &GuardAction })
+	for (auto* Action : { &ConfirmAction, &DropAction, &JumpAction, &PunchAction, &KickAction, &GuardAction, &DashAction, &ThrowAction, &HookAction })
 	{
 		EnsureAction(*Action, EInputActionValueType::Boolean);
 	}
@@ -94,6 +123,9 @@ void AVTPlayerController::PostInitializeComponents()
 			Context->MapKey(JumpAction, EKeys::SpaceBar);
 			Context->MapKey(PunchAction, EKeys::LeftMouseButton);
 			Context->MapKey(GuardAction, EKeys::RightMouseButton);
+			Context->MapKey(DashAction, EKeys::LeftShift);
+			Context->MapKey(ThrowAction, EKeys::E);
+			Context->MapKey(HookAction, EKeys::Q);
 		}
 	}
 }

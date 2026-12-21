@@ -135,6 +135,16 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
 	TObjectPtr<UInputAction> GuardAction;
 
+	// Skills: LeftShift dash, E throw, Q grappling hook
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> DashAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> ThrowAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TObjectPtr<UInputAction> HookAction;
+
 protected:
 	friend class FVTFightInputMappingTest;
 
@@ -160,6 +170,20 @@ protected:
 
 	UFUNCTION(Client, Reliable)
 	void ClientShowLandingGrade(EVTLandingGrade Grade);
+
+	// towers this player has hit, and when (this machine's clock): their item HP bar shows for a while after each hit
+	TMap<TWeakObjectPtr<const AActor>, double> HitTowers;
+	double LastTowerHitSent = -1.0e9;
+	TWeakObjectPtr<const AActor> LastTowerHitTarget;
+	UFUNCTION(Client, Reliable)
+	void ClientMarkTowerHit(AActor* Tower);
+
+public:
+	void MarkTowerHit(AActor* Tower);
+	static constexpr double TowerHPShowSeconds = 5.0;
+	bool HasHitTower(const AActor* Tower) const;
+
+protected:
 
 	void ShowLandingGradeLocal(EVTLandingGrade Grade);
 	void EnsureWidgets();
