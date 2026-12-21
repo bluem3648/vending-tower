@@ -1,9 +1,10 @@
-"""Generate temporary procedural SFX, AMB, and BGM WAV assets for Vending Tower.
+"""Generate the procedural combat and item SFX for Vending Tower.
 
 Uses Python standard library only (no external packages or copyrighted samples).
 Run from anywhere:
   python3 Art/Source/Audio/gen_audio.py
 Outputs WAV files to Art/Source/Audio/Raw/.
+The production Foley, ambience, and BGM WAVs are maintained separately.
 """
 import math
 import os
@@ -15,6 +16,15 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Raw")
 SR = 44100
 BGM_SR = 32000
 TWO_PI = 2.0 * math.pi
+
+AUTHORED_SFX = frozenset({
+    "AnchorConfirm", "AnchorInvalid", "CountdownTick", "CraneDrop", "Draw",
+    "Footstep", "GhostHover", "Grade_Good", "Grade_Miss", "Grade_Perfect",
+    "Grade_Risky", "Jump", "Land", "Land_Can", "Land_GlassBottle",
+    "Land_PetBottle", "Land_Snack", "Lose", "MatchFound", "PauseClose",
+    "PauseOpen", "PhaseChange", "Swing_Kick", "Swing_Punch", "Swing_SpinKick",
+    "UI_Click", "UI_Hover", "VendingDispense", "Win",
+})
 
 
 def clamp(x, lo=-1.0, hi=1.0):
@@ -326,6 +336,8 @@ def make_sfx():
     made = []
 
     def save(name, buf, peak=0.88, fade=True):
+        if name.removeprefix("SFX_VT_") in AUTHORED_SFX:
+            return
         if fade:
             fade_ends(buf, 0.002, 0.012)
         made.append(write_wav_mono(name, [soft_clip(x, 1.15) for x in buf], SR, peak))
@@ -905,11 +917,7 @@ def make_bgm():
 
 def main():
     sfx = make_sfx()
-    amb = make_ambience()
-    bgm = make_bgm()
-    total = len(sfx) + len(amb) + len(bgm)
-    print(f"Generated {total} WAV files in {OUT_DIR}")
-    print(f"  SFX: {len(sfx)}, AMB: {len(amb)}, BGM: {len(bgm)}")
+    print(f"Generated {len(sfx)} WAV files in {OUT_DIR}")
 
 
 if __name__ == "__main__":

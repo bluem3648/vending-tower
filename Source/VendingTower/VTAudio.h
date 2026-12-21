@@ -28,7 +28,6 @@ public:
 	void PlayBGM(FName SoundName, float Volume = 0.28f, float FadeSeconds = 0.6f);
 	void StopBGM(float FadeSeconds = 0.5f);
 	void PlayAmbience(FName SoundName, float Volume = 0.20f, float FadeSeconds = 1.0f);
-	void SetGhostLoop(bool bActive, float Volume = 0.16f);
 
 private:
 	USoundBase* GetOrLoadSound(FName SoundName);
@@ -51,10 +50,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> AmbienceComponent;
 	FName CurrentAmbienceName = NAME_None;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UAudioComponent> GhostLoopComponent;
-	bool bGhostLoopActive = false;
 };
 
 /** 어느 클래스에서든 한 줄로 사운드를 재생하는 헬퍼 */
@@ -65,7 +60,6 @@ namespace VTAudio
 	void PlayBGM(const UObject* WorldContext, FName SoundName, float Volume = 0.28f, float FadeSeconds = 0.6f);
 	void StopBGM(const UObject* WorldContext, float FadeSeconds = 0.5f);
 	void PlayAmbience(const UObject* WorldContext, FName SoundName, float Volume = 0.20f, float FadeSeconds = 1.0f);
-	void SetGhostLoop(const UObject* WorldContext, bool bActive, float Volume = 0.16f);
 
 	FName ItemLandSound(EVTItemKind Kind);
 	FName ItemHitSound(EVTItemKind Kind, bool bHeavy = false);
