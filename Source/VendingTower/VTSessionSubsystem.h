@@ -8,6 +8,7 @@
 #include "VTSessionSubsystem.generated.h"
 
 class FOnlineSessionSearch;
+class FOnlineSessionSearchResult;
 
 /** 방 만들기 설정 */
 USTRUCT(BlueprintType, meta = (DisplayName = "F_VT_RoomCreateOptions"))
@@ -161,6 +162,8 @@ public:
 private:
 	IOnlineSessionPtr GetSessionInterface() const;
 	void StartCreate();
+	void StartJoin(const FOnlineSessionSearchResult& Result);
+	void ResetFailedConnection();
 	void ScheduleDeferredAction(float DelaySeconds, TFunction<void()> Action);
 	void CancelDeferredAction();
 	void ClearAllSessionDelegates();
