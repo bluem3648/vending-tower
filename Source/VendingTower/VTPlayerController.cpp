@@ -86,6 +86,11 @@ void AVTPlayerController::PostInitializeComponents()
 	{
 		EnsureAction(*Action, EInputActionValueType::Boolean);
 	}
+	EmoteActions.SetNum(4);
+	for (TObjectPtr<UInputAction>& Action : EmoteActions)
+	{
+		EnsureAction(Action, EInputActionValueType::Boolean);
+	}
 
 	MouseLookScale = NewObject<UInputModifierScalar>(this);
 	MouseLookScale->Scalar = FVector(VTUserSettings::GetMouseSensitivity());
@@ -129,6 +134,11 @@ void AVTPlayerController::PostInitializeComponents()
 			Context->MapKey(DashAction, EKeys::LeftShift);
 			Context->MapKey(ThrowAction, EKeys::E);
 			Context->MapKey(HookAction, EKeys::Q);
+			const FKey EmoteKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+			for (int32 i = 0; i < EmoteActions.Num(); ++i)
+			{
+				Context->MapKey(EmoteActions[i], EmoteKeys[i]);
+			}
 		}
 	}
 }

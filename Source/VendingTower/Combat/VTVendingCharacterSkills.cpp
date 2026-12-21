@@ -57,6 +57,7 @@ float AVTVendingCharacter::GetSkillCooldownLeft(int32 Skill) const
 void AVTVendingCharacter::ApplyFighterDamage(float Amount, AVTVendingCharacter* Source, bool bKnockDown, const FVector& Push)
 {
     if (!HasAuthority() || bDead || !FMath::IsFinite(Amount) || Amount <= 0.f) return;
+    EmoteIndex = 0;   // getting hit ends the emote
 
     Health = FMath::Max(0.f, Health - Amount);
     ForceNetUpdate();
@@ -165,6 +166,7 @@ void AVTVendingCharacter::MulticastRespawn_Implementation(FVector_NetQuantize Lo
 {
     bDead = false;
     HitStunUntil = OneShotUntil = KnockDownUntil = 0.0;
+    EmoteIndex = 0;
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
     GetCharacterMovement()->StopMovementImmediately();
     if (!HasAuthority())
@@ -188,6 +190,7 @@ void AVTVendingCharacter::HookPressed() { TrySkill(SkillHook); }
 void AVTVendingCharacter::TrySkill(uint8 Skill)
 {
     if (!CanUseSkill() || GetSkillCooldownLeft(Skill) > 0.f) return;
+    StopEmote();
     const FVector Aim = GetAimPoint();
     if (Skill != SkillDash) FaceAim(Aim);   // turn to the crosshair right away on this machine
     ServerSkill(Skill, Aim);
@@ -228,6 +231,7 @@ void AVTVendingCharacter::FaceAim(const FVector& AimPoint)
 void AVTVendingCharacter::ServerSkill_Implementation(uint8 Skill, FVector_NetQuantize AimPoint)
 {
     if (Skill > SkillHook || !CanUseSkill() || GetSkillCooldownLeft(Skill) > 0.f || FVector(AimPoint).ContainsNaN()) return;
+    EmoteIndex = 0;
     MulticastSkill(Skill, AimPoint);
 }
 

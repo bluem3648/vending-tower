@@ -333,6 +333,23 @@ private:
     void DashPressed();
     void ThrowPressed();
     void HookPressed();
+
+    // ---- emotes (keys 1-4): loop until any action other than moving; moving slides the pose along
+    void EmotePressed(int32 Emote);
+    void Emote1Pressed() { EmotePressed(1); }
+    void Emote2Pressed() { EmotePressed(2); }
+    void Emote3Pressed() { EmotePressed(3); }
+    void Emote4Pressed() { EmotePressed(4); }
+    bool CanEmote() const;
+    /** Ends the emote here and, from the owning client, on the server too. */
+    void StopEmote();
+    UFUNCTION(Server, Reliable)
+    void ServerEmote(uint8 Emote);
+    /** 0 = none, 1-4 = the emote playing */
+    UPROPERTY(Replicated)
+    uint8 EmoteIndex = 0;
+    /** A_VT_Emote1..4 */
+    UPROPERTY(EditDefaultsOnly, Category="VT|Art|Anim") TArray<TObjectPtr<UAnimSequence>> EmoteAnims;
     void TrySkill(uint8 Skill);
     bool CanUseSkill() const;
     FVector GetAimPoint() const;

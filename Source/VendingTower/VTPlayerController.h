@@ -148,6 +148,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
 	TObjectPtr<UInputAction> HookAction;
 
+	// Emotes on keys 1-4
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Input")
+	TArray<TObjectPtr<UInputAction>> EmoteActions;
+
 protected:
 	friend class FVTFightInputMappingTest;
 

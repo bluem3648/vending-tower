@@ -32,6 +32,12 @@ FROZEN_BONES = {"Spine02", "Spine01", "Spine", "neck", "Head", "headfront", "hea
 
 CLIP_NAMES = {
     "Swim_Idle": "A_VT_GhostFloat",   # stacking-phase ghost: treading the air
+    # emotes on keys 1-4: Gangnam Groove (Meshy 74), twerk (Dimhallow's Manny clip retargeted by
+    # retarget_manny.py), headspin (Meshy 395 Breakdance 1990), flexing (Meshy 388)
+    "Gangnam_Groove": "A_VT_Emote1",
+    "Twerk": "A_VT_Emote2",
+    "Breakdance_1990": "A_VT_Emote3",
+    "Show_Both_Arm_Muscles": "A_VT_Emote4",
     "Idle": "A_VT_Idle",
     "Casual_Walk_inplace": "A_VT_Walk",
     "run_fast_2_inplace": "A_VT_Run",          # Meshy 658 Run Fast 2 (in place)
@@ -50,7 +56,8 @@ CLIP_NAMES = {
     "Spartan_Kick": "SRC_Spartan",
     "Lunge_Spin_Kick": "SRC_SpinKick",
 }
-ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx", "run_fast.fbx", "skills.fbx", "ghost.fbx"]
+ANIM_FILES = ["anims_30fps.fbx", "combo_punch_a.fbx", "combo_kick.fbx", "run_fast.fbx", "skills.fbx", "ghost.fbx",
+              "emote_candidates.fbx", "breakdance.fbx", "twerk.blend"]
 
 # Left-click combo: (clip, source, source frames or None = trim automatically, striking bone, in place).
 # Every step is cut where the move leaves / returns to the boxing guard, and its first and
@@ -114,13 +121,17 @@ import_scale = arm.scale.x
 actions = {}
 for fname in ANIM_FILES:
     before, before_acts = set(bpy.data.objects), set(bpy.data.actions)
-    bpy.ops.import_scene.fbx(filepath=os.path.join(SRC, fname))
+    if fname.endswith(".blend"):      # an action saved by retarget_manny.py
+        with bpy.data.libraries.load(os.path.join(SRC, fname)) as (src_data, dst_data):
+            dst_data.actions = list(src_data.actions)
+    else:
+        bpy.ops.import_scene.fbx(filepath=os.path.join(SRC, fname))
     for o in set(bpy.data.objects) - before:
         bpy.data.objects.remove(o, do_unlink=True)
     for act in list(set(bpy.data.actions) - before_acts):
         key = [p for p in act.name.split("|") if not p.startswith("_")][-1].split(".")[0]
-        if key == "baselayer":   # some Meshy exports end in a layer name
-            key = [p for p in act.name.split("|") if p != "baselayer"][-1].split(".")[0]
+        if key.lower() == "baselayer":   # some Meshy exports end in a layer name
+            key = [p for p in act.name.split("|") if p.lower() != "baselayer"][-1].split(".")[0]
         if key in CLIP_NAMES and CLIP_NAMES[key] not in actions:
             actions[CLIP_NAMES[key]] = act
         else:

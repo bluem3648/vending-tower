@@ -134,6 +134,10 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
     KnockDownAnim = LoadAnim(TEXT("A_VT_KnockDown"));
     DieAnim = LoadAnim(TEXT("A_VT_Die"));
     ThrowAnim = LoadAnim(TEXT("A_VT_Throw"));
+    for (const TCHAR* Emote : { TEXT("A_VT_Emote1"), TEXT("A_VT_Emote2"), TEXT("A_VT_Emote3"), TEXT("A_VT_Emote4") })
+    {
+        EmoteAnims.Add(LoadAnim(Emote));   // a missing one leaves its key doing nothing
+    }
 
     // dash: energy shell around the body (M_VT_Energy, see vt_build_content.py "fx")
     DashAura = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DashAura"));
@@ -211,6 +215,12 @@ void AVTVendingCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     if (PC->DashAction) Input->BindAction(PC->DashAction, ETriggerEvent::Started, this, &AVTVendingCharacter::DashPressed);
     if (PC->ThrowAction) Input->BindAction(PC->ThrowAction, ETriggerEvent::Started, this, &AVTVendingCharacter::ThrowPressed);
     if (PC->HookAction) Input->BindAction(PC->HookAction, ETriggerEvent::Started, this, &AVTVendingCharacter::HookPressed);
+    void (AVTVendingCharacter::*EmoteHandlers[])() = { &AVTVendingCharacter::Emote1Pressed, &AVTVendingCharacter::Emote2Pressed,
+                                                       &AVTVendingCharacter::Emote3Pressed, &AVTVendingCharacter::Emote4Pressed };
+    for (int32 i = 0; i < PC->EmoteActions.Num() && i < 4; ++i)
+    {
+        if (PC->EmoteActions[i]) Input->BindAction(PC->EmoteActions[i], ETriggerEvent::Started, this, EmoteHandlers[i]);
+    }
 }
 
 void AVTVendingCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -220,6 +230,7 @@ void AVTVendingCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     DOREPLIFETIME_CONDITION(AVTVendingCharacter, bPracticeDummy, COND_InitialOnly);
     DOREPLIFETIME(AVTVendingCharacter, Health);
     DOREPLIFETIME(AVTVendingCharacter, bDead);
+    DOREPLIFETIME(AVTVendingCharacter, EmoteIndex);
 }
 
 void AVTVendingCharacter::Move(const FInputActionValue& Value)
@@ -250,8 +261,41 @@ void AVTVendingCharacter::StartJump()
 {
     if (GetFightController() && !IsHitStunned())
     {
+        StopEmote();
         Jump();
     }
+}
+
+bool AVTVendingCharacter::CanEmote() const
+{
+    return GetFightController() && !bDead && !IsHitStunned() && !IsAttackLocked() && !bIsGuarding && !bDashing && !bHookPulling
+        && !IsInResultPhase() && !GetCharacterMovement()->IsFalling();
+}
+
+void AVTVendingCharacter::EmotePressed(int32 Emote)
+{
+    if (!EmoteAnims.IsValidIndex(Emote - 1) || !EmoteAnims[Emote - 1] || !CanEmote()) return;
+    ServerEmote(static_cast<uint8>(Emote));   // the server decides; the same key again stops it
+}
+
+void AVTVendingCharacter::ServerEmote_Implementation(uint8 Emote)
+{
+    if (Emote == 0)
+    {
+        EmoteIndex = 0;
+    }
+    else if (Emote <= 4 && CanEmote())
+    {
+        EmoteIndex = EmoteIndex == Emote ? 0 : Emote;
+    }
+    ForceNetUpdate();
+}
+
+void AVTVendingCharacter::StopEmote()
+{
+    if (EmoteIndex == 0) return;
+    EmoteIndex = 0;
+    if (!HasAuthority()) ServerEmote(0);
 }
 
 bool AVTVendingCharacter::CanJumpInternal_Implementation() const
@@ -293,6 +337,7 @@ void AVTVendingCharacter::PunchPressed()
 {
     if (GetFightController())
     {
+        StopEmote();
         if (bHookPulling)
         {
             EndHook();
@@ -314,6 +359,7 @@ void AVTVendingCharacter::GuardPressed()
 {
     if (GetFightController())
     {
+        StopEmote();
         if (bHookPulling)
         {
             EndHook();
@@ -340,6 +386,7 @@ void AVTVendingCharacter::ServerSetGuarding_Implementation(bool bNewGuarding)
     const bool bAllowed = bNewGuarding && GetFightController() != nullptr && !bDead && !bDashing;
     if (bAllowed)
     {
+        EmoteIndex = 0;
         CancelPendingHit();
     }
     SetGuardingInternal(bAllowed);
@@ -461,6 +508,7 @@ void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
 {
     AVTPlayerController* Attacker = GetFightController();
     const FVTAttackSettings* Attack = GetAttackSettings(AttackType);
+    EmoteIndex = 0;   // any attack press ends the emote
     if (!HasAuthority() || !Attacker || !Attack || IsHitStunned() || PendingAttacker.IsValid() || bIsGuarding)
     {
         return;
@@ -992,6 +1040,12 @@ void AVTVendingCharacter::UpdateArtAnim()
 
     if (!bResult && Now < OneShotUntil)
     {
+        return;
+    }
+    if (!bResult && EmoteIndex > 0 && EmoteAnims.IsValidIndex(EmoteIndex - 1) && EmoteAnims[EmoteIndex - 1])
+    {
+        // moving keeps the emote: the pose just slides along with the body
+        PlayArtAnim(EmoteAnims[EmoteIndex - 1].Get(), true);
         return;
     }
     if (bDashing && RunAnim)
