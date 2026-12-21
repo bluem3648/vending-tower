@@ -11,11 +11,11 @@
 
 namespace
 {
-    constexpr float PopTime = 0.09f;     // grow past full size
-    constexpr float SettleTime = 0.16f;  // back to full size
-    constexpr float Life = 0.75f;
-    constexpr float FadeTime = 0.25f;
-    constexpr float BaseSize = 1.3f;     // plane is 100cm: 130cm sticker
+    constexpr float PopupPopTime = 0.09f;     // grow past full size
+    constexpr float PopupSettleTime = 0.16f;  // back to full size
+    constexpr float PopupLife = 0.75f;
+    constexpr float PopupFadeTime = 0.25f;
+    constexpr float PopupBaseSize = 1.3f;     // plane is 100cm: 130cm sticker
 
     // Art/Source/FX/HitPopups (T_VT_Hit_*), material M_VT_HitPopup: see vt_build_content.py "fx" step.
     const TCHAR* HitPopupWords[] = {
@@ -67,7 +67,7 @@ void AVTHitPopup::Spawn(const UObject* WorldContext, const FVector& Location)
     Popup->Size = Index == 3 ? 1.25f : 1.f;   // KABOOM is a wider word
     Popup->Origin = Location + FVector(0.0, 0.0, 60.0);
     Popup->Card->SetWorldScale3D(FVector(0.01f));
-    Popup->SetLifeSpan(Life + 0.05f);
+    Popup->SetLifeSpan(PopupLife + 0.05f);
 }
 
 void AVTHitPopup::Tick(float DeltaSeconds)
@@ -77,9 +77,9 @@ void AVTHitPopup::Tick(float DeltaSeconds)
 
     // pop: 0 -> 1.25 -> 1, then hold and fade
     float Scale = 1.f;
-    if (Age < PopTime) Scale = FMath::InterpEaseOut(0.f, 1.25f, Age / PopTime, 2.f);
-    else if (Age < SettleTime) Scale = FMath::Lerp(1.25f, 1.f, (Age - PopTime) / (SettleTime - PopTime));
-    const float Fade = FMath::Clamp((Life - Age) / FadeTime, 0.f, 1.f);
+    if (Age < PopupPopTime) Scale = FMath::InterpEaseOut(0.f, 1.25f, Age / PopupPopTime, 2.f);
+    else if (Age < PopupSettleTime) Scale = FMath::Lerp(1.25f, 1.f, (Age - PopupPopTime) / (PopupSettleTime - PopupPopTime));
+    const float Fade = FMath::Clamp((PopupLife - Age) / PopupFadeTime, 0.f, 1.f);
     if (Material) Material->SetScalarParameterValue(TEXT("Fade"), Fade);
 
     // face the camera (plane normal is +Z) and drift up a little
@@ -93,5 +93,5 @@ void AVTHitPopup::Tick(float DeltaSeconds)
     const FRotator Facing = FRotationMatrix::MakeFromZY(ToCamera, -FVector::UpVector).Rotator();
     const FQuat Spin(ToCamera, FMath::DegreesToRadians(Roll));
     SetActorLocationAndRotation(Location, Spin * Facing.Quaternion());
-    Card->SetWorldScale3D(FVector(FMath::Max(0.01f, BaseSize * Size * Scale)));
+    Card->SetWorldScale3D(FVector(FMath::Max(0.01f, PopupBaseSize * Size * Scale)));
 }
