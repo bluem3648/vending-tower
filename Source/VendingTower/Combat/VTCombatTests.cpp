@@ -169,6 +169,7 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
 
     constexpr float SimulationStep = 1.f / 60.f;
     const FVector CombatLocation = Attacker->GetActorLocation();
+    const FRotator CombatRotation = Attacker->GetActorRotation();
     Attacker->SetActorLocation(AirborneLocation, false, nullptr, ETeleportType::TeleportPhysics);
     AttackerMovement->PerformMovement(SimulationStep);
     TestTrue(TEXT("The in-progress jump can finish rising"), Attacker->GetActorLocation().Z > AirborneLocation.Z);
@@ -182,14 +183,7 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Landing in Result clears velocity"), AttackerMovement->Velocity.IsNearlyZero());
     AttackerMovement->PerformMovement(SimulationStep);
     TestTrue(TEXT("The character stays in place after landing"), Attacker->GetActorLocation().Equals(LandedLocation));
-    Attacker->SetActorLocation(CombatLocation, false, nullptr, ETeleportType::TeleportPhysics);
-
-    DefenderMovement->SetMovementMode(MOVE_Walking);
-    Defender->ServerSetGuarding(true);
-    TestTrue(TEXT("Defender is guarding before Result"), Defender->IsGuarding());
-    DefenderPC->SetGameplayPhase(EVTMatchPhase::Result);
-    TestTrue(TEXT("Grounded Result disables movement immediately"), DefenderMovement->MovementMode == MOVE_None);
-    TestFalse(TEXT("Result clears guarding"), Defender->IsGuarding());
+    Attacker->SetActorLocationAndRotation(CombatLocation, CombatRotation, false, nullptr, ETeleportType::TeleportPhysics);
 
     // 가드: 에셋 로드, 이동속도 50%, 공격 차단, 넉백 25% 경감
     TestNotNull(TEXT("Guard animation A_VT_Guard loaded"), Defender->GuardAnim.Get());
@@ -209,6 +203,14 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     Defender->ServerSetGuarding(false);
     TestFalse(TEXT("Guard releases cleanly"), Defender->IsGuarding());
     TestEqual(TEXT("Walk speed restored after guard"), DefenderMovement->MaxWalkSpeed, Defender->BaseWalkSpeed);
+
+    // Result locks the defender's movement mode, so exercise it after the Fight launch checks.
+    DefenderMovement->SetMovementMode(MOVE_Walking);
+    Defender->ServerSetGuarding(true);
+    TestTrue(TEXT("Defender is guarding before Result"), Defender->IsGuarding());
+    DefenderPC->SetGameplayPhase(EVTMatchPhase::Result);
+    TestTrue(TEXT("Grounded Result disables movement immediately"), DefenderMovement->MovementMode == MOVE_None);
+    TestFalse(TEXT("Result clears guarding"), Defender->IsGuarding());
     return true;
 }
 
