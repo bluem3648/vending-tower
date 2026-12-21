@@ -52,7 +52,7 @@ AVTVendingCharacter::AVTVendingCharacter(const FObjectInitializer& ObjectInitial
     Movement->RotationRate = FRotator(0.f, 500.f, 0.f);
     Movement->MaxWalkSpeed = 500.f;
     BaseWalkSpeed = Movement->MaxWalkSpeed;
-    Movement->JumpZVelocity = 315.f;
+    Movement->JumpZVelocity = 540.f;   // ~1.5m, ~2.9m with the double jump (container tops)
     JumpMaxCount = 2;   // double jump
     Movement->AirControl = 0.35f;
 

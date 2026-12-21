@@ -358,6 +358,11 @@ if STEPS & {"arena", "arena_art"}:
                 if mesh.get_material(slot) != mi:
                     mesh.set_material(slot, mi)
             eal.save_loaded_asset(mesh, only_if_is_dirty=True)
+            # complex-as-simple: props with open shapes (legs, posts, canopies) collide with their real triangles
+            bs = mesh.get_editor_property("body_setup")
+            if bs:
+                bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+                eal.save_loaded_asset(mesh)
             prop_mesh[key.lower()] = mesh
 
         missing_props = {b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")} - prop_mesh.keys()
@@ -375,13 +380,13 @@ if "arena" in STEPS:
     else:
         les.new_level(level_path)
 
-    def visual(label, mesh, loc, rot, scale, folder):
+    def visual(label, mesh, loc, rot, scale, folder, collide=False):
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, loc, rot)
         a.set_actor_label(label)
         a.set_actor_scale3d(scale)
         c = a.static_mesh_component
         c.set_static_mesh(mesh)
-        c.set_collision_profile_name("NoCollision")
+        c.set_collision_profile_name("BlockAll" if collide else "NoCollision")
         a.set_folder_path(folder)
         return a
 
@@ -408,6 +413,8 @@ if "arena" in STEPS:
         else:
             c.set_material(0, color_mi[b["color"]])
             covered = key == "-" or key in prop_mesh if key else b["color"] in surface_colors
+            if have_art and b.get("collide") == "mesh":   # the prop model collides instead (gen_arena.py)
+                c.set_collision_profile_name("NoCollision")
             if have_art and covered:    # drawn by the art above; the cube is only collision
                 c.set_visibility(False)
                 c.set_editor_property("cast_shadow", False)
@@ -423,7 +430,7 @@ if "arena" in STEPS:
             if py > px:
                 px, py, yaw = py, px, 90
             visual(b["name"] + "_Art", prop_mesh[key], unreal.Vector(mb["c"][0], mb["c"][1], mb["z"]),
-                   unreal.Rotator(0, 0, yaw), unreal.Vector(px / 100, py / 100, pz / 100), "Art/" + b.get("zone", "Misc"))
+                   unreal.Rotator(0, 0, yaw), unreal.Vector(px / 100, py / 100, pz / 100), "Art/" + b.get("zone", "Misc"), collide=b.get("collide") == "mesh")
 
     for p in L["player_starts"]:
         a = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(p["c"][0], p["c"][1], 100),

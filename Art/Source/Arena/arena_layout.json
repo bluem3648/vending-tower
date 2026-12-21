@@ -248,7 +248,8 @@
     60
    ],
    "color": "stone",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Fountain_Rim_1",
@@ -264,7 +265,8 @@
     60
    ],
    "color": "stone",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Fountain_Rim_2",
@@ -280,7 +282,8 @@
     60
    ],
    "color": "stone",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Fountain_Rim_3",
@@ -296,7 +299,8 @@
     60
    ],
    "color": "stone",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Fountain_Pillar",
@@ -324,7 +328,8 @@
      500,
      260
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Kiosk",
@@ -340,7 +345,8 @@
     280
    ],
    "color": "prop",
-   "mesh": "kiosk"
+   "mesh": "kiosk",
+   "collide": "mesh"
   },
   {
    "name": "Billboard_Plaza_A",
@@ -356,7 +362,8 @@
     300
    ],
    "color": "prop",
-   "mesh": "billboard"
+   "mesh": "billboard",
+   "collide": "mesh"
   },
   {
    "name": "Billboard_Plaza_B",
@@ -372,7 +379,8 @@
     300
    ],
    "color": "prop",
-   "mesh": "billboard"
+   "mesh": "billboard",
+   "collide": "mesh"
   },
   {
    "name": "Bench_0",
@@ -400,7 +408,8 @@
      60,
      85
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Bench_1",
@@ -428,7 +437,8 @@
      60,
      85
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Bench_2",
@@ -456,7 +466,8 @@
      60,
      85
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Market_Shop_1",
@@ -472,7 +483,10 @@
     450
    ],
    "color": "building",
-   "mesh": "shop"
+   "mesh": "shop",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Market_Shop_1_Awning",
@@ -487,7 +501,10 @@
     200,
     20
    ],
-   "color": "awning"
+   "color": "awning",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Market_Shop_2",
@@ -503,7 +520,10 @@
     500
    ],
    "color": "building",
-   "mesh": "shop"
+   "mesh": "shop",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Market_Shop_2_Awning",
@@ -518,7 +538,10 @@
     200,
     20
    ],
-   "color": "awning"
+   "color": "awning",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Market_Shop_3",
@@ -549,7 +572,10 @@
     200,
     20
    ],
-   "color": "awning"
+   "color": "awning",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Market_Shop_4",
@@ -565,7 +591,10 @@
     420
    ],
    "color": "building",
-   "mesh": "store"
+   "mesh": "store",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Market_Shop_4_Awning",
@@ -580,7 +609,10 @@
     200,
     20
    ],
-   "color": "awning"
+   "color": "awning",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Market_Terrace",
@@ -868,7 +900,8 @@
      180,
      235
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_0_Awning",
@@ -884,7 +917,8 @@
     15
    ],
    "color": "awning",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_1",
@@ -912,7 +946,8 @@
      180,
      235
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_1_Awning",
@@ -928,7 +963,8 @@
     15
    ],
    "color": "awning",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_2",
@@ -956,7 +992,8 @@
      180,
      235
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_2_Awning",
@@ -972,7 +1009,8 @@
     15
    ],
    "color": "awning",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_3",
@@ -1000,7 +1038,8 @@
      180,
      235
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_3_Awning",
@@ -1016,7 +1055,8 @@
     15
    ],
    "color": "awning",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_4",
@@ -1044,7 +1084,8 @@
      180,
      235
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Market_Stall_4_Awning",
@@ -1060,7 +1101,8 @@
     15
    ],
    "color": "awning",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Vending_Market_0",
@@ -1156,7 +1198,8 @@
     300
    ],
    "color": "truck",
-   "mesh": "truck"
+   "mesh": "truck",
+   "collide": "mesh"
   },
   {
    "name": "Constr_Scaffold_L1",
@@ -1521,7 +1564,8 @@
      180,
      180
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Constr_Pipes_0_Top",
@@ -1537,7 +1581,8 @@
     60
    ],
    "color": "pipe",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Constr_Pipes_1",
@@ -1565,7 +1610,8 @@
      180,
      180
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Constr_Pipes_1_Top",
@@ -1581,7 +1627,8 @@
     60
    ],
    "color": "pipe",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Constr_Pipes_2",
@@ -1609,7 +1656,8 @@
      180,
      180
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Constr_Pipes_2_Top",
@@ -1625,7 +1673,8 @@
     60
    ],
    "color": "pipe",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Constr_Sand_0",
@@ -1640,7 +1689,10 @@
     300,
     70
    ],
-   "color": "sand"
+   "color": "sand",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Constr_Sand_1",
@@ -1655,7 +1707,10 @@
     300,
     70
    ],
-   "color": "sand"
+   "color": "sand",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Constr_OpenContainer_Floor",
@@ -1671,7 +1726,10 @@
     10
    ],
    "color": "container_open",
-   "interior": true
+   "interior": true,
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Constr_OpenContainer_Roof",
@@ -1686,7 +1744,10 @@
     250,
     10
    ],
-   "color": "container_open"
+   "color": "container_open",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Constr_OpenContainer_Wall+x",
@@ -1777,7 +1838,8 @@
     280
    ],
    "color": "truck",
-   "mesh": "mixer"
+   "mesh": "mixer",
+   "collide": "mesh"
   },
   {
    "name": "Constr_Cabin_Floor",
@@ -1793,7 +1855,10 @@
     10
    ],
    "color": "building",
-   "interior": true
+   "interior": true,
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Constr_Cabin_Roof",
@@ -1808,7 +1873,10 @@
     300,
     10
    ],
-   "color": "building"
+   "color": "building",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Constr_Cabin_Wall+x",
@@ -1899,7 +1967,10 @@
     10
    ],
    "color": "container_open",
-   "interior": true
+   "interior": true,
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_00_Roof",
@@ -1914,7 +1985,10 @@
     600,
     10
    ],
-   "color": "container_open"
+   "color": "container_open",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_00_Wall+x",
@@ -2005,7 +2079,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_Container_02",
@@ -2021,7 +2098,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_Container_03",
@@ -2037,7 +2117,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_Container_04",
@@ -2053,7 +2136,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_05_Floor",
@@ -2069,7 +2155,10 @@
     10
    ],
    "color": "container_open",
-   "interior": true
+   "interior": true,
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_05_Roof",
@@ -2084,7 +2173,10 @@
     600,
     10
    ],
-   "color": "container_open"
+   "color": "container_open",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_05_Wall+x",
@@ -2175,7 +2267,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_07_Floor",
@@ -2191,7 +2286,10 @@
     10
    ],
    "color": "container_open",
-   "interior": true
+   "interior": true,
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_07_Roof",
@@ -2206,7 +2304,10 @@
     600,
     10
    ],
-   "color": "container_open"
+   "color": "container_open",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_OpenContainer_07_Wall+x",
@@ -2297,7 +2398,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_Container_09",
@@ -2313,7 +2417,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_Container_Stack",
@@ -2329,7 +2436,10 @@
     260
    ],
    "color": "container",
-   "mesh": "container"
+   "mesh": "container",
+   "tags": [
+    "Buildable"
+   ]
   },
   {
    "name": "Yard_Deck",
@@ -2498,7 +2608,8 @@
     100
    ],
    "color": "wood",
-   "mesh": "pallets"
+   "mesh": "pallets",
+   "collide": "mesh"
   },
   {
    "name": "Yard_Pallets_1",
@@ -2514,7 +2625,8 @@
     100
    ],
    "color": "wood",
-   "mesh": "pallets"
+   "mesh": "pallets",
+   "collide": "mesh"
   },
   {
    "name": "Yard_Pallets_2",
@@ -2530,7 +2642,8 @@
     100
    ],
    "color": "wood",
-   "mesh": "pallets"
+   "mesh": "pallets",
+   "collide": "mesh"
   },
   {
    "name": "Yard_Pallets_3",
@@ -2546,7 +2659,8 @@
     100
    ],
    "color": "wood",
-   "mesh": "pallets"
+   "mesh": "pallets",
+   "collide": "mesh"
   },
   {
    "name": "Yard_Pallets_4",
@@ -2562,7 +2676,8 @@
     100
    ],
    "color": "wood",
-   "mesh": "pallets"
+   "mesh": "pallets",
+   "collide": "mesh"
   },
   {
    "name": "Yard_Forklift_0",
@@ -2578,7 +2693,8 @@
     220
    ],
    "color": "truck",
-   "mesh": "forklift"
+   "mesh": "forklift",
+   "collide": "mesh"
   },
   {
    "name": "Yard_Forklift_1",
@@ -2594,7 +2710,8 @@
     220
    ],
    "color": "truck",
-   "mesh": "forklift"
+   "mesh": "forklift",
+   "collide": "mesh"
   },
   {
    "name": "Park_Hill_0",
@@ -2676,7 +2793,8 @@
      380,
      520
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Hill_Tree_Canopy",
@@ -2692,7 +2810,8 @@
     200
    ],
    "color": "leaves",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Hedge_0",
@@ -2840,7 +2959,8 @@
      320,
      520
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_0_Canopy",
@@ -2856,7 +2976,8 @@
     220
    ],
    "color": "leaves",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_1_Trunk",
@@ -2884,7 +3005,8 @@
      320,
      520
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_1_Canopy",
@@ -2900,7 +3022,8 @@
     220
    ],
    "color": "leaves",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_2_Trunk",
@@ -2928,7 +3051,8 @@
      320,
      520
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_2_Canopy",
@@ -2944,7 +3068,8 @@
     220
    ],
    "color": "leaves",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_3_Trunk",
@@ -2972,7 +3097,8 @@
      320,
      520
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_3_Canopy",
@@ -2988,7 +3114,8 @@
     220
    ],
    "color": "leaves",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_4_Trunk",
@@ -3016,7 +3143,8 @@
      320,
      520
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_4_Canopy",
@@ -3032,7 +3160,8 @@
     220
    ],
    "color": "leaves",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_5_Trunk",
@@ -3060,7 +3189,8 @@
      320,
      520
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Tree_5_Canopy",
@@ -3076,7 +3206,8 @@
     220
    ],
    "color": "leaves",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Gazebo_Post_0",
@@ -3092,7 +3223,8 @@
     260
    ],
    "color": "wood",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Gazebo_Post_1",
@@ -3108,7 +3240,8 @@
     260
    ],
    "color": "wood",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Gazebo_Post_2",
@@ -3124,7 +3257,8 @@
     260
    ],
    "color": "wood",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Gazebo_Post_3",
@@ -3140,7 +3274,8 @@
     260
    ],
    "color": "wood",
-   "mesh": "-"
+   "mesh": "-",
+   "collide": "mesh"
   },
   {
    "name": "Park_Gazebo_Roof",
@@ -3168,7 +3303,8 @@
      460,
      300
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Gazebo_Floor",
@@ -3214,7 +3350,8 @@
      60,
      85
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Park_Bench_1",
@@ -3242,7 +3379,8 @@
      60,
      85
     ]
-   }
+   },
+   "collide": "mesh"
   },
   {
    "name": "Vending_Park_0",
