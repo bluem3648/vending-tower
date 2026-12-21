@@ -47,6 +47,3 @@ Thumbs.db
 # Misc
 *.log
 *.tmp
-
-# Local planning document
-/docs/02-parallel-plan.md
