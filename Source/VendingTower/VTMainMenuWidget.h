@@ -35,6 +35,8 @@ protected:
 	UFUNCTION() void HandleFindClicked();
 	UFUNCTION() void HandleJoinClicked();
 	UFUNCTION() void HandleQuitClicked();
+	UFUNCTION() void HandleSettingsClicked();
+	void HandleSettingsClosed();
 	UFUNCTION() void HandleMatchesFound(const TArray<FVTMatchInfo>& Matches);
 	UFUNCTION() void HandleSessionFailed(const FString& Reason);
 
@@ -49,6 +51,13 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
 	TObjectPtr<UButton> QuitButton;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")
+	TObjectPtr<UButton> SettingsButton;
+
+	/** 설정 창 (ESC 메뉴의 설정 화면을 재사용) */
+	UPROPERTY(Transient)
+	TObjectPtr<class UVTPauseMenuWidget> SettingsMenu;
 
 	/** 찾은 방 목록 */
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "VT|UI")

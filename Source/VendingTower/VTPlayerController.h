@@ -9,6 +9,8 @@ class UInputAction;
 class UInputMappingContext;
 class UVTHUDWidget;
 class UVTResultWidget;
+class UVTPauseMenuWidget;
+class UInputModifierScalar;
 
 /**
  * 매치 중 플레이어 컨트롤러.
@@ -32,6 +34,26 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT|UI")
 	TObjectPtr<UVTResultWidget> ResultWidget;
+
+	/** ESC 메뉴 위젯 클래스. 비우면 C++ 기본 모양 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|UI")
+	TSubclassOf<UVTPauseMenuWidget> PauseMenuClass;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT|UI")
+	TObjectPtr<UVTPauseMenuWidget> PauseMenu;
+
+	/** ESC(또는 Tab) 로 여닫는다. 열려 있으면 캐릭터 입력은 막히고 마우스 커서가 보인다. 매치는 계속 진행 */
+	UFUNCTION(BlueprintCallable, Category = "VT|UI")
+	void TogglePauseMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "VT|UI")
+	void ClosePauseMenu();
+
+	UFUNCTION(BlueprintPure, Category = "VT|UI")
+	bool IsPauseMenuOpen() const { return PauseMenu != nullptr && bPauseMenuOpen; }
+
+	/** 설정에 저장된 마우스 감도를 마우스 시점 입력에 적용 */
+	void ApplyMouseSensitivity();
 
 	/**
 	 * 단계가 바뀌면 이 기기에서 한 번 (로컬 컨트롤러만). C++ 입력 전환 뒤 BP 연출을 추가할 수 있다.
@@ -98,6 +120,14 @@ protected:
 
     EVTMatchPhase GameplayPhase = EVTMatchPhase::WaitingForPlayers;
     void RefreshPhase();
+
+    virtual void SetupInputComponent() override;
+
+    /** 마우스 X/Y 매핑에 붙는 감도 배율 (코드로 만든 기본 매핑에만) */
+    UPROPERTY(Transient)
+    TObjectPtr<UInputModifierScalar> MouseLookScale;
+
+    bool bPauseMenuOpen = false;
 
 	virtual void BeginPlay() override;
 

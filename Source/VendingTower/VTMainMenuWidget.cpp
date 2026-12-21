@@ -19,85 +19,11 @@
 #include "Engine/GameInstance.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "VTWidgetUtils.h"
+#include "VTPauseMenuWidget.h"
 
 #define LOCTEXT_NAMESPACE "VTMainMenu"
 
-namespace
-{
-	// 말랑한 카툰 팔레트
-	const FLinearColor Navy = FLinearColor::FromSRGBColor(FColor(0x28, 0x34, 0x5C));
-	const FLinearColor Coral = FLinearColor::FromSRGBColor(FColor(0xFF, 0x6B, 0x5B));
-	const FLinearColor Sky = FLinearColor::FromSRGBColor(FColor(0x6A, 0xA9, 0xFF));
-	const FLinearColor Honey = FLinearColor::FromSRGBColor(FColor(0xFF, 0xB0, 0x20));
-	const FLinearColor Mint = FLinearColor::FromSRGBColor(FColor(0x6F, 0xCF, 0x97));
-	const FLinearColor Cream = FLinearColor::FromSRGBColor(FColor(0xFF, 0xE9, 0xA8));
-
-	UTextBlock* MakeCartoonText(UWidgetTree* Tree, const FName Name, const FText& Label, int32 Size, const FLinearColor& Color,
-		const FLinearColor& Outline, int32 OutlineSize)
-	{
-		UTextBlock* Text = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
-		Text->SetText(Label);
-		FSlateFontInfo Font = Text->GetFont();
-		Font.Size = Size;
-		Font.TypefaceFontName = TEXT("Bold");
-		Font.OutlineSettings.OutlineSize = OutlineSize;
-		Font.OutlineSettings.OutlineColor = Outline;
-		Text->SetFont(Font);
-		Text->SetColorAndOpacity(FSlateColor(Color));
-		Text->SetShadowOffset(FVector2D(0.f, OutlineSize > 0 ? 6.f : 0.f));
-		Text->SetShadowColorAndOpacity(FLinearColor(Navy.R, Navy.G, Navy.B, 0.35f));
-		Text->SetJustification(ETextJustify::Center);
-		return Text;
-	}
-
-	FSlateRoundedBoxBrush Pill(const FLinearColor& Fill, float Outline = 5.f)
-	{
-		return FSlateRoundedBoxBrush(Fill, 36.f, Navy, Outline);
-	}
-
-	/** 두꺼운 테두리 알약 버튼 + 아래쪽 그림자. Outer 를 화면에 넣고 Button 은 이벤트용 */
-	UWidget* MakePillButton(UWidgetTree* Tree, const FName Name, const FText& Label, const FLinearColor& Fill,
-		const FLinearColor& TextColor, int32 FontSize, float Height, float Angle, UButton*& OutButton)
-	{
-		USizeBox* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name.ToString() + TEXT("_Size")));
-		Size->SetHeightOverride(Height + 8.f);
-		UOverlay* Overlay = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *(Name.ToString() + TEXT("_Overlay")));
-		Size->SetContent(Overlay);
-
-		UBorder* Shadow = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(Name.ToString() + TEXT("_Shadow")));
-		Shadow->SetBrush(Pill(Navy, 0.f));
-		UOverlaySlot* ShadowSlot = Overlay->AddChildToOverlay(Shadow);
-		ShadowSlot->SetHorizontalAlignment(HAlign_Fill);
-		ShadowSlot->SetVerticalAlignment(VAlign_Fill);
-		ShadowSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
-
-		UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-		FButtonStyle Style;
-		Style.SetNormal(Pill(Fill));
-		Style.SetHovered(Pill(Fill * 1.08f + FLinearColor(0.04f, 0.04f, 0.04f, 0.f)));
-		Style.SetPressed(Pill(Fill * 0.9f));
-		Style.SetDisabled(Pill(FLinearColor(0.75f, 0.75f, 0.78f)));
-		Style.SetNormalPadding(FMargin(0.f));
-		Style.SetPressedPadding(FMargin(0.f, 4.f, 0.f, 0.f));
-		Button->SetStyle(Style);
-		Button->SetContent(MakeCartoonText(Tree, *(Name.ToString() + TEXT("_Label")), Label, FontSize, TextColor, Navy, 0));
-		UOverlaySlot* ButtonSlot = Overlay->AddChildToOverlay(Button);
-		ButtonSlot->SetHorizontalAlignment(HAlign_Fill);
-		ButtonSlot->SetVerticalAlignment(VAlign_Fill);
-		ButtonSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
-
-		Size->SetRenderTransformAngle(Angle);
-		OutButton = Button;
-		return Size;
-	}
-
-	void AddRow(UVerticalBox* Box, UWidget* Widget, float Top = 16.f, EHorizontalAlignment Align = HAlign_Fill)
-	{
-		UVerticalBoxSlot* Slot = Box->AddChildToVerticalBox(Widget);
-		Slot->SetHorizontalAlignment(Align);
-		Slot->SetPadding(FMargin(0.f, Top, 0.f, 0.f));
-	}
-}
+using namespace VTCartoon;
 
 bool UVTMainMenuWidget::Initialize()
 {
@@ -179,12 +105,20 @@ void UVTMainMenuWidget::BuildDefaultLayout()
 		MakePillButton(WidgetTree, TEXT("JoinButton"), LOCTEXT("Join", "참가"), Mint, Navy, 26, 58.f, -1.f, Tmp));
 	JoinButton = Tmp;
 	JoinSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	UHorizontalBoxSlot* QuitSlot = Bottom->AddChildToHorizontalBox(
+	AddRow(Buttons, Bottom, 18.f);
+
+	// 설정 / 게임 종료
+	UHorizontalBox* Extras = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ExtraRow"));
+	UHorizontalBoxSlot* SettingsSlot = Extras->AddChildToHorizontalBox(
+		MakePillButton(WidgetTree, TEXT("SettingsButton"), LOCTEXT("Settings", "설정"), Sky, FLinearColor::White, 20, 50.f, -1.f, Tmp));
+	SettingsButton = Tmp;
+	SettingsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UHorizontalBoxSlot* QuitSlot = Extras->AddChildToHorizontalBox(
 		MakePillButton(WidgetTree, TEXT("QuitButton"), LOCTEXT("Quit", "게임 종료"), Cream, Navy, 20, 50.f, 1.f, Tmp));
 	QuitButton = Tmp;
-	QuitSlot->SetPadding(FMargin(14.f, 4.f, 0.f, 0.f));
-	QuitSlot->SetVerticalAlignment(VAlign_Center);
-	AddRow(Buttons, Bottom, 18.f);
+	QuitSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	QuitSlot->SetPadding(FMargin(14.f, 0.f, 0.f, 0.f));
+	AddRow(Buttons, Extras, 14.f);
 
 	// ---- 오른쪽 아래: 상태 알약
 	UBorder* StatusPill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatusPill"));
@@ -229,6 +163,8 @@ void UVTMainMenuWidget::NativeConstruct()
 	if (FindButton)   FindButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleFindClicked);
 	if (JoinButton)   JoinButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleJoinClicked);
 	if (QuitButton)   QuitButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuitClicked);
+	if (SettingsButton) SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSettingsClicked);
+	VTUserSettings::ApplyAudio(this);
 	if (JoinButton)   JoinButton->SetIsEnabled(false);
 
 	if (UVTSessionSubsystem* Sessions = GetSessions())
@@ -307,6 +243,27 @@ void UVTMainMenuWidget::HandleJoinClicked()
 void UVTMainMenuWidget::HandleQuitClicked()
 {
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void UVTMainMenuWidget::HandleSettingsClicked()
+{
+	if (!SettingsMenu)
+	{
+		SettingsMenu = CreateWidget<UVTPauseMenuWidget>(GetOwningPlayer(), UVTPauseMenuWidget::StaticClass());
+		if (!SettingsMenu)
+		{
+			return;
+		}
+		SettingsMenu->OnClosed.AddUObject(this, &ThisClass::HandleSettingsClosed);
+	}
+	SettingsMenu->SetSettingsOnly(true);
+	SettingsMenu->AddToViewport(20);
+	SettingsMenu->SetKeyboardFocus();
+}
+
+void UVTMainMenuWidget::HandleSettingsClosed()
+{
+	SetKeyboardFocus();
 }
 
 void UVTMainMenuWidget::HandleMatchesFound(const TArray<FVTMatchInfo>& Matches)
