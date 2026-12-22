@@ -21,6 +21,7 @@
 #include "VTPlayerController.h"
 #include "VTPlayerState.h"
 #include "VTSessionSubsystem.h"
+#include "VTTutorial.h"
 #include "VTTowerAnchorProvider.h"
 #include "VendingTower.h"
 
@@ -91,6 +92,14 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	if (UGameplayStatics::HasOption(Options, TEXT("AutoStart")))
 	{
 		bAutoStartWhenFull = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("AutoStart"))) != 0;
+	}
+	bTutorial = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Tutorial"))) != 0;
+	if (bTutorial)
+	{
+		PlayersToStart = 1;
+		BotCount = 0;
+		bAutoStartWhenFull = true;
+		ExploreDuration = StackDuration = FightDuration = AVTGameState::NoTimeLimit;
 	}
 }
 
@@ -222,7 +231,7 @@ void AVTGameMode::PostLogin(APlayerController* NewPlayer)
 	if (bAutoStartWhenFull && !bMatchStarted && Count >= PlayersToStart)
 	{
 		bMatchStarted = true;
-		GetWorldTimerManager().SetTimer(PhaseTimer, this, &AVTGameMode::StartMatchInternal, 1.0f, false);
+		GetWorldTimerManager().SetTimer(PhaseTimer, this, &AVTGameMode::StartMatchInternal, bTutorial ? 0.1f : 1.0f, false);
 	}
 }
 
@@ -341,6 +350,10 @@ void AVTGameMode::StartMatchInternal()
 {
 	NotifySessionInProgress(true);
 	StartExplore();
+	if (bTutorial && !AVTTutorial::Get(GetWorld()))
+	{
+		GetWorld()->SpawnActor<AVTTutorial>();
+	}
 }
 
 // ---------------------------------------------------------------- 단계
@@ -548,6 +561,11 @@ void AVTGameMode::StartFight()
 	if (Players.Num() == 1 && PlayersToStart == 1)
 	{
 		SpawnPracticeTargets();
+		if (bTutorial && PracticeStack.IsValid())
+		{
+			PracticeStack->Destroy();   // 부술 탑은 마지막에 따로 나온다
+			PracticeStack.Reset();
+		}
 	}
 	if (Players.Num() > 1)
 	{
@@ -599,6 +617,33 @@ void AVTGameMode::SpawnPracticeTargets()
 		return;
 	}
 	UE_LOG(LogVendingTower, Warning, TEXT("[Match] Could not place practice targets around the fountain"));
+}
+
+AVTTower* AVTGameMode::SpawnTutorialTower()
+{
+	const AVTPlayerState* PS = GetMatchPlayers().IsEmpty() ? nullptr : GetMatchPlayers()[0]->GetPlayerState<AVTPlayerState>();
+	const FVector Mine = PS ? PS->TowerAnchor : FVector::ZeroVector;
+	FVector Best(560.0, 0.0, 0.0);
+	double BestDistance = -1.0;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		// 시작 자리는 늘 비어 있고 걸어갈 수 있다
+		const double Distance = FVector::Dist2D(It->GetActorLocation(), Mine);
+		if (Distance > BestDistance)
+		{
+			BestDistance = Distance;
+			Best = ProjectToGround(It->GetActorLocation(), nullptr);
+		}
+	}
+	AVTTower* Stack = TowerClass && TowerClass->IsChildOf(AVTTower::StaticClass())
+		? GetWorld()->SpawnActor<AVTTower>(TowerClass, Best, FRotator::ZeroRotator) : nullptr;
+	if (Stack && !Stack->BuildPracticeStack(3))
+	{
+		Stack->Destroy();
+		return nullptr;
+	}
+	PracticeStack = Stack;
+	return Stack;
 }
 
 void AVTGameMode::StartResult()

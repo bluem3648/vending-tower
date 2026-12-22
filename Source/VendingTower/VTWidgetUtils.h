@@ -6,6 +6,7 @@
 #include "Layout/Margin.h"
 #include "Types/SlateEnums.h"
 
+struct FKey;
 class UBorder;
 class UButton;
 class UEditableTextBox;
@@ -25,6 +26,9 @@ namespace VTWidgetUtils
 	/** NanumSquare 패밀리로 FSlateFontInfo 생성 (Typeface: Light / Regular / Bold / ExtraBold) */
 	VENDINGTOWER_API FSlateFontInfo MakeFont(int32 Size, FName Typeface = TEXT("Regular"),
 		int32 OutlineSize = 0, const FLinearColor& OutlineColor = FLinearColor::Transparent);
+
+	/** 안내에 쓰는 키 이름: 좌클릭, SPACE, 게임패드 A 등 */
+	VENDINGTOWER_API FText GetKeyName(const FKey& Key);
 
 	/** 기본 레이아웃용 글자 위젯 하나 (NanumSquare 적용) */
 	VENDINGTOWER_API UTextBlock* MakeText(UWidgetTree* Tree, const FName Name, const FText& Text, int32 Size,

@@ -29,8 +29,10 @@
 #include "TimerManager.h"
 #include "VTAudio.h"
 #include "VTGameState.h"
+#include "VTPlayerController.h"
 #include "VTPlayerState.h"
 #include "VTTowerInfo.h"
+#include "VTTutorial.h"
 #include "VTWidgetUtils.h"
 
 #define LOCTEXT_NAMESPACE "VTHUD"
@@ -711,11 +713,21 @@ void UVTHUDWidget::TickFighter(float DeltaSeconds)
 
 FText UVTHUDWidget::GetControlsHint(EVTMatchPhase Phase) const
 {
+	if (const AVTPlayerController* PC = Cast<AVTPlayerController>(GetOwningPlayer()); PC && PC->IsUsingGamepad())
+	{
+		switch (Phase)
+		{
+		case EVTMatchPhase::Explore: return LOCTEXT("PadExplore", "왼쪽 스틱 이동  ·  A 점프  ·  B 돌진  ·  LB 갈고리  ·  RT 자리 확정");
+		case EVTMatchPhase::Stack:   return LOCTEXT("PadStack", "A / RT  떨어뜨리기  ·  START 메뉴");
+		case EVTMatchPhase::Fight:   return LOCTEXT("PadFight", "왼쪽 스틱 이동  ·  A 점프  ·  RT 콤보  ·  LT 가드  ·  B 돌진  ·  RB 던지기  ·  LB 갈고리");
+		default:                     return FText::GetEmpty();
+		}
+	}
 	switch (Phase)
 	{
 	case EVTMatchPhase::Explore: return LOCTEXT("HintExplore", "WASD 이동  ·  Space 점프  ·  Shift 돌진  ·  Q 갈고리  ·  클릭 자리 확정");
 	case EVTMatchPhase::Stack:   return LOCTEXT("HintStack", "좌클릭 / Space  떨어뜨리기  ·  ESC 메뉴");
-	case EVTMatchPhase::Fight:   return LOCTEXT("HintFight", "WASD 이동  ·  좌클릭 콤보  ·  우클릭 가드  ·  ESC 메뉴");
+	case EVTMatchPhase::Fight:   return LOCTEXT("HintFight", "WASD 이동  ·  Space 점프  ·  좌클릭 콤보  ·  우클릭 가드  ·  Shift 돌진  ·  E 던지기  ·  Q 갈고리");
 	default:                     return FText::GetEmpty();
 	}
 }
@@ -754,7 +766,7 @@ void UVTHUDWidget::Refresh()
 		LastCountdownPhase = Phase;
 		LastCountdownSecond = -1;
 	}
-	if (GS && bTimed)
+	if (GS && bTimed && GS->GetRemainingTime() < AVTGameState::NoTimeLimit * 0.5f)
 	{
 		const int32 Secs = FMath::CeilToInt(GS->GetRemainingTime());
 		if (TimeText)
@@ -762,7 +774,7 @@ void UVTHUDWidget::Refresh()
 			TimeText->SetVisibility(ESlateVisibility::HitTestInvisible);
 			TimeText->SetText(Secs >= 60
 				? FText::FromString(FString::Printf(TEXT("%d:%02d"), Secs / 60, Secs % 60))
-				: FText::FromString(FString::Printf(TEXT("%d초"), Secs)));
+				: FText::Format(LOCTEXT("Seconds", "{0}초"), Secs));
 			TimeText->SetColorAndOpacity(FSlateColor(Secs <= 5 && Phase != EVTMatchPhase::Result ? CoralDark : Navy));
 		}
 		const int32 Threshold = (Phase == EVTMatchPhase::Fight) ? 10 : ((Phase == EVTMatchPhase::Explore || Phase == EVTMatchPhase::Stack) ? 3 : 0);
@@ -784,6 +796,14 @@ void UVTHUDWidget::Refresh()
 		const FText Hint = GetControlsHint(Phase);
 		HintCard->SetVisibility(Hint.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		HintText->SetText(Hint);
+	}
+	if (const AVTPlayerController* Player = Cast<AVTPlayerController>(GetOwningPlayer()))
+	{
+		const TCHAR* PadNames[3] = { TEXT("B"), TEXT("RB"), TEXT("LB") };
+		for (int32 Index = 0; Index < SkillKeyTexts.Num(); ++Index)
+		{
+			if (SkillKeyTexts[Index]) SkillKeyTexts[Index]->SetText(FText::FromString(Player->IsUsingGamepad() ? PadNames[Index] : FighterSkillKeyNames[Index]));
+		}
 	}
 
 	const APlayerController* PC = GetOwningPlayer();
@@ -844,7 +864,7 @@ void UVTHUDWidget::HandlePhaseChanged(EVTMatchPhase NewPhase)
 	Refresh();
 
 	const FText Banner = GetPhaseBanner(NewPhase);
-	if (!BannerText || Banner.IsEmpty())
+	if (!BannerText || Banner.IsEmpty() || AVTTutorial::Get(GetWorld()))
 	{
 		HideBanner();
 		return;

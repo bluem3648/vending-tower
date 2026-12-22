@@ -156,6 +156,8 @@ void AVTHUD::DrawEmoteSlots(int32 Playing)
     const float Size = 52.f, Gap = 10.f, Margin = 28.f, B = 3.f;
     const FLinearColor TagPaper = FLinearColor::FromSRGBColor(FColor(0xFF, 0xF6, 0xE0));
     UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+    const AVTPlayerController* PC = Cast<AVTPlayerController>(PlayerOwner);
+    const bool bPad = PC && PC->IsUsingGamepad();
     for (int32 i = 0; i < 4; ++i)
     {
         const bool bOn = Playing == i + 1;
@@ -175,6 +177,19 @@ void AVTHUD::DrawEmoteSlots(int32 Playing)
         const float TagX = X + (Size - TagW) * 0.5f, TagY = Y + Size + B + 4.f;
         DrawRect(HudInk, TagX - 2.f, TagY - 2.f, TagW + 4.f, TagH + 4.f);
         DrawRect(bOn ? HudBarItem : TagPaper, TagX, TagY, TagW, TagH);
+        if (bPad)
+        {
+            // gamepad: a small d-pad with the arm to press in ink (up, right, down, left)
+            const FVector2D Arms[4] = { { 0.0, -1.0 }, { 1.0, 0.0 }, { 0.0, 1.0 }, { -1.0, 0.0 } };
+            const float Arm = 5.f, PX = TagX + TagW * 0.5f, PY = TagY + TagH * 0.5f;
+            const FLinearColor Dim = FLinearColor::FromSRGBColor(FColor(0xB9, 0xB4, 0xA6));
+            DrawRect(Dim, PX - Arm * 0.5f, PY - Arm * 0.5f, Arm, Arm);
+            for (int32 Side = 0; Side < 4; ++Side)
+            {
+                DrawRect(Side == i ? HudInk : Dim, PX + Arms[Side].X * Arm - Arm * 0.5f, PY + Arms[Side].Y * Arm - Arm * 0.5f, Arm, Arm);
+            }
+            continue;
+        }
         DrawText(Key, HudInk, TagX + (TagW - KW) * 0.5f, TagY + (TagH - KH) * 0.5f, Font);
     }
 }

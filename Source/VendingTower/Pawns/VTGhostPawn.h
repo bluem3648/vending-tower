@@ -35,6 +35,9 @@ public:
     /** The way to look at a tower standing here while stacking: straight at the longest line of the plate
         that is not inside a wall, from the open side. Without walls, the way the explorer looked at it. */
     float FindStackYaw(const FVector& Anchor) const;
+    /** The plate is green right now / a spot has been picked (tutorial). */
+    bool IsSpotReady() const { return bPreviewBuildable; }
+    bool HasConfirmedSpot() const { return ConfirmedAnchor.IsSet(); }
 
 protected:
     virtual void BeginPlay() override;

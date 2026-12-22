@@ -19,7 +19,7 @@ public:
 	SLATE_BEGIN_ARGS(SVTLoadingScreen)
 		: _bForMoviePlayer(false)
 		, _InitialTitle(FText::FromString(TEXT("Vending Tower")))
-		, _InitialStatus(FText::FromString(TEXT("불러오는 중...")))
+		, _InitialStatus(NSLOCTEXT("VTLoading", "LoadingDefault", "불러오는 중..."))
 		, _InitialTip(FText::GetEmpty())
 	{}
 		SLATE_ARGUMENT(bool, bForMoviePlayer)

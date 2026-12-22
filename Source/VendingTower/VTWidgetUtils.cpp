@@ -15,6 +15,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/Font.h"
 #include "HAL/FileManager.h"
+#include "InputCoreTypes.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
@@ -41,6 +42,26 @@ namespace
 		return FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("VendingTower/UI/Fonts") / FileName);
 	}
 }
+
+#define LOCTEXT_NAMESPACE "VTKeys"
+
+FText VTWidgetUtils::GetKeyName(const FKey& Key)
+{
+	if (Key == EKeys::LeftMouseButton) return LOCTEXT("LeftClick", "좌클릭");
+	if (Key == EKeys::RightMouseButton) return LOCTEXT("RightClick", "우클릭");
+	if (Key == EKeys::Gamepad_LeftX || Key == EKeys::Gamepad_LeftY || Key == EKeys::Gamepad_Left2D) return LOCTEXT("LeftStick", "왼쪽 스틱");
+	if (Key == EKeys::Gamepad_RightX || Key == EKeys::Gamepad_RightY || Key == EKeys::Gamepad_Right2D) return LOCTEXT("RightStick", "오른쪽 스틱");
+	static const TMap<FKey, const TCHAR*> Names = {
+		{ EKeys::SpaceBar, TEXT("SPACE") }, { EKeys::LeftShift, TEXT("SHIFT") }, { EKeys::Escape, TEXT("ESC") },
+		{ EKeys::Gamepad_FaceButton_Bottom, TEXT("A") }, { EKeys::Gamepad_FaceButton_Right, TEXT("B") },
+		{ EKeys::Gamepad_FaceButton_Left, TEXT("X") }, { EKeys::Gamepad_FaceButton_Top, TEXT("Y") },
+		{ EKeys::Gamepad_LeftShoulder, TEXT("LB") }, { EKeys::Gamepad_RightShoulder, TEXT("RB") },
+		{ EKeys::Gamepad_LeftTrigger, TEXT("LT") }, { EKeys::Gamepad_RightTrigger, TEXT("RT") } };
+	const TCHAR* const* Found = Names.Find(Key);
+	return Found ? FText::AsCultureInvariant(*Found) : Key.GetDisplayName(false);
+}
+
+#undef LOCTEXT_NAMESPACE
 
 namespace VTWidgetUtils
 {
@@ -331,6 +352,7 @@ namespace VTCartoon
 		const FString P = Prefix.ToString();
 
 		Shell.Root = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *(P + TEXT("_Root")));
+		Shell.Root->SetAllNavigationRules(EUINavigationRule::Stop, NAME_None);   // 게임패드 선택이 창 밖으로 나가지 않게
 
 		// 반투명 네이비 딤
 		UBorder* Dim = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_Dim")));

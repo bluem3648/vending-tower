@@ -141,6 +141,8 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 	// 주요 컨트롤 존재 및 메인 메뉴에서 인라인 MatchList 제거 확인
 	TestNotNull(TEXT("Pause impact shake setting"), Pause->WidgetTree->FindWidget(TEXT("ImpactShakeButton")));
 	TestNotNull(TEXT("MainMenu CreateButton"), MainMenu->WidgetTree->FindWidget(TEXT("CreateButton")));
+	TestNotNull(TEXT("MainMenu CreditsButton"), MainMenu->WidgetTree->FindWidget(TEXT("CreditsButton")));
+	TestNotNull(TEXT("Settings language button"), Pause->WidgetTree->FindWidget(TEXT("LanguageButton")));
 	TestNotNull(TEXT("MainMenu FindButton"), MainMenu->WidgetTree->FindWidget(TEXT("FindButton")));
 	TestNull(TEXT("MainMenu no inline MatchList"), MainMenu->WidgetTree->FindWidget(TEXT("MatchList")));
 	TestNull(TEXT("MainMenu no inline JoinButton"), MainMenu->WidgetTree->FindWidget(TEXT("JoinButton")));

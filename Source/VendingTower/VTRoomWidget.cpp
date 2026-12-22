@@ -292,7 +292,7 @@ void UVTRoomWidget::UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const AVTPlayerS
 		if (SlotWidgets.SubText)
 		{
 			const FString Dots = FString::ChrN((DotPhase % 3) + 1, TEXT('.'));
-			SlotWidgets.SubText->SetText(FText::FromString(FString::Printf(TEXT("상대를 기다리는 중%s"), *Dots)));
+			SlotWidgets.SubText->SetText(FText::Format(LOCTEXT("WaitingDots", "상대를 기다리는 중{0}"), FText::FromString(Dots)));
 		}
 		if (SlotWidgets.StatusBadge)
 		{
@@ -317,7 +317,7 @@ void UVTRoomWidget::UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const AVTPlayerS
 	}
 	if (SlotWidgets.NameText)
 	{
-		const FString DisplayName = PS->GetPlayerName().IsEmpty() ? TEXT("플레이어") : PS->GetPlayerName();
+		const FString DisplayName = PS->GetPlayerName().IsEmpty() ? NSLOCTEXT("VTSession", "Player", "플레이어").ToString() : PS->GetPlayerName();
 		SlotWidgets.NameText->SetText(FText::FromString(DisplayName));
 		SlotWidgets.NameText->SetColorAndOpacity(FSlateColor(Navy));
 	}
@@ -380,7 +380,7 @@ void UVTRoomWidget::RefreshRoom()
 	}
 	if (RoomTitleText)
 	{
-		const FString Title = (GS && !GS->RoomName.IsEmpty()) ? GS->RoomName : TEXT("자판기 타워 대결");
+		const FString Title = (GS && !GS->RoomName.IsEmpty()) ? GS->RoomName : NSLOCTEXT("VTSession", "DefaultRoom", "자판기 타워 대결").ToString();
 		RoomTitleText->SetText(FText::FromString(Title));
 	}
 	if (ModeBadgeText)
@@ -458,7 +458,7 @@ void UVTRoomWidget::RefreshRoom()
 
 	if (CountBadgeText)
 	{
-		CountBadgeText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d명"), TotalPlayers, MaxPlayers)));
+		CountBadgeText->SetText(FText::Format(LOCTEXT("PlayerCount", "{0} / {1}명"), TotalPlayers, MaxPlayers));
 	}
 	if (LastPlayerCount >= 0 && TotalPlayers > LastPlayerCount)
 	{

@@ -273,7 +273,7 @@ void UVTCreateRoomWidget::PrepareForOpen()
 
 	if (RoomNameInput)
 	{
-		const FString DefaultName = GetSessions() ? GetSessions()->GetDefaultRoomName() : TEXT("자판기 타워 대결");
+		const FString DefaultName = GetSessions() ? GetSessions()->GetDefaultRoomName() : NSLOCTEXT("VTSession", "DefaultRoom", "자판기 타워 대결").ToString();
 		RoomNameInput->SetText(FText::FromString(DefaultName));
 		HandleRoomNameChanged(FText::FromString(DefaultName));
 		RoomNameInput->SetKeyboardFocus();

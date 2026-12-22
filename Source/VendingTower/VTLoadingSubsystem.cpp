@@ -50,16 +50,20 @@ namespace
 		}
 	}
 
-	const TCHAR* GameplayTips[] = {
-		TEXT("팁: 캔을 정중앙에 정확히 놓으면 내구도가 1.5배가 됩니다"),
-		TEXT("팁: 우클릭 가드를 유지하면 피격 넉백이 크게 줄어듭니다"),
-		TEXT("팁: 탐색 단계에서는 상대 고스트가 서로 보이지 않습니다"),
-		TEXT("팁: 경기가 끝나면 같은 방으로 바로 돌아가 재대결할 수 있습니다"),
-		TEXT("팁: 좌클릭을 연타하면 4단계 콤보 공격이 나갑니다"),
-		TEXT("팁: 방 만들기에서 '혼자'를 고르면 AI와 대전하거나 연습할 수 있어요"),
-		TEXT("팁: 물건을 하나도 못 쌓으면 싸움이 시작될 때 바로 탈락해요"),
-		TEXT("팁: 지하철역에서 안내음이 울리면 곧 열차가 지나가요. 선로에서 얼른 나오세요"),
-	};
+	const TArray<FText>& GetGameplayTips()
+	{
+		static const TArray<FText> Tips = {
+			LOCTEXT("Tip1", "팁: 캔을 정중앙에 정확히 놓으면 내구도가 1.5배가 됩니다"),
+			LOCTEXT("Tip2", "팁: 우클릭 가드를 유지하면 피격 넉백이 크게 줄어듭니다"),
+			LOCTEXT("Tip3", "팁: 탐색 단계에서는 상대 고스트가 서로 보이지 않습니다"),
+			LOCTEXT("Tip4", "팁: 경기가 끝나면 같은 방으로 바로 돌아가 재대결할 수 있습니다"),
+			LOCTEXT("Tip5", "팁: 좌클릭을 연타하면 4단계 콤보 공격이 나갑니다"),
+			LOCTEXT("Tip6", "팁: 방 만들기에서 '혼자'를 고르면 AI와 대전하거나 연습할 수 있어요"),
+			LOCTEXT("Tip7", "팁: 물건을 하나도 못 쌓으면 싸움이 시작될 때 바로 탈락해요"),
+			LOCTEXT("Tip8", "팁: 지하철역에서 안내음이 울리면 곧 열차가 지나가요. 선로에서 얼른 나오세요"),
+		};
+		return Tips;
+	}
 }
 
 TArray<FSoftObjectPath> UVTLoadingSubsystem::GetManifestForMap(const FString& MapName)
@@ -254,8 +258,8 @@ void UVTLoadingSubsystem::Deinitialize()
 
 FText UVTLoadingSubsystem::PickRandomTip() const
 {
-	const int32 Idx = FMath::RandRange(0, UE_ARRAY_COUNT(GameplayTips) - 1);
-	return FText::FromString(GameplayTips[Idx]);
+	const int32 Idx = FMath::RandRange(0, GetGameplayTips().Num() - 1);
+	return GetGameplayTips()[Idx];
 }
 
 FText UVTLoadingSubsystem::DefaultStatusForMap(const FString& MapName)

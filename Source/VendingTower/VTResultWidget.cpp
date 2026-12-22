@@ -281,7 +281,7 @@ void UVTResultWidget::ShowResult()
 		}
 		if (RC.NameText)
 		{
-			const FString DisplayName = PS->GetPlayerName().IsEmpty() ? TEXT("플레이어") : PS->GetPlayerName();
+			const FString DisplayName = PS->GetPlayerName().IsEmpty() ? NSLOCTEXT("VTSession", "Player", "플레이어").ToString() : PS->GetPlayerName();
 			RC.NameText->SetText(FText::FromString(DisplayName));
 			RC.NameText->SetColorAndOpacity(FSlateColor(Navy));
 		}

@@ -76,6 +76,10 @@ public:
     void StopForResult();
     void MakePracticeDummy();
     bool IsPracticeDummy() const { return bPracticeDummy; }
+    /** Tutorial: the practice dummy swings at Target, and a moment later the punch lands. True if it was blocked. No damage. */
+    void StartPracticePunch(AVTVendingCharacter* Target);
+    bool LandPracticePunch(AVTVendingCharacter* Target);
+    bool IsHookPulling() const { return bHookPulling; }
     /** Picking a tower spot (AVTGhostPawn): moves like in the fight, but cannot hit anyone, and only its owner may see or hear it. */
     virtual bool IsExplorer() const { return false; }
     /** Whether this machine shows and plays this character's effects. */
@@ -226,6 +230,7 @@ private:
     friend class AVTThrownItem;
     friend class AVTGrappleHook;
     friend class AVTBotController;
+    friend class AVTTutorial;
     friend class FVTBotMoveTest;
 
     bool IsInResultPhase() const;

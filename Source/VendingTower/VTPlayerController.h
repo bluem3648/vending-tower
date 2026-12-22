@@ -13,6 +13,7 @@ class UVTResultWidget;
 class UVTRoomWidget;
 class UVTPauseMenuWidget;
 class UInputModifierScalar;
+class UVTTutorialWidget;
 
 /**
  * 매치 중 플레이어 컨트롤러.
@@ -81,6 +82,19 @@ public:
 
 	/** 로딩 오버레이 해제·폰 빙의 직후 게임플레이 입력 모드와 뷰포트 포커스를 복구 */
 	void RestoreGameplayInputMode();
+
+	/** 튜토리얼이 멈췄을 때: 이 조작만 받는다. 비우면 원래대로 */
+	void SetOnlyActions(const TArray<UInputAction*>& Actions);
+	/** 이 조작들의 키 이름. 마지막으로 쓴 장치(키보드·마우스 또는 게임패드)에 맞춘다 */
+	TArray<FText> GetKeyNames(const TArray<UInputAction*>& Actions) const;
+	/** 이 조작의 첫 번째 키 (이동은 앞으로 가는 키) */
+	FKey FindKey(const UInputAction* Action, bool bGamepad) const;
+	bool IsUsingGamepad() const { return bUsingGamepad; }
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+	/** 튜토리얼이 끝나고 고르는 창에 마우스와 키보드를 넘긴다 */
+	void ShowTutorialMenu();
+	UPROPERTY(Transient)
+	TObjectPtr<UVTTutorialWidget> TutorialWidget;
 
 	/**
 	 * 단계가 바뀌면 이 기기에서 한 번 (로컬 컨트롤러만). C++ 입력 전환 뒤 BP 연출을 추가할 수 있다.
@@ -168,7 +182,7 @@ protected:
 	TMap<EVTMatchPhase, TObjectPtr<UInputMappingContext>> PhaseMappings;
 
 	EVTMatchPhase GameplayPhase = EVTMatchPhase::WaitingForPlayers;
-	void RefreshPhase();
+	void RefreshPhase(bool bKeepHeldKeys = false);
 	void UpdateInputMode();
 
 	virtual void SetupInputComponent() override;
@@ -178,6 +192,11 @@ protected:
 	TObjectPtr<UInputModifierScalar> MouseLookScale;
 
 	bool bPauseMenuOpen = false;
+	bool bTutorialMenu = false;
+	bool bUsingGamepad = false;
+	TArray<TWeakObjectPtr<UInputAction>> OnlyActions;
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> OnlyMapping;
 
 	virtual void BeginPlay() override;
 

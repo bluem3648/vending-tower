@@ -422,6 +422,26 @@ void AVTVendingCharacter::OnRep_IsGuarding()
     }
 }
 
+void AVTVendingCharacter::StartPracticePunch(AVTVendingCharacter* Target)
+{
+    if (!HasAuthority() || !bPracticeDummy || !IsValid(Target)) return;
+    SetActorRotation(FRotator(0.0, (Target->GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0.0));
+    MulticastPlayAttack(EVTAttackType::Punch, 0);
+}
+
+bool AVTVendingCharacter::LandPracticePunch(AVTVendingCharacter* Target)
+{
+    if (!HasAuthority() || !bPracticeDummy || !IsValid(Target)) return false;
+    const FVector Impact = Target->GetActorLocation() - GetActorForwardVector() * 45.f + FVector::UpVector * 25.f;
+    const bool bBlocked = Target->bIsGuarding;
+    if (bBlocked) Target->MulticastGuardBlock(Impact, this);
+    else Target->MulticastHitReact(Impact, this, VTImpact::Select(false, 0));
+    const float Stop = bBlocked ? GuardHitStopDuration : HitStopDuration;
+    Target->MulticastHitStop(Stop);
+    MulticastHitStop(Stop);
+    return bBlocked;
+}
+
 void AVTVendingCharacter::MakePracticeDummy()
 {
     if (!HasAuthority() || GetController()) return;

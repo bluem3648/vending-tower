@@ -19,10 +19,13 @@
 #include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Internationalization/Internationalization.h"
+#include "Internationalization/TextLocalizationManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "VTAudio.h"
 #include "VTPlayerController.h"
 #include "VTSessionSubsystem.h"
+#include "VTTutorial.h"
 #include "VTWidgetUtils.h"
 
 #define LOCTEXT_NAMESPACE "VTPauseMenu"
@@ -58,8 +61,43 @@ namespace
 float VTUserSettings::GetMouseSensitivity() { return FMath::Clamp(ReadFloat(TEXT("MouseSensitivity"), 1.f), 0.2f, 3.f); }
 void VTUserSettings::SetMouseSensitivity(float Value) { WriteFloat(TEXT("MouseSensitivity"), FMath::Clamp(Value, 0.2f, 3.f)); }
 int32 VTUserSettings::GetImpactShake() { return FMath::Clamp(FMath::RoundToInt(ReadFloat(TEXT("ImpactShake"), 2.f)), 0, 2); }
+bool VTUserSettings::WasTutorialAsked() { return ReadFloat(TEXT("TutorialAsked"), 0.f) > 0.f; }
+void VTUserSettings::SetTutorialAsked() { if (!WasTutorialAsked()) WriteFloat(TEXT("TutorialAsked"), 1.f); }
 float VTUserSettings::GetMasterVolume() { return FMath::Clamp(ReadFloat(TEXT("MasterVolume"), 1.f), 0.f, 1.f); }
 void VTUserSettings::SetMasterVolume(float Value) { WriteFloat(TEXT("MasterVolume"), FMath::Clamp(Value, 0.f, 1.f)); }
+
+FString VTUserSettings::GetLanguage()
+{
+	FString Language;
+	if (!GConfig || !GConfig->GetString(SettingsSection, TEXT("Language"), Language, GGameUserSettingsIni))
+	{
+		Language = FPlatformMisc::GetDefaultLanguage();
+	}
+	return Language.StartsWith(TEXT("ko")) ? TEXT("ko") : TEXT("en");
+}
+
+void VTUserSettings::SetLanguage(const FString& Language)
+{
+	if (GConfig)
+	{
+		GConfig->SetString(SettingsSection, TEXT("Language"), *Language, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	ApplyLanguage();
+}
+
+void VTUserSettings::ApplyLanguage()
+{
+	// 에디터 안에서는 에디터 메뉴의 언어까지 바뀌지 않게 게임 글만 미리 보기로 바꾼다
+	if (GIsEditor)
+	{
+		FTextLocalizationManager::Get().EnableGameLocalizationPreview(GetLanguage());
+	}
+	else
+	{
+		FInternationalization::Get().SetCurrentCulture(GetLanguage());
+	}
+}
 
 void VTUserSettings::ApplyAudio(const UObject* WorldContext)
 {
@@ -91,7 +129,7 @@ namespace
 	{
 		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), Name);
 		USizeBox* LabelBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name.ToString() + TEXT("_LabelBox")));
-		LabelBox->SetWidthOverride(132.f);
+		LabelBox->SetWidthOverride(198.f);
 		UTextBlock* Text = MakeCartoonText(Tree, *(Name.ToString() + TEXT("_Label")), Label, 18, Navy, Navy, 0, TEXT("Bold"), 0.f);
 		Text->SetJustification(ETextJustify::Left);
 		LabelBox->SetContent(Text);
@@ -123,6 +161,7 @@ namespace
 		Slider->SetSliderBarColor(Navy);
 		Slider->SetSliderHandleColor(Coral);
 		Slider->IsFocusable = true;
+		Slider->RequiresControllerLock = false;   // 게임패드 왼쪽·오른쪽으로 바로 바꾼다
 		return Slider;
 	}
 }
@@ -182,8 +221,14 @@ void UVTPauseMenuWidget::BuildDefaultLayout()
 	UVerticalBox* SettingsList = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsList"));
 	SettingsCard->SetContent(SettingsList);
 
+	// 언어 이름은 어느 언어에서도 알아볼 수 있게 둘 다 적는다
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("LanguageRow"), INVTEXT("언어 / Language"),
+		MakePillButton(WidgetTree, TEXT("LanguageButton"), FText::GetEmpty(), CreamSoft, Navy, 17, 46.f, 0.f, Tmp, TEXT("Bold"), 14.f, 16.f, 4.f)), 0.f);
+	LanguageButton = Tmp;
+	LanguageText = LabelOf(Tmp);
+
 	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("WindowRow"), LOCTEXT("WindowMode", "화면 모드"),
-		MakePillButton(WidgetTree, TEXT("WindowModeButton"), FText::GetEmpty(), CreamSoft, Navy, 17, 46.f, 0.f, Tmp, TEXT("Bold"), 14.f, 16.f, 4.f)), 0.f);
+		MakePillButton(WidgetTree, TEXT("WindowModeButton"), FText::GetEmpty(), CreamSoft, Navy, 17, 46.f, 0.f, Tmp, TEXT("Bold"), 14.f, 16.f, 4.f)), 12.f);
 	WindowModeButton = Tmp;
 	WindowModeText = LabelOf(Tmp);
 
@@ -200,7 +245,7 @@ void UVTPauseMenuWidget::BuildDefaultLayout()
 	SensitivitySlider = MakeSlider(WidgetTree, TEXT("SensitivitySlider"), SensMin, SensMax, 0.1f);
 	SensitivityText = MakeCartoonText(WidgetTree, TEXT("SensitivityValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 	SensitivityText->SetJustification(ETextJustify::Right);
-	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("SensRow"), LOCTEXT("Sensitivity", "마우스 감도"), SensitivitySlider, SensitivityText), 18.f);
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("SensRow"), LOCTEXT("Sensitivity", "시점 감도"), SensitivitySlider, SensitivityText), 18.f);
 
 	VolumeSlider = MakeSlider(WidgetTree, TEXT("VolumeSlider"), 0.f, 1.f, 0.05f);
 	VolumeText = MakeCartoonText(WidgetTree, TEXT("VolumeValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
@@ -223,6 +268,7 @@ void UVTPauseMenuWidget::NativeConstruct()
 	if (BackButton)       { BackButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBack); BackButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (WindowModeButton) { WindowModeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleWindowMode); WindowModeButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (QualityButton)    { QualityButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuality); QualityButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (LanguageButton)   { LanguageButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleLanguage); LanguageButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (ImpactShakeButton)
 	{
 		ImpactShakeButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleImpactShake);
@@ -239,6 +285,11 @@ void UVTPauseMenuWidget::NativeConstruct()
 		VolumeSlider->OnValueChanged.AddUniqueDynamic(this, &ThisClass::HandleVolume);
 	}
 
+	if (AVTTutorial::Get(GetWorld()))
+	{
+		if (UTextBlock* Text = LabelOf(LeaveButton)) Text->SetText(LOCTEXT("SkipTutorial", "튜토리얼 건너뛰기"));
+		if (UTextBlock* Text = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("PauseHint")))) Text->SetText(LOCTEXT("PausedHint", "게임이 멈춰 있어요"));
+	}
 	RefreshSettingTexts();
 	ShowPage(bSettingsOnly ? 1 : 0);
 }
@@ -270,7 +321,7 @@ void UVTPauseMenuWidget::ShowPage(int32 Page)
 			SubBadge->SetBrush(PillBox(Page == 0 ? Coral : Sky, Navy, 2.5f));
 		}
 	}
-	if (UButton* First = Page == 0 ? ResumeButton.Get() : WindowModeButton.Get())
+	if (UButton* First = Page == 0 ? ResumeButton.Get() : LanguageButton.Get())
 	{
 		First->SetKeyboardFocus();
 	}
@@ -417,8 +468,19 @@ void UVTPauseMenuWidget::HandleImpactShake()
 	RefreshSettingTexts();
 }
 
+void UVTPauseMenuWidget::HandleLanguage()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.75f);
+	VTUserSettings::SetLanguage(VTUserSettings::GetLanguage() == TEXT("ko") ? TEXT("en") : TEXT("ko"));
+	RefreshSettingTexts();
+}
+
 void UVTPauseMenuWidget::RefreshSettingTexts()
 {
+	if (LanguageText)
+	{
+		LanguageText->SetText(VTUserSettings::GetLanguage() == TEXT("ko") ? INVTEXT("한국어") : INVTEXT("English"));
+	}
 	if (ImpactShakeText)
 	{
 		const FText Levels[] = { LOCTEXT("ShakeOff", "끄기"), LOCTEXT("ShakeLow", "약하게"), LOCTEXT("ShakeNormal", "기본") };

@@ -139,6 +139,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
 	void LeaveMatch();
 
+	/** 혼자 하는 튜토리얼 한 판을 연다 (세션 없이, 기본 맵) */
+	void StartTutorial();
+
 	/** 매치 시작/종료(방 복귀) 상태를 세션 광고에 반영한다 (방장 전용) */
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
 	void SetMatchInProgress(bool bInProgress);

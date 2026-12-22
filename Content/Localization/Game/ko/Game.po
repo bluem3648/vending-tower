@@ -1,0 +1,2304 @@
+﻿# Game Korean translation.
+# Fill out your copyright notice in the Description page of Project Settings.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: Game\n"
+"POT-Creation-Date: 2026-12-22 22:11\n"
+"PO-Revision-Date: 2026-12-22 22:11\n"
+"Language-Team: \n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#. Key:	Opponent
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(117)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(117)
+msgctxt "VTCreateRoom,Opponent"
+msgid "상대"
+msgstr "상대"
+
+#. Key:	Practice
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(118)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(118)
+msgctxt "VTCreateRoom,Practice"
+msgid "없음 (연습)"
+msgstr "없음 (연습)"
+
+#. Key:	OneBot
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(119)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(119)
+msgctxt "VTCreateRoom,OneBot"
+msgid "AI 1명"
+msgstr "AI 1명"
+
+#. Key:	TwoBots
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(120)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(120)
+msgctxt "VTCreateRoom,TwoBots"
+msgid "AI 2명"
+msgstr "AI 2명"
+
+#. Key:	Level
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(121)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(121)
+msgctxt "VTCreateRoom,Level"
+msgid "AI 난이도"
+msgstr "AI 난이도"
+
+#. Key:	Easy
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(122)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(122)
+msgctxt "VTCreateRoom,Easy"
+msgid "쉬움"
+msgstr "쉬움"
+
+#. Key:	Medium
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(123)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(123)
+msgctxt "VTCreateRoom,Medium"
+msgid "보통"
+msgstr "보통"
+
+#. Key:	Hard
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(124)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(124)
+msgctxt "VTCreateRoom,Hard"
+msgid "어려움"
+msgstr "어려움"
+
+#. Key:	Map
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(131)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(131)
+msgctxt "VTCreateRoom,Map"
+msgid "맵"
+msgstr "맵"
+
+#. Key:	Speed
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(137)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(137)
+msgctxt "VTCreateRoom,Speed"
+msgid "경기 속도"
+msgstr "경기 속도"
+
+#. Key:	Normal
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(143)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(143)
+msgctxt "VTCreateRoom,Normal"
+msgid "기본 한 판"
+msgstr "기본 한 판"
+
+#. Key:	Quick
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(148)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(148)
+msgctxt "VTCreateRoom,Quick"
+msgid "빠른 한 판"
+msgstr "빠른 한 판"
+
+#. Key:	LAN
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(160)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(160)
+msgctxt "VTCreateRoom,LAN"
+msgid "LAN"
+msgstr "LAN"
+
+#. Key:	Cancel
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(192)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(192)
+msgctxt "VTCreateRoom,Cancel"
+msgid "취소"
+msgstr "취소"
+
+#. Key:	Confirm
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(197)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(197)
+msgctxt "VTCreateRoom,Confirm"
+msgid "방 만들고 들어가기"
+msgstr "방 만들고 들어가기"
+
+#. Key:	DefaultRoom
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(276)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(276)
+msgctxt "VTSession,DefaultRoom"
+msgid "자판기 타워 대결"
+msgstr "자판기 타워 대결"
+
+#. Key:	Steam
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(322)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(322)
+msgctxt "VTCreateRoom,Steam"
+msgid "Steam"
+msgstr "Steam"
+
+#. Key:	SumBots
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(327)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(327)
+msgctxt "VTCreateRoom,SumBots"
+msgid "나 vs AI {0}명"
+msgstr "나 vs AI {0}명"
+
+#. Key:	SumSolo
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(327)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(327)
+msgctxt "VTCreateRoom,SumSolo"
+msgid "1명 연습"
+msgstr "1명 연습"
+
+#. Key:	SumDuo
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(328)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(328)
+msgctxt "VTCreateRoom,SumDuo"
+msgid "최대 2명"
+msgstr "최대 2명"
+
+#. Key:	SumTrio
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(328)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(328)
+msgctxt "VTCreateRoom,SumTrio"
+msgid "최대 3명 (1:1:1)"
+msgstr "최대 3명 (1:1:1)"
+
+#. Key:	SumQuick
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(334)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(334)
+msgctxt "VTCreateRoom,SumQuick"
+msgid "탐색 10초 · 쌓기 8초 · 싸움 1분"
+msgstr "탐색 10초 · 쌓기 8초 · 싸움 1분"
+
+#. Key:	SumNormal
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(335)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(335)
+msgctxt "VTCreateRoom,SumNormal"
+msgid "탐색 20초 · 쌓기 10초 · 싸움 3분"
+msgstr "탐색 20초 · 쌓기 10초 · 싸움 3분"
+
+#. Key:	CreatingBtn
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(380)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(380)
+msgctxt "VTCreateRoom,CreatingBtn"
+msgid "방을 만드는 중..."
+msgstr "방을 만드는 중..."
+
+#. Key:	Sub
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(40)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(40)
+msgctxt "VTCreateRoom,Sub"
+msgid "CREATE ROOM"
+msgstr "CREATE ROOM"
+
+#. Key:	Title
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(41)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(41)
+msgctxt "VTCreateRoom,Title"
+msgid "방 만들기"
+msgstr "방 만들기"
+
+#. Key:	NoSubsystem
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(519)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(519)
+msgctxt "VTCreateRoom,NoSubsystem"
+msgid "세션 시스템을 찾을 수 없습니다"
+msgstr "세션 시스템을 찾을 수 없습니다"
+
+#. Key:	Creating
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(533)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(533)
+msgctxt "VTCreateRoom,Creating"
+msgid "방을 열고 대기실로 이동하는 중..."
+msgstr "방을 열고 대기실로 이동하는 중..."
+
+#. Key:	Created
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(540)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(540)
+msgctxt "VTCreateRoom,Created"
+msgid "방 생성 완료! 대기실로 들어갑니다"
+msgstr "방 생성 완료! 대기실로 들어갑니다"
+
+#. Key:	RoomName
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(56)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(56)
+msgctxt "VTCreateRoom,RoomName"
+msgid "방 이름"
+msgstr "방 이름"
+
+#. Key:	RoomNameHint
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(68)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(68)
+msgctxt "VTCreateRoom,RoomNameHint"
+msgid "예: 한 판 붙자!"
+msgstr "예: 한 판 붙자!"
+
+#. Key:	Mode
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(72)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(72)
+msgctxt "VTCreateRoom,Mode"
+msgid "플레이 인원"
+msgstr "플레이 인원"
+
+#. Key:	Solo
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(79)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(79)
+msgctxt "VTCreateRoom,Solo"
+msgid "혼자 (1명)"
+msgstr "혼자 (1명)"
+
+#. Key:	Duo
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(84)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(84)
+msgctxt "VTCreateRoom,Duo"
+msgid "1 : 1 (2명)"
+msgstr "1 : 1 (2명)"
+
+#. Key:	Trio
+#. SourceLocation:	Source/VendingTower/VTCreateRoomWidget.cpp(90)
+#: Source/VendingTower/VTCreateRoomWidget.cpp(90)
+msgctxt "VTCreateRoom,Trio"
+msgid "1:1:1 (3명)"
+msgstr "1:1:1 (3명)"
+
+#. Key:	Sub
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(28)
+#: Source/VendingTower/VTCreditsWidget.cpp(28)
+msgctxt "VTCredits,Sub"
+msgid "CREDITS"
+msgstr "CREDITS"
+
+#. Key:	Title
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(28)
+#: Source/VendingTower/VTCreditsWidget.cpp(28)
+msgctxt "VTCredits,Title"
+msgid "만든 사람들"
+msgstr "만든 사람들"
+
+#. Key:	Team
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(54)
+#: Source/VendingTower/VTCreditsWidget.cpp(54)
+msgctxt "VTCredits,Team"
+msgid "팀 장갑충격"
+msgstr "팀 장갑충격"
+
+#. Key:	RoleArt
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(56)
+#: Source/VendingTower/VTCreditsWidget.cpp(56)
+msgctxt "VTCredits,RoleArt"
+msgid "팀장 · 3D 아트"
+msgstr "팀장 · 3D 아트"
+
+#. Key:	LeeYoungwoong
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(57)
+#: Source/VendingTower/VTCreditsWidget.cpp(57)
+msgctxt "VTCredits,LeeYoungwoong"
+msgid "이영웅"
+msgstr "이영웅"
+
+#. Key:	RoleNetwork
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(58)
+#: Source/VendingTower/VTCreditsWidget.cpp(58)
+msgctxt "VTCredits,RoleNetwork"
+msgid "서버 · UI"
+msgstr "서버 · UI"
+
+#. Key:	ParkJaehyun
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(59)
+#: Source/VendingTower/VTCreditsWidget.cpp(59)
+msgctxt "VTCredits,ParkJaehyun"
+msgid "박재현"
+msgstr "박재현"
+
+#. Key:	RoleGameplay
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(60)
+#: Source/VendingTower/VTCreditsWidget.cpp(60)
+msgctxt "VTCredits,RoleGameplay"
+msgid "캐릭터 · 탑 · 크레인"
+msgstr "캐릭터 · 탑 · 크레인"
+
+#. Key:	ChoiJeongwoo
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(61)
+#: Source/VendingTower/VTCreditsWidget.cpp(61)
+msgctxt "VTCredits,ChoiJeongwoo"
+msgid "최정우"
+msgstr "최정우"
+
+#. Key:	Models
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(63)
+#: Source/VendingTower/VTCreditsWidget.cpp(63)
+msgctxt "VTCredits,Models"
+msgid "모델과 텍스처"
+msgstr "모델과 텍스처"
+
+#. Key:	GateChanged
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(65)
+#: Source/VendingTower/VTCreditsWidget.cpp(65)
+msgctxt "VTCredits,GateChanged"
+msgid "개찰구로 쓰려고 모양, 크기, 텍스처를 고쳤습니다"
+msgstr "개찰구로 쓰려고 모양, 크기, 텍스처를 고쳤습니다"
+
+#. Key:	PolyHaven
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(66)
+#: Source/VendingTower/VTCreditsWidget.cpp(66)
+msgctxt "VTCredits,PolyHaven"
+msgid "바닥과 벽 텍스처: Poly Haven (CC0)"
+msgstr "바닥과 벽 텍스처: Poly Haven (CC0)"
+
+#. Key:	Meshy
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(67)
+#: Source/VendingTower/VTCreditsWidget.cpp(67)
+msgctxt "VTCredits,Meshy"
+msgid "일부 모델 제작 도구: Meshy"
+msgstr "일부 모델 제작 도구: Meshy"
+
+#. Key:	Sounds
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(69)
+#: Source/VendingTower/VTCreditsWidget.cpp(69)
+msgctxt "VTCredits,Sounds"
+msgid "소리 (freesound.org, CC0)"
+msgstr "소리 (freesound.org, CC0)"
+
+#. Key:	Font
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(72)
+#: Source/VendingTower/VTCreditsWidget.cpp(72)
+msgctxt "VTCredits,Font"
+msgid "글꼴"
+msgstr "글꼴"
+
+#. Key:	Nanum
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(73)
+#: Source/VendingTower/VTCreditsWidget.cpp(73)
+msgctxt "VTCredits,Nanum"
+msgid "나눔스퀘어 · 네이버"
+msgstr "나눔스퀘어 · 네이버"
+
+#. Key:	Engine
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(75)
+#: Source/VendingTower/VTCreditsWidget.cpp(75)
+msgctxt "VTCredits,Engine"
+msgid "엔진"
+msgstr "엔진"
+
+#. Key:	Thanks
+#. SourceLocation:	Source/VendingTower/VTCreditsWidget.cpp(78)
+#: Source/VendingTower/VTCreditsWidget.cpp(78)
+msgctxt "VTCredits,Thanks"
+msgid "플레이해 주셔서 고마워요!"
+msgstr "플레이해 주셔서 고마워요!"
+
+#. Key:	EmptyHead
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(110)
+#: Source/VendingTower/VTFindRoomWidget.cpp(110)
+msgctxt "VTFindRoom,EmptyHead"
+msgid "열린 방이 없어요"
+msgstr "열린 방이 없어요"
+
+#. Key:	EmptyDetail
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(111)
+#: Source/VendingTower/VTFindRoomWidget.cpp(111)
+msgctxt "VTFindRoom,EmptyDetail"
+msgid "새로고침하거나 직접 방을 만들어 보세요!"
+msgstr "새로고침하거나 직접 방을 만들어 보세요!"
+
+#. Key:	Close
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(132)
+#: Source/VendingTower/VTFindRoomWidget.cpp(132)
+msgctxt "VTFindRoom,Close"
+msgid "닫기"
+msgstr "닫기"
+
+#. Key:	Join
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(137)
+#: Source/VendingTower/VTFindRoomWidget.cpp(137)
+msgctxt "VTFindRoom,Join"
+msgid "선택한 방 참가하기"
+msgstr "선택한 방 참가하기"
+
+#. Key:	LANMode
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(188)
+#: Source/VendingTower/VTFindRoomWidget.cpp(188)
+msgctxt "VTFindRoom,LANMode"
+msgid "LAN 네트워크"
+msgstr "LAN 네트워크"
+
+#. Key:	SteamMode
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(188)
+#: Source/VendingTower/VTFindRoomWidget.cpp(188)
+msgctxt "VTFindRoom,SteamMode"
+msgid "Steam 서버"
+msgstr "Steam 서버"
+
+#. Key:	NoService
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(208)
+#: Source/VendingTower/VTFindRoomWidget.cpp(208)
+msgctxt "VTFindRoom,NoService"
+msgid "온라인 서비스를 찾을 수 없어요"
+msgstr "온라인 서비스를 찾을 수 없어요"
+
+#. Key:	NoServiceSub
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(208)
+#: Source/VendingTower/VTFindRoomWidget.cpp(208)
+msgctxt "VTFindRoom,NoServiceSub"
+msgid "잠시 후 다시 시도해 주세요"
+msgstr "잠시 후 다시 시도해 주세요"
+
+#. Key:	NoSubsystem
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(209)
+#: Source/VendingTower/VTFindRoomWidget.cpp(209)
+msgctxt "VTFindRoom,NoSubsystem"
+msgid "세션 시스템을 찾을 수 없습니다"
+msgstr "세션 시스템을 찾을 수 없습니다"
+
+#. Key:	SearchingHead
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(224)
+#: Source/VendingTower/VTFindRoomWidget.cpp(224)
+msgctxt "VTFindRoom,SearchingHead"
+msgid "열린 방을 찾고 있어요..."
+msgstr "열린 방을 찾고 있어요..."
+
+#. Key:	SearchingSub
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(224)
+#: Source/VendingTower/VTFindRoomWidget.cpp(224)
+msgctxt "VTFindRoom,SearchingSub"
+msgid "같은 버전의 자판기 타워 방만 모아옵니다"
+msgstr "같은 버전의 자판기 타워 방만 모아옵니다"
+
+#. Key:	SearchingBadge
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(227)
+#: Source/VendingTower/VTFindRoomWidget.cpp(227)
+msgctxt "VTFindRoom,SearchingBadge"
+msgid "검색 중..."
+msgstr "검색 중..."
+
+#. Key:	ZeroRooms
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(249)
+#: Source/VendingTower/VTFindRoomWidget.cpp(249)
+msgctxt "VTFindRoom,ZeroRooms"
+msgid "열린 방 0개"
+msgstr "열린 방 0개"
+
+#. Key:	RoomCount
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(262)
+#: Source/VendingTower/VTFindRoomWidget.cpp(262)
+msgctxt "VTFindRoom,RoomCount"
+msgid "열린 방 {0}개"
+msgstr "열린 방 {0}개"
+
+#. Key:	RoomOf
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(289)
+#: Source/VendingTower/VTFindRoomWidget.cpp(289)
+msgctxt "VTSession,RoomOf"
+msgid "{0}의 방"
+msgstr "{0}의 방"
+
+#. Key:	HostLine
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(295)
+#: Source/VendingTower/VTFindRoomWidget.cpp(295)
+msgctxt "VTFindRoom,HostLine"
+msgid "방장 · {0}"
+msgstr "방장 · {0}"
+
+#. Key:	ModeTrioChip
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(316)
+#: Source/VendingTower/VTFindRoomWidget.cpp(316)
+msgctxt "VTFindRoom,ModeTrioChip"
+msgid "1:1:1"
+msgstr "1:1:1"
+
+#. Key:	ModeDuoChip
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(317)
+#: Source/VendingTower/VTFindRoomWidget.cpp(317)
+msgctxt "VTFindRoom,ModeDuoChip"
+msgid "1:1"
+msgstr "1:1"
+
+#. Key:	ModeSoloChip
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(317)
+#: Source/VendingTower/VTFindRoomWidget.cpp(317)
+msgctxt "VTFindRoom,ModeSoloChip"
+msgid "연습"
+msgstr "연습"
+
+#. Key:	NormalChip
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(331)
+#: Source/VendingTower/VTFindRoomWidget.cpp(331)
+msgctxt "VTFindRoom,NormalChip"
+msgid "기본"
+msgstr "기본"
+
+#. Key:	QuickChip
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(331)
+#: Source/VendingTower/VTFindRoomWidget.cpp(331)
+msgctxt "VTFindRoom,QuickChip"
+msgid "빠른 판"
+msgstr "빠른 판"
+
+#. Key:	Full
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(338)
+#: Source/VendingTower/VTFindRoomWidget.cpp(338)
+msgctxt "VTFindRoom,Full"
+msgid "가득 참"
+msgstr "가득 참"
+
+#. Key:	Playing
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(339)
+#: Source/VendingTower/VTFindRoomWidget.cpp(339)
+msgctxt "VTFindRoom,Playing"
+msgid "게임 중"
+msgstr "게임 중"
+
+#. Key:	Waiting
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(339)
+#: Source/VendingTower/VTFindRoomWidget.cpp(339)
+msgctxt "VTFindRoom,Waiting"
+msgid "대기 중"
+msgstr "대기 중"
+
+#. Key:	NotJoinable
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(410)
+#: Source/VendingTower/VTFindRoomWidget.cpp(410)
+msgctxt "VTFindRoom,NotJoinable"
+msgid "이미 가득 찼거나 게임이 진행 중인 방이에요"
+msgstr "이미 가득 찼거나 게임이 진행 중인 방이에요"
+
+#. Key:	JoiningBtn
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(493)
+#: Source/VendingTower/VTFindRoomWidget.cpp(493)
+msgctxt "VTFindRoom,JoiningBtn"
+msgid "참가하는 중..."
+msgstr "참가하는 중..."
+
+#. Key:	Sub
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(53)
+#: Source/VendingTower/VTFindRoomWidget.cpp(53)
+msgctxt "VTFindRoom,Sub"
+msgid "FIND ROOM"
+msgstr "FIND ROOM"
+
+#. Key:	PickJoinable
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(537)
+#: Source/VendingTower/VTFindRoomWidget.cpp(537)
+msgctxt "VTFindRoom,PickJoinable"
+msgid "참가할 수 있는 방을 선택해 주세요"
+msgstr "참가할 수 있는 방을 선택해 주세요"
+
+#. Key:	Title
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(54)
+#: Source/VendingTower/VTFindRoomWidget.cpp(54)
+msgctxt "VTFindRoom,Title"
+msgid "방 찾기"
+msgstr "방 찾기"
+
+#. Key:	Joining
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(542)
+#: Source/VendingTower/VTFindRoomWidget.cpp(542)
+msgctxt "VTFindRoom,Joining"
+msgid "방에 들어가는 중..."
+msgstr "방에 들어가는 중..."
+
+#. Key:	NoneFound
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(553)
+#: Source/VendingTower/VTFindRoomWidget.cpp(553)
+msgctxt "VTFindRoom,NoneFound"
+msgid "아직 열린 방이 없습니다"
+msgstr "아직 열린 방이 없습니다"
+
+#. Key:	SearchFailHead
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(569)
+#: Source/VendingTower/VTFindRoomWidget.cpp(569)
+msgctxt "VTFindRoom,SearchFailHead"
+msgid "방을 불러오지 못했어요"
+msgstr "방을 불러오지 못했어요"
+
+#. Key:	LAN
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(65)
+#: Source/VendingTower/VTFindRoomWidget.cpp(65)
+msgctxt "VTFindRoom,LAN"
+msgid "LAN 모드"
+msgstr "LAN 모드"
+
+#. Key:	SearchingCount
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(71)
+#: Source/VendingTower/VTFindRoomWidget.cpp(71)
+msgctxt "VTFindRoom,SearchingCount"
+msgid "검색 준비"
+msgstr "검색 준비"
+
+#. Key:	Refresh
+#. SourceLocation:	Source/VendingTower/VTFindRoomWidget.cpp(84)
+#: Source/VendingTower/VTFindRoomWidget.cpp(84)
+msgctxt "VTFindRoom,Refresh"
+msgid "새로고침"
+msgstr "새로고침"
+
+#. Key:	FighterHP
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(598)
+#: Source/VendingTower/VTHUDWidget.cpp(598)
+msgctxt "VTHUD,FighterHP"
+msgid "{0} / {1}"
+msgstr "{0} / {1}"
+
+#. Key:	TeamBlue
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(625)
+#: Source/VendingTower/VTHUDWidget.cpp(625)
+msgctxt "VTHUD,TeamBlue"
+msgid "ICE KICK"
+msgstr "ICE KICK"
+
+#. Key:	TeamRed
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(625)
+#: Source/VendingTower/VTHUDWidget.cpp(625)
+msgctxt "VTHUD,TeamRed"
+msgid "HOT PUNCH"
+msgstr "HOT PUNCH"
+
+#. Key:	PadExplore
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(720)
+#: Source/VendingTower/VTHUDWidget.cpp(720)
+msgctxt "VTHUD,PadExplore"
+msgid "왼쪽 스틱 이동  ·  A 점프  ·  B 돌진  ·  LB 갈고리  ·  RT 자리 확정"
+msgstr "왼쪽 스틱 이동  ·  A 점프  ·  B 돌진  ·  LB 갈고리  ·  RT 자리 확정"
+
+#. Key:	PadStack
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(721)
+#: Source/VendingTower/VTHUDWidget.cpp(721)
+msgctxt "VTHUD,PadStack"
+msgid "A / RT  떨어뜨리기  ·  START 메뉴"
+msgstr "A / RT  떨어뜨리기  ·  START 메뉴"
+
+#. Key:	PadFight
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(722)
+#: Source/VendingTower/VTHUDWidget.cpp(722)
+msgctxt "VTHUD,PadFight"
+msgid "왼쪽 스틱 이동  ·  A 점프  ·  RT 콤보  ·  LT 가드  ·  B 돌진  ·  RB 던지기  ·  LB 갈고리"
+msgstr "왼쪽 스틱 이동  ·  A 점프  ·  RT 콤보  ·  LT 가드  ·  B 돌진  ·  RB 던지기  ·  LB 갈고리"
+
+#. Key:	HintExplore
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(728)
+#: Source/VendingTower/VTHUDWidget.cpp(728)
+msgctxt "VTHUD,HintExplore"
+msgid "WASD 이동  ·  Space 점프  ·  Shift 돌진  ·  Q 갈고리  ·  클릭 자리 확정"
+msgstr "WASD 이동  ·  Space 점프  ·  Shift 돌진  ·  Q 갈고리  ·  클릭 자리 확정"
+
+#. Key:	HintStack
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(729)
+#: Source/VendingTower/VTHUDWidget.cpp(729)
+msgctxt "VTHUD,HintStack"
+msgid "좌클릭 / Space  떨어뜨리기  ·  ESC 메뉴"
+msgstr "좌클릭 / Space  떨어뜨리기  ·  ESC 메뉴"
+
+#. Key:	HintFight
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(730)
+#: Source/VendingTower/VTHUDWidget.cpp(730)
+msgctxt "VTHUD,HintFight"
+msgid "WASD 이동  ·  Space 점프  ·  좌클릭 콤보  ·  우클릭 가드  ·  Shift 돌진  ·  E 던지기  ·  Q 갈고리"
+msgstr "WASD 이동  ·  Space 점프  ·  좌클릭 콤보  ·  우클릭 가드  ·  Shift 돌진  ·  E 던지기  ·  Q 갈고리"
+
+#. Key:	Seconds
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(777)
+#: Source/VendingTower/VTHUDWidget.cpp(777)
+msgctxt "VTHUD,Seconds"
+msgid "{0}초"
+msgstr "{0}초"
+
+#. Key:	Height
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(826)
+#: Source/VendingTower/VTHUDWidget.cpp(826)
+msgctxt "VTHUD,Height"
+msgid "내 탑 {0} m"
+msgstr "내 탑 {0} m"
+
+#. Key:	NoHP
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(857)
+#: Source/VendingTower/VTHUDWidget.cpp(857)
+msgctxt "VTHUD,NoHP"
+msgid "맨 위 아이템 없음"
+msgstr "맨 위 아이템 없음"
+
+#. Key:	TopHP
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(858)
+#: Source/VendingTower/VTHUDWidget.cpp(858)
+msgctxt "VTHUD,TopHP"
+msgid "맨 위 HP {0} / {1}"
+msgstr "맨 위 HP {0} / {1}"
+
+#. Key:	Waiting
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(938)
+#: Source/VendingTower/VTHUDWidget.cpp(938)
+msgctxt "VTHUD,Waiting"
+msgid "대기실"
+msgstr "대기실"
+
+#. Key:	Explore
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(939)
+#: Source/VendingTower/VTHUDWidget.cpp(939)
+msgctxt "VTHUD,Explore"
+msgid "탐색"
+msgstr "탐색"
+
+#. Key:	Stack
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(940)
+#: Source/VendingTower/VTHUDWidget.cpp(940)
+msgctxt "VTHUD,Stack"
+msgid "쌓기"
+msgstr "쌓기"
+
+#. Key:	Fight
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(941)
+#: Source/VendingTower/VTHUDWidget.cpp(941)
+msgctxt "VTHUD,Fight"
+msgid "싸움"
+msgstr "싸움"
+
+#. Key:	Result
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(942)
+#: Source/VendingTower/VTHUDWidget.cpp(942)
+msgctxt "VTHUD,Result"
+msgid "결과"
+msgstr "결과"
+
+#. Key:	BannerExplore
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(951)
+#: Source/VendingTower/VTHUDWidget.cpp(951)
+msgctxt "VTHUD,BannerExplore"
+msgid "탑을 세울 곳을 찾으세요!"
+msgstr "탑을 세울 곳을 찾으세요!"
+
+#. Key:	BannerStack
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(952)
+#: Source/VendingTower/VTHUDWidget.cpp(952)
+msgctxt "VTHUD,BannerStack"
+msgid "타이밍 맞춰 쌓으세요!"
+msgstr "타이밍 맞춰 쌓으세요!"
+
+#. Key:	BannerFight
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(953)
+#: Source/VendingTower/VTHUDWidget.cpp(953)
+msgctxt "VTHUD,BannerFight"
+msgid "상대 탑을 찾아 부수세요!"
+msgstr "상대 탑을 찾아 부수세요!"
+
+#. Key:	Perfect
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(962)
+#: Source/VendingTower/VTHUDWidget.cpp(962)
+msgctxt "VTHUD,Perfect"
+msgid "PERFECT!"
+msgstr "PERFECT!"
+
+#. Key:	Good
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(963)
+#: Source/VendingTower/VTHUDWidget.cpp(963)
+msgctxt "VTHUD,Good"
+msgid "GOOD"
+msgstr "GOOD"
+
+#. Key:	Risky
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(964)
+#: Source/VendingTower/VTHUDWidget.cpp(964)
+msgctxt "VTHUD,Risky"
+msgid "RISKY"
+msgstr "RISKY"
+
+#. Key:	Miss
+#. SourceLocation:	Source/VendingTower/VTHUDWidget.cpp(965)
+#: Source/VendingTower/VTHUDWidget.cpp(965)
+msgctxt "VTHUD,Miss"
+msgid "MISS"
+msgstr "MISS"
+
+#. Key:	Tip1
+#. SourceLocation:	Source/VendingTower/VTLoadingScreen.cpp(279)
+#: Source/VendingTower/VTLoadingScreen.cpp(279)
+msgctxt "VTLoading,Tip1"
+msgid "팁: 캔을 정중앙에 정확히 놓으면 내구도가 1.5배가 됩니다"
+msgstr "팁: 캔을 정중앙에 정확히 놓으면 내구도가 1.5배가 됩니다"
+
+#. Key:	LoadingDefault
+#. SourceLocation:	Source/VendingTower/VTLoadingScreen.h(22)
+#: Source/VendingTower/VTLoadingScreen.h(22)
+msgctxt "VTLoading,LoadingDefault"
+msgid "불러오는 중..."
+msgstr "불러오는 중..."
+
+#. Key:	Booting
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(217)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(217)
+msgctxt "VTLoading,Booting"
+msgid "게임 준비 중..."
+msgstr "게임 준비 중..."
+
+#. Key:	LoadingArena
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(269)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(269)
+msgctxt "VTLoading,LoadingArena"
+msgid "아레나 불러오는 중..."
+msgstr "아레나 불러오는 중..."
+
+#. Key:	LoadingMenu
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(273)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(273)
+msgctxt "VTLoading,LoadingMenu"
+msgid "메인 메뉴 준비 중..."
+msgstr "메인 메뉴 준비 중..."
+
+#. Key:	MatchStart
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(434)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(434)
+msgctxt "VTLoading,MatchStart"
+msgid "매치 준비 중..."
+msgstr "매치 준비 중..."
+
+#. Key:	Tip2
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(57)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(57)
+msgctxt "VTLoading,Tip2"
+msgid "팁: 우클릭 가드를 유지하면 피격 넉백이 크게 줄어듭니다"
+msgstr "팁: 우클릭 가드를 유지하면 피격 넉백이 크게 줄어듭니다"
+
+#. Key:	Tip3
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(58)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(58)
+msgctxt "VTLoading,Tip3"
+msgid "팁: 탐색 단계에서는 상대 고스트가 서로 보이지 않습니다"
+msgstr "팁: 탐색 단계에서는 상대 고스트가 서로 보이지 않습니다"
+
+#. Key:	Tip4
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(59)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(59)
+msgctxt "VTLoading,Tip4"
+msgid "팁: 경기가 끝나면 같은 방으로 바로 돌아가 재대결할 수 있습니다"
+msgstr "팁: 경기가 끝나면 같은 방으로 바로 돌아가 재대결할 수 있습니다"
+
+#. Key:	Tip5
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(60)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(60)
+msgctxt "VTLoading,Tip5"
+msgid "팁: 좌클릭을 연타하면 4단계 콤보 공격이 나갑니다"
+msgstr "팁: 좌클릭을 연타하면 4단계 콤보 공격이 나갑니다"
+
+#. Key:	Tip6
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(61)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(61)
+msgctxt "VTLoading,Tip6"
+msgid "팁: 방 만들기에서 '혼자'를 고르면 AI와 대전하거나 연습할 수 있어요"
+msgstr "팁: 방 만들기에서 '혼자'를 고르면 AI와 대전하거나 연습할 수 있어요"
+
+#. Key:	Tip7
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(62)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(62)
+msgctxt "VTLoading,Tip7"
+msgid "팁: 물건을 하나도 못 쌓으면 싸움이 시작될 때 바로 탈락해요"
+msgstr "팁: 물건을 하나도 못 쌓으면 싸움이 시작될 때 바로 탈락해요"
+
+#. Key:	Ready
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(624)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(624)
+msgctxt "VTLoading,Ready"
+msgid "준비 완료!"
+msgstr "준비 완료!"
+
+#. Key:	Tip8
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(63)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(63)
+msgctxt "VTLoading,Tip8"
+msgid "팁: 지하철역에서 안내음이 울리면 곧 열차가 지나가요. 선로에서 얼른 나오세요"
+msgstr "팁: 지하철역에서 안내음이 울리면 곧 열차가 지나가요. 선로에서 얼른 나오세요"
+
+#. Key:	PreparingMatch
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(630)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(630)
+msgctxt "VTLoading,PreparingMatch"
+msgid "매치 리소스 확인 중..."
+msgstr "매치 리소스 확인 중..."
+
+#. Key:	LoadingAssets
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(631)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(631)
+msgctxt "VTLoading,LoadingAssets"
+msgid "UI · 에셋 불러오는 중..."
+msgstr "UI · 에셋 불러오는 중..."
+
+#. Key:	ApplyingFilter
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(636)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(636)
+msgctxt "VTLoading,ApplyingFilter"
+msgid "카툰 필터 적용 중..."
+msgstr "카툰 필터 적용 중..."
+
+#. Key:	CompilingShaders
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(641)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(641)
+msgctxt "VTLoading,CompilingShaders"
+msgid "그래픽 셰이더 준비 중..."
+msgstr "그래픽 셰이더 준비 중..."
+
+#. Key:	FinalizingFrame
+#. SourceLocation:	Source/VendingTower/VTLoadingSubsystem.cpp(646)
+#: Source/VendingTower/VTLoadingSubsystem.cpp(646)
+msgctxt "VTLoading,FinalizingFrame"
+msgid "화면 준비 중..."
+msgstr "화면 준비 중..."
+
+#. Key:	Credits
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(104)
+#: Source/VendingTower/VTMainMenuWidget.cpp(104)
+msgctxt "VTMainMenu,Credits"
+msgid "크레딧"
+msgstr "크레딧"
+
+#. Key:	Quit
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(110)
+#: Source/VendingTower/VTMainMenuWidget.cpp(110)
+msgctxt "VTMainMenu,Quit"
+msgid "게임 종료"
+msgstr "게임 종료"
+
+#. Key:	FirstSub
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(136)
+#: Source/VendingTower/VTMainMenuWidget.cpp(136)
+msgctxt "VTMainMenu,FirstSub"
+msgid "WELCOME"
+msgstr "WELCOME"
+
+#. Key:	FirstTitle
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(137)
+#: Source/VendingTower/VTMainMenuWidget.cpp(137)
+msgctxt "VTMainMenu,FirstTitle"
+msgid "처음이신가요?"
+msgstr "처음이신가요?"
+
+#. Key:	FirstLine
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(139)
+#: Source/VendingTower/VTMainMenuWidget.cpp(139)
+msgctxt "VTMainMenu,FirstLine"
+msgid "3분이면 쌓기부터 싸우기까지 배울 수 있어요."
+msgstr "3분이면 쌓기부터 싸우기까지 배울 수 있어요."
+
+#. Key:	FirstYes
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(140)
+#: Source/VendingTower/VTMainMenuWidget.cpp(140)
+msgctxt "VTMainMenu,FirstYes"
+msgid "튜토리얼 하기"
+msgstr "튜토리얼 하기"
+
+#. Key:	FirstNo
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(142)
+#: Source/VendingTower/VTMainMenuWidget.cpp(142)
+msgctxt "VTMainMenu,FirstNo"
+msgid "괜찮아요"
+msgstr "괜찮아요"
+
+#. Key:	Steam
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(196)
+#: Source/VendingTower/VTMainMenuWidget.cpp(196)
+msgctxt "VTMainMenu,Steam"
+msgid "Steam 연결됨"
+msgstr "Steam 연결됨"
+
+#. Key:	NoSteam
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(197)
+#: Source/VendingTower/VTMainMenuWidget.cpp(197)
+msgctxt "VTMainMenu,NoSteam"
+msgid "LAN 모드 — 같은 네트워크에서 방을 찾습니다"
+msgstr "LAN 모드 — 같은 네트워크에서 방을 찾습니다"
+
+#. Key:	Create
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(88)
+#: Source/VendingTower/VTMainMenuWidget.cpp(88)
+msgctxt "VTMainMenu,Create"
+msgid "방 만들기"
+msgstr "방 만들기"
+
+#. Key:	Find
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(91)
+#: Source/VendingTower/VTMainMenuWidget.cpp(91)
+msgctxt "VTMainMenu,Find"
+msgid "방 찾기"
+msgstr "방 찾기"
+
+#. Key:	Tutorial
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(94)
+#: Source/VendingTower/VTMainMenuWidget.cpp(94)
+msgctxt "VTMainMenu,Tutorial"
+msgid "튜토리얼"
+msgstr "튜토리얼"
+
+#. Key:	Settings
+#. SourceLocation:	Source/VendingTower/VTMainMenuWidget.cpp(99)
+#: Source/VendingTower/VTMainMenuWidget.cpp(99)
+msgctxt "VTMainMenu,Settings"
+msgid "설정"
+msgstr "설정"
+
+#. Key:	PauseSub
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(187)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(187)
+msgctxt "VTPauseMenu,PauseSub"
+msgid "MENU"
+msgstr "MENU"
+
+#. Key:	PauseTitle
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(188)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(188)
+msgctxt "VTPauseMenu,PauseTitle"
+msgid "잠깐!"
+msgstr "잠깐!"
+
+#. Key:	PauseHint
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(206)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(206)
+msgctxt "VTPauseMenu,PauseHint"
+msgid "온라인 경기는 멈추지 않아요"
+msgstr "온라인 경기는 멈추지 않아요"
+
+#. Key:	Resume
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(207)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(207)
+msgctxt "VTPauseMenu,Resume"
+msgid "계속하기"
+msgstr "계속하기"
+
+#. Key:	Settings
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(209)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(209)
+msgctxt "VTPauseMenu,Settings"
+msgid "설정"
+msgstr "설정"
+
+#. Key:	Leave
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(211)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(211)
+msgctxt "VTPauseMenu,Leave"
+msgid "메인 메뉴로 나가기"
+msgstr "메인 메뉴로 나가기"
+
+#. Key:	Quit
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(213)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(213)
+msgctxt "VTPauseMenu,Quit"
+msgid "게임 종료"
+msgstr "게임 종료"
+
+#. Key:	WindowMode
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(230)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(230)
+msgctxt "VTPauseMenu,WindowMode"
+msgid "화면 모드"
+msgstr "화면 모드"
+
+#. Key:	Quality
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(235)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(235)
+msgctxt "VTPauseMenu,Quality"
+msgid "그래픽 품질"
+msgstr "그래픽 품질"
+
+#. Key:	ImpactShake
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(240)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(240)
+msgctxt "VTPauseMenu,ImpactShake"
+msgid "타격 반동"
+msgstr "타격 반동"
+
+#. Key:	Sensitivity
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(248)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(248)
+msgctxt "VTPauseMenu,Sensitivity"
+msgid "시점 감도"
+msgstr "시점 감도"
+
+#. Key:	Volume
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(253)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(253)
+msgctxt "VTPauseMenu,Volume"
+msgid "소리 크기"
+msgstr "소리 크기"
+
+#. Key:	Back
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(256)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(256)
+msgctxt "VTPauseMenu,Back"
+msgid "뒤로"
+msgstr "뒤로"
+
+#. Key:	SkipTutorial
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(290)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(290)
+msgctxt "VTPauseMenu,SkipTutorial"
+msgid "튜토리얼 건너뛰기"
+msgstr "튜토리얼 건너뛰기"
+
+#. Key:	PausedHint
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(291)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(291)
+msgctxt "VTPauseMenu,PausedHint"
+msgid "게임이 멈춰 있어요"
+msgstr "게임이 멈춰 있어요"
+
+#. Key:	SettingsTitle
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(313)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(313)
+msgctxt "VTPauseMenu,SettingsTitle"
+msgid "설정"
+msgstr "설정"
+
+#. Key:	SettingsSub
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(317)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(317)
+msgctxt "VTPauseMenu,SettingsSub"
+msgid "SETTINGS"
+msgstr "SETTINGS"
+
+#. Key:	ShakeLow
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(486)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(486)
+msgctxt "VTPauseMenu,ShakeLow"
+msgid "약하게"
+msgstr "약하게"
+
+#. Key:	ShakeNormal
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(486)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(486)
+msgctxt "VTPauseMenu,ShakeNormal"
+msgid "기본"
+msgstr "기본"
+
+#. Key:	ShakeOff
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(486)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(486)
+msgctxt "VTPauseMenu,ShakeOff"
+msgid "끄기"
+msgstr "끄기"
+
+#. Key:	Full
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(495)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(495)
+msgctxt "VTPauseMenu,Full"
+msgid "전체 화면"
+msgstr "전체 화면"
+
+#. Key:	Borderless
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(496)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(496)
+msgctxt "VTPauseMenu,Borderless"
+msgid "테두리 없는 전체"
+msgstr "테두리 없는 전체"
+
+#. Key:	Windowed
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(497)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(497)
+msgctxt "VTPauseMenu,Windowed"
+msgid "창 모드"
+msgstr "창 모드"
+
+#. Key:	Epic
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(502)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(502)
+msgctxt "VTPauseMenu,Epic"
+msgid "최고"
+msgstr "최고"
+
+#. Key:	High
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(502)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(502)
+msgctxt "VTPauseMenu,High"
+msgid "높음"
+msgstr "높음"
+
+#. Key:	Low
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(502)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(502)
+msgctxt "VTPauseMenu,Low"
+msgid "낮음"
+msgstr "낮음"
+
+#. Key:	Mid
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(502)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(502)
+msgctxt "VTPauseMenu,Mid"
+msgid "보통"
+msgstr "보통"
+
+#. Key:	Custom
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(504)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(504)
+msgctxt "VTPauseMenu,Custom"
+msgid "사용자 지정"
+msgstr "사용자 지정"
+
+#. Key:	Percent
+#. SourceLocation:	Source/VendingTower/VTPauseMenuWidget.cpp(513)
+#: Source/VendingTower/VTPauseMenuWidget.cpp(513)
+msgctxt "VTPauseMenu,Percent"
+msgid "{0}%"
+msgstr "{0}%"
+
+#. Key:	StartingMatch
+#. SourceLocation:	Source/VendingTower/VTPlayerController.cpp(326)
+#: Source/VendingTower/VTPlayerController.cpp(326)
+msgctxt "VTLoading,StartingMatch"
+msgid "매치 시작 준비 중..."
+msgstr "매치 시작 준비 중..."
+
+#. Key:	Leave
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(109)
+#: Source/VendingTower/VTResultWidget.cpp(109)
+msgctxt "VTResult,Leave"
+msgid "방 나가기"
+msgstr "방 나가기"
+
+#. Key:	Return
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(114)
+#: Source/VendingTower/VTResultWidget.cpp(114)
+msgctxt "VTResult,Return"
+msgid "방으로 돌아가기"
+msgstr "방으로 돌아가기"
+
+#. Key:	Draw
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(152)
+#: Source/VendingTower/VTResultWidget.cpp(152)
+msgctxt "VTResult,Draw"
+msgid "무승부!"
+msgstr "무승부!"
+
+#. Key:	Win
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(158)
+#: Source/VendingTower/VTResultWidget.cpp(158)
+msgctxt "VTResult,Win"
+msgid "승리!"
+msgstr "승리!"
+
+#. Key:	Lose
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(162)
+#: Source/VendingTower/VTResultWidget.cpp(162)
+msgctxt "VTResult,Lose"
+msgid "패배..."
+msgstr "패배..."
+
+#. Key:	LeftTag
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(238)
+#: Source/VendingTower/VTResultWidget.cpp(238)
+msgctxt "VTResult,LeftTag"
+msgid "이탈"
+msgstr "이탈"
+
+#. Key:	LeftName
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(239)
+#: Source/VendingTower/VTResultWidget.cpp(239)
+msgctxt "VTResult,LeftName"
+msgid "플레이어 없음"
+msgstr "플레이어 없음"
+
+#. Key:	TieFirst
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(259)
+#: Source/VendingTower/VTResultWidget.cpp(259)
+msgctxt "VTResult,TieFirst"
+msgid "공동 1위"
+msgstr "공동 1위"
+
+#. Key:	RankCollapseWinFmt
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(263)
+#: Source/VendingTower/VTResultWidget.cpp(263)
+msgctxt "VTResult,RankCollapseWinFmt"
+msgid "{0}위 · 붕괴 승!"
+msgstr "{0}위 · 붕괴 승!"
+
+#. Key:	RankNothingFmt
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(267)
+#: Source/VendingTower/VTResultWidget.cpp(267)
+msgctxt "VTResult,RankNothingFmt"
+msgid "{0}위 · 못 쌓음"
+msgstr "{0}위 · 못 쌓음"
+
+#. Key:	RankCollapsedFmt
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(271)
+#: Source/VendingTower/VTResultWidget.cpp(271)
+msgctxt "VTResult,RankCollapsedFmt"
+msgid "{0}위 · 탑 붕괴"
+msgstr "{0}위 · 탑 붕괴"
+
+#. Key:	RankFmt
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(275)
+#: Source/VendingTower/VTResultWidget.cpp(275)
+msgctxt "VTResult,RankFmt"
+msgid "{0}위"
+msgstr "{0}위"
+
+#. Key:	RankMeFmt
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(278)
+#: Source/VendingTower/VTResultWidget.cpp(278)
+msgctxt "VTResult,RankMeFmt"
+msgid "{0} · 나"
+msgstr "{0} · 나"
+
+#. Key:	Player
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(284)
+#: Source/VendingTower/VTResultWidget.cpp(284)
+msgctxt "VTSession,Player"
+msgid "플레이어"
+msgstr "플레이어"
+
+#. Key:	HeightMeters
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(290)
+#: Source/VendingTower/VTResultWidget.cpp(290)
+msgctxt "VTResult,HeightMeters"
+msgid "{0} m"
+msgstr "{0} m"
+
+#. Key:	Mine
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(297)
+#: Source/VendingTower/VTResultWidget.cpp(297)
+msgctxt "VTResult,Mine"
+msgid "내 탑  {0} m"
+msgstr "내 탑  {0} m"
+
+#. Key:	Opponent
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(302)
+#: Source/VendingTower/VTResultWidget.cpp(302)
+msgctxt "VTResult,Opponent"
+msgid "{0}  {1} m"
+msgstr "{0}  {1} m"
+
+#. Key:	OpponentLeft
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(303)
+#: Source/VendingTower/VTResultWidget.cpp(303)
+msgctxt "VTResult,OpponentLeft"
+msgid "상대가 나갔습니다"
+msgstr "상대가 나갔습니다"
+
+#. Key:	ReturnGuest
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(313)
+#: Source/VendingTower/VTResultWidget.cpp(313)
+msgctxt "VTResult,ReturnGuest"
+msgid "잠시 후 방으로 복귀"
+msgstr "잠시 후 방으로 복귀"
+
+#. Key:	ReturnHost
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(313)
+#: Source/VendingTower/VTResultWidget.cpp(313)
+msgctxt "VTResult,ReturnHost"
+msgid "지금 방으로 돌아가기"
+msgstr "지금 방으로 돌아가기"
+
+#. Key:	AutoReturn
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(334)
+#: Source/VendingTower/VTResultWidget.cpp(334)
+msgctxt "VTResult,AutoReturn"
+msgid "{0}초 후 자동으로 방으로 돌아갑니다"
+msgstr "{0}초 후 자동으로 방으로 돌아갑니다"
+
+#. Key:	Sub
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(45)
+#: Source/VendingTower/VTResultWidget.cpp(45)
+msgctxt "VTResult,Sub"
+msgid "MATCH RESULT"
+msgstr "MATCH RESULT"
+
+#. Key:	Title
+#. SourceLocation:	Source/VendingTower/VTResultWidget.cpp(46)
+#: Source/VendingTower/VTResultWidget.cpp(46)
+msgctxt "VTResult,Title"
+msgid "경기 결과"
+msgstr "경기 결과"
+
+#. Key:	LAN
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(101)
+#: Source/VendingTower/VTRoomWidget.cpp(101)
+msgctxt "VTRoom,LAN"
+msgid "LAN"
+msgstr "LAN"
+
+#. Key:	Duo
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(106)
+#: Source/VendingTower/VTRoomWidget.cpp(106)
+msgctxt "VTRoom,Duo"
+msgid "1 : 1 대전"
+msgstr "1 : 1 대전"
+
+#. Key:	Normal
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(113)
+#: Source/VendingTower/VTRoomWidget.cpp(113)
+msgctxt "VTRoom,Normal"
+msgid "기본 한 판"
+msgstr "기본 한 판"
+
+#. Key:	P1
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(138)
+#: Source/VendingTower/VTRoomWidget.cpp(138)
+msgctxt "VTRoom,P1"
+msgid "P1 · HOT PUNCH"
+msgstr "P1 · HOT PUNCH"
+
+#. Key:	P2
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(150)
+#: Source/VendingTower/VTRoomWidget.cpp(150)
+msgctxt "VTRoom,P2"
+msgid "P2 · ICE KICK"
+msgstr "P2 · ICE KICK"
+
+#. Key:	P3
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(164)
+#: Source/VendingTower/VTRoomWidget.cpp(164)
+msgctxt "VTRoom,P3"
+msgid "P3 · MINT GUARD"
+msgstr "P3 · MINT GUARD"
+
+#. Key:	ExploreTime
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(175)
+#: Source/VendingTower/VTRoomWidget.cpp(175)
+msgctxt "VTRoom,ExploreTime"
+msgid "자리 찾기"
+msgstr "자리 찾기"
+
+#. Key:	FightTime
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(175)
+#: Source/VendingTower/VTRoomWidget.cpp(175)
+msgctxt "VTRoom,FightTime"
+msgid "싸움"
+msgstr "싸움"
+
+#. Key:	StackTime
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(175)
+#: Source/VendingTower/VTRoomWidget.cpp(175)
+msgctxt "VTRoom,StackTime"
+msgid "쌓기"
+msgstr "쌓기"
+
+#. Key:	Leave
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(219)
+#: Source/VendingTower/VTRoomWidget.cpp(219)
+msgctxt "VTRoom,Leave"
+msgid "방 나가기"
+msgstr "방 나가기"
+
+#. Key:	Settings
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(225)
+#: Source/VendingTower/VTRoomWidget.cpp(225)
+msgctxt "VTRoom,Settings"
+msgid "설정"
+msgstr "설정"
+
+#. Key:	Start
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(231)
+#: Source/VendingTower/VTRoomWidget.cpp(231)
+msgctxt "VTRoom,Start"
+msgid "게임 시작"
+msgstr "게임 시작"
+
+#. Key:	EmptySeat
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(289)
+#: Source/VendingTower/VTRoomWidget.cpp(289)
+msgctxt "VTRoom,EmptySeat"
+msgid "빈 자리"
+msgstr "빈 자리"
+
+#. Key:	WaitingDots
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(295)
+#: Source/VendingTower/VTRoomWidget.cpp(295)
+msgctxt "VTRoom,WaitingDots"
+msgid "상대를 기다리는 중{0}"
+msgstr "상대를 기다리는 중{0}"
+
+#. Key:	WaitJoin
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(303)
+#: Source/VendingTower/VTRoomWidget.cpp(303)
+msgctxt "VTRoom,WaitJoin"
+msgid "입장 대기"
+msgstr "입장 대기"
+
+#. Key:	HostDesc
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(326)
+#: Source/VendingTower/VTRoomWidget.cpp(326)
+msgctxt "VTRoom,HostDesc"
+msgid "방을 만든 플레이어"
+msgstr "방을 만든 플레이어"
+
+#. Key:	BotDesc
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(327)
+#: Source/VendingTower/VTRoomWidget.cpp(327)
+msgctxt "VTRoom,BotDesc"
+msgid "컴퓨터 상대"
+msgstr "컴퓨터 상대"
+
+#. Key:	GuestDesc
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(327)
+#: Source/VendingTower/VTRoomWidget.cpp(327)
+msgctxt "VTRoom,GuestDesc"
+msgid "도전자"
+msgstr "도전자"
+
+#. Key:	HostBadge
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(334)
+#: Source/VendingTower/VTRoomWidget.cpp(334)
+msgctxt "VTRoom,HostBadge"
+msgid "방장"
+msgstr "방장"
+
+#. Key:	ReadyBadge
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(340)
+#: Source/VendingTower/VTRoomWidget.cpp(340)
+msgctxt "VTRoom,ReadyBadge"
+msgid "준비 완료"
+msgstr "준비 완료"
+
+#. Key:	NotReadyBadge
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(346)
+#: Source/VendingTower/VTRoomWidget.cpp(346)
+msgctxt "VTRoom,NotReadyBadge"
+msgid "준비 중"
+msgstr "준비 중"
+
+#. Key:	Steam
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(369)
+#: Source/VendingTower/VTRoomWidget.cpp(369)
+msgctxt "VTRoom,Steam"
+msgid "Steam"
+msgstr "Steam"
+
+#. Key:	Easy
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(388)
+#: Source/VendingTower/VTRoomWidget.cpp(388)
+msgctxt "VTRoom,Easy"
+msgid "쉬움"
+msgstr "쉬움"
+
+#. Key:	Hard
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(388)
+#: Source/VendingTower/VTRoomWidget.cpp(388)
+msgctxt "VTRoom,Hard"
+msgid "어려움"
+msgstr "어려움"
+
+#. Key:	Medium
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(388)
+#: Source/VendingTower/VTRoomWidget.cpp(388)
+msgctxt "VTRoom,Medium"
+msgid "보통"
+msgstr "보통"
+
+#. Key:	BotMode
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(390)
+#: Source/VendingTower/VTRoomWidget.cpp(390)
+msgctxt "VTRoom,BotMode"
+msgid "AI 대전 · {0}"
+msgstr "AI 대전 · {0}"
+
+#. Key:	Solo
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(392)
+#: Source/VendingTower/VTRoomWidget.cpp(392)
+msgctxt "VTRoom,Solo"
+msgid "혼자 연습"
+msgstr "혼자 연습"
+
+#. Key:	Trio
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(393)
+#: Source/VendingTower/VTRoomWidget.cpp(393)
+msgctxt "VTRoom,Trio"
+msgid "1 : 1 : 1 난투"
+msgstr "1 : 1 : 1 난투"
+
+#. Key:	Quick
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(398)
+#: Source/VendingTower/VTRoomWidget.cpp(398)
+msgctxt "VTRoom,Quick"
+msgid "빠른 한 판"
+msgstr "빠른 한 판"
+
+#. Key:	PlayerCount
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(461)
+#: Source/VendingTower/VTRoomWidget.cpp(461)
+msgctxt "VTRoom,PlayerCount"
+msgid "{0} / {1}명"
+msgstr "{0} / {1}명"
+
+#. Key:	Seconds
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(483)
+#: Source/VendingTower/VTRoomWidget.cpp(483)
+msgctxt "VTRoom,Seconds"
+msgid "{0}초"
+msgstr "{0}초"
+
+#. Key:	Minutes
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(484)
+#: Source/VendingTower/VTRoomWidget.cpp(484)
+msgctxt "VTRoom,Minutes"
+msgid "{0}분"
+msgstr "{0}분"
+
+#. Key:	MinutesSeconds
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(485)
+#: Source/VendingTower/VTRoomWidget.cpp(485)
+msgctxt "VTRoom,MinutesSeconds"
+msgid "{0}분 {1}초"
+msgstr "{0}분 {1}초"
+
+#. Key:	StartMatch
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(513)
+#: Source/VendingTower/VTRoomWidget.cpp(513)
+msgctxt "VTRoom,StartMatch"
+msgid "게임 시작"
+msgstr "게임 시작"
+
+#. Key:	CancelReady
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(523)
+#: Source/VendingTower/VTRoomWidget.cpp(523)
+msgctxt "VTRoom,CancelReady"
+msgid "준비 취소"
+msgstr "준비 취소"
+
+#. Key:	Ready
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(523)
+#: Source/VendingTower/VTRoomWidget.cpp(523)
+msgctxt "VTRoom,Ready"
+msgid "준비 완료"
+msgstr "준비 완료"
+
+#. Key:	HintNeedPlayersTrio
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(535)
+#: Source/VendingTower/VTRoomWidget.cpp(535)
+msgctxt "VTRoom,HintNeedPlayersTrio"
+msgid "플레이어가 모두 입장하면 시작할 수 있어요"
+msgstr "플레이어가 모두 입장하면 시작할 수 있어요"
+
+#. Key:	HintNeedPlayer
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(536)
+#: Source/VendingTower/VTRoomWidget.cpp(536)
+msgctxt "VTRoom,HintNeedPlayer"
+msgid "상대가 입장하면 게임을 시작할 수 있어요"
+msgstr "상대가 입장하면 게임을 시작할 수 있어요"
+
+#. Key:	HintNeedReadyTrio
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(541)
+#: Source/VendingTower/VTRoomWidget.cpp(541)
+msgctxt "VTRoom,HintNeedReadyTrio"
+msgid "모든 도전자가 준비 버튼을 누르면 시작할 수 있어요"
+msgstr "모든 도전자가 준비 버튼을 누르면 시작할 수 있어요"
+
+#. Key:	HintNeedReady
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(542)
+#: Source/VendingTower/VTRoomWidget.cpp(542)
+msgctxt "VTRoom,HintNeedReady"
+msgid "상대가 준비 버튼을 누르면 시작할 수 있어요"
+msgstr "상대가 준비 버튼을 누르면 시작할 수 있어요"
+
+#. Key:	HintReadyToStart
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(546)
+#: Source/VendingTower/VTRoomWidget.cpp(546)
+msgctxt "VTRoom,HintReadyToStart"
+msgid "모두 준비 완료! 게임 시작을 눌러 주세요"
+msgstr "모두 준비 완료! 게임 시작을 눌러 주세요"
+
+#. Key:	HintWaitHost
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(552)
+#: Source/VendingTower/VTRoomWidget.cpp(552)
+msgctxt "VTRoom,HintWaitHost"
+msgid "방장이 게임을 시작하길 기다리고 있어요"
+msgstr "방장이 게임을 시작하길 기다리고 있어요"
+
+#. Key:	HintPressReady
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(553)
+#: Source/VendingTower/VTRoomWidget.cpp(553)
+msgctxt "VTRoom,HintPressReady"
+msgid "준비가 되면 오른쪽 버튼을 눌러 주세요"
+msgstr "준비가 되면 오른쪽 버튼을 눌러 주세요"
+
+#. Key:	Me
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(61)
+#: Source/VendingTower/VTRoomWidget.cpp(61)
+msgctxt "VTRoom,Me"
+msgid "나"
+msgstr "나"
+
+#. Key:	WaitingSlot
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(67)
+#: Source/VendingTower/VTRoomWidget.cpp(67)
+msgctxt "VTRoom,WaitingSlot"
+msgid "빈 자리"
+msgstr "빈 자리"
+
+#. Key:	WaitingSub
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(75)
+#: Source/VendingTower/VTRoomWidget.cpp(75)
+msgctxt "VTRoom,WaitingSub"
+msgid "상대를 기다리는 중..."
+msgstr "상대를 기다리는 중..."
+
+#. Key:	Open
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(79)
+#: Source/VendingTower/VTRoomWidget.cpp(79)
+msgctxt "VTRoom,Open"
+msgid "입장 대기"
+msgstr "입장 대기"
+
+#. Key:	Sub
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(89)
+#: Source/VendingTower/VTRoomWidget.cpp(89)
+msgctxt "VTRoom,Sub"
+msgid "WAITING ROOM"
+msgstr "WAITING ROOM"
+
+#. Key:	DefaultTitle
+#. SourceLocation:	Source/VendingTower/VTRoomWidget.cpp(90)
+#: Source/VendingTower/VTRoomWidget.cpp(90)
+msgctxt "VTRoom,DefaultTitle"
+msgid "자판기 타워 대결"
+msgstr "자판기 타워 대결"
+
+#. Key:	TravelFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(231)
+#: Source/VendingTower/VTSessionSubsystem.cpp(231)
+msgctxt "VTSession,TravelFailed"
+msgid "방으로 이동하지 못했습니다 ({0})"
+msgstr "방으로 이동하지 못했습니다 ({0})"
+
+#. Key:	ConnectFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(288)
+#: Source/VendingTower/VTSessionSubsystem.cpp(288)
+msgctxt "VTSession,ConnectFailed"
+msgid "연결에 실패했습니다 ({0})"
+msgstr "연결에 실패했습니다 ({0})"
+
+#. Key:	NoService
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(323)
+#: Source/VendingTower/VTSessionSubsystem.cpp(323)
+msgctxt "VTSession,NoService"
+msgid "온라인 서비스를 찾을 수 없습니다"
+msgstr "온라인 서비스를 찾을 수 없습니다"
+
+#. Key:	DestroyFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(361)
+#: Source/VendingTower/VTSessionSubsystem.cpp(361)
+msgctxt "VTSession,DestroyFailed"
+msgid "이전 방을 지우지 못했습니다. 잠시 후 다시 시도해 주세요"
+msgstr "이전 방을 지우지 못했습니다. 잠시 후 다시 시도해 주세요"
+
+#. Key:	NoLocalPlayer
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(375)
+#: Source/VendingTower/VTSessionSubsystem.cpp(375)
+msgctxt "VTSession,NoLocalPlayer"
+msgid "방을 만들 수 없습니다 (로컬 플레이어 없음)"
+msgstr "방을 만들 수 없습니다 (로컬 플레이어 없음)"
+
+#. Key:	Busy
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(384)
+#: Source/VendingTower/VTSessionSubsystem.cpp(384)
+msgctxt "VTSession,Busy"
+msgid "이전 방 작업이 아직 끝나지 않았습니다. 잠시 후 다시 시도해 주세요"
+msgstr "이전 방 작업이 아직 끝나지 않았습니다. 잠시 후 다시 시도해 주세요"
+
+#. Key:	CreateRejected
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(443)
+#: Source/VendingTower/VTSessionSubsystem.cpp(443)
+msgctxt "VTSession,CreateRejected"
+msgid "방 만들기 요청이 거절되었습니다"
+msgstr "방 만들기 요청이 거절되었습니다"
+
+#. Key:	ArenaBasic
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(46)
+#: Source/VendingTower/VTSessionSubsystem.cpp(46)
+msgctxt "VTSession,ArenaBasic"
+msgid "기본 맵"
+msgstr "기본 맵"
+
+#. Key:	ArenaWide
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(47)
+#: Source/VendingTower/VTSessionSubsystem.cpp(47)
+msgctxt "VTSession,ArenaWide"
+msgid "넓은 맵"
+msgstr "넓은 맵"
+
+#. Key:	ArenaSubway
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(48)
+#: Source/VendingTower/VTSessionSubsystem.cpp(48)
+msgctxt "VTSession,ArenaSubway"
+msgid "지하철역"
+msgstr "지하철역"
+
+#. Key:	CreateFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(490)
+#: Source/VendingTower/VTSessionSubsystem.cpp(490)
+msgctxt "VTSession,CreateFailed"
+msgid "방을 만들지 못했습니다. 네트워크/Steam 상태를 확인 후 다시 시도해 주세요"
+msgstr "방을 만들지 못했습니다. 네트워크/Steam 상태를 확인 후 다시 시도해 주세요"
+
+#. Key:	LoadingArena
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(505)
+#: Source/VendingTower/VTSessionSubsystem.cpp(505)
+msgctxt "VTSession,LoadingArena"
+msgid "아레나 불러오는 중..."
+msgstr "아레나 불러오는 중..."
+
+#. Key:	OpenFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(516)
+#: Source/VendingTower/VTSessionSubsystem.cpp(516)
+msgctxt "VTSession,OpenFailed"
+msgid "아레나 월드를 열지 못했습니다"
+msgstr "아레나 월드를 열지 못했습니다"
+
+#. Key:	ArenaUnknown
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(56)
+#: Source/VendingTower/VTSessionSubsystem.cpp(56)
+msgctxt "VTSession,ArenaUnknown"
+msgid "알 수 없는 맵"
+msgstr "알 수 없는 맵"
+
+#. Key:	FindRejected
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(598)
+#: Source/VendingTower/VTSessionSubsystem.cpp(598)
+msgctxt "VTSession,FindRejected"
+msgid "방 찾기 요청이 거절되었습니다"
+msgstr "방 찾기 요청이 거절되었습니다"
+
+#. Key:	FindFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(616)
+#: Source/VendingTower/VTSessionSubsystem.cpp(616)
+msgctxt "VTSession,FindFailed"
+msgid "방을 찾지 못했습니다"
+msgstr "방을 찾지 못했습니다"
+
+#. Key:	Host
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(640)
+#: Source/VendingTower/VTSessionSubsystem.cpp(640)
+msgctxt "VTSession,Host"
+msgid "방장"
+msgstr "방장"
+
+#. Key:	NoRoom
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(674)
+#: Source/VendingTower/VTSessionSubsystem.cpp(674)
+msgctxt "VTSession,NoRoom"
+msgid "참가할 방이 없습니다. 다시 찾아 주세요"
+msgstr "참가할 방이 없습니다. 다시 찾아 주세요"
+
+#. Key:	Cleaning
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(694)
+#: Source/VendingTower/VTSessionSubsystem.cpp(694)
+msgctxt "VTSession,Cleaning"
+msgid "이전 방을 정리 중입니다. 잠시 후 다시 시도해 주세요"
+msgstr "이전 방을 정리 중입니다. 잠시 후 다시 시도해 주세요"
+
+#. Key:	CleanFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(711)
+#: Source/VendingTower/VTSessionSubsystem.cpp(711)
+msgctxt "VTSession,CleanFailed"
+msgid "이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"
+msgstr "이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"
+
+#. Key:	JoinRejected
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(742)
+#: Source/VendingTower/VTSessionSubsystem.cpp(742)
+msgctxt "VTSession,JoinRejected"
+msgid "참가 요청이 거절되었습니다"
+msgstr "참가 요청이 거절되었습니다"
+
+#. Key:	RoomFull
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(759)
+#: Source/VendingTower/VTSessionSubsystem.cpp(759)
+msgctxt "VTSession,RoomFull"
+msgid "방이 꽉 찼습니다"
+msgstr "방이 꽉 찼습니다"
+
+#. Key:	JoinFailed
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(760)
+#: Source/VendingTower/VTSessionSubsystem.cpp(760)
+msgctxt "VTSession,JoinFailed"
+msgid "방에 참가하지 못했습니다"
+msgstr "방에 참가하지 못했습니다"
+
+#. Key:	NoAddress
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(767)
+#: Source/VendingTower/VTSessionSubsystem.cpp(767)
+msgctxt "VTSession,NoAddress"
+msgid "방장 주소를 얻지 못했습니다"
+msgstr "방장 주소를 얻지 못했습니다"
+
+#. Key:	NoController
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(774)
+#: Source/VendingTower/VTSessionSubsystem.cpp(774)
+msgctxt "VTSession,NoController"
+msgid "플레이어 컨트롤러가 없습니다"
+msgstr "플레이어 컨트롤러가 없습니다"
+
+#. Key:	Joining
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(783)
+#: Source/VendingTower/VTSessionSubsystem.cpp(783)
+msgctxt "VTSession,Joining"
+msgid "방에 참가하는 중..."
+msgstr "방에 참가하는 중..."
+
+#. Key:	LoadingTutorial
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(823)
+#: Source/VendingTower/VTSessionSubsystem.cpp(823)
+msgctxt "VTSession,LoadingTutorial"
+msgid "튜토리얼 준비 중..."
+msgstr "튜토리얼 준비 중..."
+
+#. Key:	BackToMenu
+#. SourceLocation:	Source/VendingTower/VTSessionSubsystem.cpp(902)
+#: Source/VendingTower/VTSessionSubsystem.cpp(902)
+msgctxt "VTSession,BackToMenu"
+msgid "메인 메뉴로 돌아가는 중..."
+msgstr "메인 메뉴로 돌아가는 중..."
+
+#. Key:	RankName
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(110)
+#: Source/VendingTower/VTTowerReveal.cpp(110)
+msgctxt "VTTowerReveal,RankName"
+msgid "{0}위 · {1}"
+msgstr "{0}위 · {1}"
+
+#. Key:	LeftName
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(111)
+#: Source/VendingTower/VTTowerReveal.cpp(111)
+msgctxt "VTTowerReveal,LeftName"
+msgid "{0} · 나감"
+msgstr "{0} · 나감"
+
+#. Key:	Nothing
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(116)
+#: Source/VendingTower/VTTowerReveal.cpp(116)
+msgctxt "VTTowerReveal,Nothing"
+msgid "하나도 못 쌓음"
+msgstr "하나도 못 쌓음"
+
+#. Key:	Collapsed
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(117)
+#: Source/VendingTower/VTTowerReveal.cpp(117)
+msgctxt "VTTowerReveal,Collapsed"
+msgid "다 무너짐"
+msgstr "다 무너짐"
+
+#. Key:	Height
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(118)
+#: Source/VendingTower/VTTowerReveal.cpp(118)
+msgctxt "VTTowerReveal,Height"
+msgid "남은 탑 {0} m"
+msgstr "남은 탑 {0} m"
+
+#. Key:	Title
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(89)
+#: Source/VendingTower/VTTowerReveal.cpp(89)
+msgctxt "VTTowerReveal,Title"
+msgid "상대 탑은 여기 있었어요!"
+msgstr "상대 탑은 여기 있었어요!"
+
+#. Key:	EndSub
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(114)
+#: Source/VendingTower/VTTutorial.cpp(114)
+msgctxt "VTTutorial,EndSub"
+msgid "TUTORIAL"
+msgstr "TUTORIAL"
+
+#. Key:	EndTitle
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(115)
+#: Source/VendingTower/VTTutorial.cpp(115)
+msgctxt "VTTutorial,EndTitle"
+msgid "튜토리얼 끝!"
+msgstr "튜토리얼 끝!"
+
+#. Key:	EndLine
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(118)
+#: Source/VendingTower/VTTutorial.cpp(118)
+msgctxt "VTTutorial,EndLine"
+msgid "이제 진짜 상대와 겨뤄 보세요."
+msgstr "이제 진짜 상대와 겨뤄 보세요."
+
+#. Key:	PlayAI
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(119)
+#: Source/VendingTower/VTTutorial.cpp(119)
+msgctxt "VTTutorial,PlayAI"
+msgid "쉬운 AI와 한 판"
+msgstr "쉬운 AI와 한 판"
+
+#. Key:	ToMenu
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(121)
+#: Source/VendingTower/VTTutorial.cpp(121)
+msgctxt "VTTutorial,ToMenu"
+msgid "메인 메뉴로"
+msgstr "메인 메뉴로"
+
+#. Key:	Chapter
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(139)
+#: Source/VendingTower/VTTutorial.cpp(139)
+msgctxt "VTTutorial,Chapter"
+msgid "{0} / {1}  {2}"
+msgstr "{0} / {1}  {2}"
+
+#. Key:	Target
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(245)
+#: Source/VendingTower/VTTutorial.cpp(245)
+msgctxt "VTTutorial,Target"
+msgid "▼ {0} m"
+msgstr "▼ {0} m"
+
+#. Key:	Praise1
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(351)
+#: Source/VendingTower/VTTutorial.cpp(351)
+msgctxt "VTTutorial,Praise1"
+msgid "좋아요!"
+msgstr "좋아요!"
+
+#. Key:	Praise2
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(351)
+#: Source/VendingTower/VTTutorial.cpp(351)
+msgctxt "VTTutorial,Praise2"
+msgid "잘했어요!"
+msgstr "잘했어요!"
+
+#. Key:	Praise3
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(351)
+#: Source/VendingTower/VTTutorial.cpp(351)
+msgctxt "VTTutorial,Praise3"
+msgid "완벽해요!"
+msgstr "완벽해요!"
+
+#. Key:	LMove
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(376)
+#: Source/VendingTower/VTTutorial.cpp(376)
+msgctxt "VTTutorial,LMove"
+msgid "빛나는 곳까지 가 보세요"
+msgstr "빛나는 곳까지 가 보세요"
+
+#. Key:	TMove
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(376)
+#: Source/VendingTower/VTTutorial.cpp(376)
+msgctxt "VTTutorial,TMove"
+msgid "움직이기"
+msgstr "움직이기"
+
+#. Key:	LJump
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(377)
+#: Source/VendingTower/VTTutorial.cpp(377)
+msgctxt "VTTutorial,LJump"
+msgid "뛰어 보세요"
+msgstr "뛰어 보세요"
+
+#. Key:	LDouble
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(378)
+#: Source/VendingTower/VTTutorial.cpp(378)
+msgctxt "VTTutorial,LDouble"
+msgid "공중에서 한 번 더 뛰어 보세요"
+msgstr "공중에서 한 번 더 뛰어 보세요"
+
+#. Key:	LPick
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(379)
+#: Source/VendingTower/VTTutorial.cpp(379)
+msgctxt "VTTutorial,LPick"
+msgid "조준선을 바닥에 맞춰 초록 판이 뜨는 곳을 고르세요"
+msgstr "조준선을 바닥에 맞춰 초록 판이 뜨는 곳을 고르세요"
+
+#. Key:	TPick
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(379)
+#: Source/VendingTower/VTTutorial.cpp(379)
+msgctxt "VTTutorial,TPick"
+msgid "자리 찾기"
+msgstr "자리 찾기"
+
+#. Key:	LDrop
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(380)
+#: Source/VendingTower/VTTutorial.cpp(380)
+msgctxt "VTTutorial,LDrop"
+msgid "물건이 탑 한가운데에 올 때 떨어뜨려요"
+msgstr "물건이 탑 한가운데에 올 때 떨어뜨려요"
+
+#. Key:	TStack
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(380)
+#: Source/VendingTower/VTTutorial.cpp(380)
+msgctxt "VTTutorial,TStack"
+msgid "쌓기"
+msgstr "쌓기"
+
+#. Key:	LStack
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(382)
+#: Source/VendingTower/VTTutorial.cpp(382)
+msgctxt "VTTutorial,LStack"
+msgid "가운데에 맞춰 {0}개 쌓기  ({1} / {0})"
+msgstr "가운데에 맞춰 {0}개 쌓기  ({1} / {0})"
+
+#. Key:	LApproach
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(383)
+#: Source/VendingTower/VTTutorial.cpp(383)
+msgctxt "VTTutorial,LApproach"
+msgid "연습 상대에게 다가가세요"
+msgstr "연습 상대에게 다가가세요"
+
+#. Key:	TFight
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(383)
+#: Source/VendingTower/VTTutorial.cpp(383)
+msgctxt "VTTutorial,TFight"
+msgid "싸우기"
+msgstr "싸우기"
+
+#. Key:	LCombo
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(385)
+#: Source/VendingTower/VTTutorial.cpp(385)
+msgctxt "VTTutorial,LCombo"
+msgid "연달아 눌러 연속 공격  ({0} / {1})"
+msgstr "연달아 눌러 연속 공격  ({0} / {1})"
+
+#. Key:	LGuard
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(386)
+#: Source/VendingTower/VTTutorial.cpp(386)
+msgctxt "VTTutorial,LGuard"
+msgid "상대 주먹에 맞춰 누르고 있으면 막아요"
+msgstr "상대 주먹에 맞춰 누르고 있으면 막아요"
+
+#. Key:	LDash
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(387)
+#: Source/VendingTower/VTTutorial.cpp(387)
+msgctxt "VTTutorial,LDash"
+msgid "돌진: 빠르게 나아가며 부딪친 상대를 넘어뜨려요"
+msgstr "돌진: 빠르게 나아가며 부딪친 상대를 넘어뜨려요"
+
+#. Key:	TSkill
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(387)
+#: Source/VendingTower/VTTutorial.cpp(387)
+msgctxt "VTTutorial,TSkill"
+msgid "스킬"
+msgstr "스킬"
+
+#. Key:	LThrow
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(388)
+#: Source/VendingTower/VTTutorial.cpp(388)
+msgctxt "VTTutorial,LThrow"
+msgid "조준선을 연습 상대에 맞추세요"
+msgstr "조준선을 연습 상대에 맞추세요"
+
+#. Key:	LHook
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(389)
+#: Source/VendingTower/VTTutorial.cpp(389)
+msgctxt "VTTutorial,LHook"
+msgid "조금 떨어져서 연습 상대를 조준하세요"
+msgstr "조금 떨어져서 연습 상대를 조준하세요"
+
+#. Key:	LBreak
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(390)
+#: Source/VendingTower/VTTutorial.cpp(390)
+msgctxt "VTTutorial,LBreak"
+msgid "상대 탑을 찾아 모두 부수면 이겨요"
+msgstr "상대 탑을 찾아 모두 부수면 이겨요"
+
+#. Key:	TBreak
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(390)
+#: Source/VendingTower/VTTutorial.cpp(390)
+msgctxt "VTTutorial,TBreak"
+msgid "부수기"
+msgstr "부수기"
+
+#. Key:	LDone
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(391)
+#: Source/VendingTower/VTTutorial.cpp(391)
+msgctxt "VTTutorial,LDone"
+msgid "상대 탑이 무너졌어요!"
+msgstr "상대 탑이 무너졌어요!"
+
+#. Key:	PMovePad
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(510)
+#: Source/VendingTower/VTTutorial.cpp(510)
+msgctxt "VTTutorial,PMovePad"
+msgid "움직여 보세요. 둘러볼 때는 오른쪽 스틱을 움직여요"
+msgstr "움직여 보세요. 둘러볼 때는 오른쪽 스틱을 움직여요"
+
+#. Key:	PMove
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(511)
+#: Source/VendingTower/VTTutorial.cpp(511)
+msgctxt "VTTutorial,PMove"
+msgid "움직여 보세요. 둘러볼 때는 마우스를 움직여요"
+msgstr "움직여 보세요. 둘러볼 때는 마우스를 움직여요"
+
+#. Key:	PJump
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(521)
+#: Source/VendingTower/VTTutorial.cpp(521)
+msgctxt "VTTutorial,PJump"
+msgid "점프!"
+msgstr "점프!"
+
+#. Key:	PDouble
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(534)
+#: Source/VendingTower/VTTutorial.cpp(534)
+msgctxt "VTTutorial,PDouble"
+msgid "공중에서 한 번 더!"
+msgstr "공중에서 한 번 더!"
+
+#. Key:	PPick
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(557)
+#: Source/VendingTower/VTTutorial.cpp(557)
+msgctxt "VTTutorial,PPick"
+msgid "초록 판이 뜬 자리에 탑을 세워요"
+msgstr "초록 판이 뜬 자리에 탑을 세워요"
+
+#. Key:	PDrop
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(565)
+#: Source/VendingTower/VTTutorial.cpp(565)
+msgctxt "VTTutorial,PDrop"
+msgid "지금! 가운데에서 떨어뜨리세요"
+msgstr "지금! 가운데에서 떨어뜨리세요"
+
+#. Key:	PCombo
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(603)
+#: Source/VendingTower/VTTutorial.cpp(603)
+msgctxt "VTTutorial,PCombo"
+msgid "연달아 눌러 연속 공격!"
+msgstr "연달아 눌러 연속 공격!"
+
+#. Key:	PDash
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(628)
+#: Source/VendingTower/VTTutorial.cpp(628)
+msgctxt "VTTutorial,PDash"
+msgid "돌진!"
+msgstr "돌진!"
+
+#. Key:	PHook
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(657)
+#: Source/VendingTower/VTTutorial.cpp(657)
+msgctxt "VTTutorial,PHook"
+msgid "갈고리! 걸린 곳으로 날아가요"
+msgstr "갈고리! 걸린 곳으로 날아가요"
+
+#. Key:	PThrow
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(657)
+#: Source/VendingTower/VTTutorial.cpp(657)
+msgctxt "VTTutorial,PThrow"
+msgid "물건 던지기!"
+msgstr "물건 던지기!"
+
+#. Key:	Win
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(672)
+#: Source/VendingTower/VTTutorial.cpp(672)
+msgctxt "VTTutorial,Win"
+msgid "승리!"
+msgstr "승리!"
+
+#. Key:	PGuard
+#. SourceLocation:	Source/VendingTower/VTTutorial.cpp(705)
+#: Source/VendingTower/VTTutorial.cpp(705)
+msgctxt "VTTutorial,PGuard"
+msgid "누르고 있으면 막아요!"
+msgstr "누르고 있으면 막아요!"
+
+#. Key:	LeftClick
+#. SourceLocation:	Source/VendingTower/VTWidgetUtils.cpp(50)
+#: Source/VendingTower/VTWidgetUtils.cpp(50)
+msgctxt "VTKeys,LeftClick"
+msgid "좌클릭"
+msgstr "좌클릭"
+
+#. Key:	RightClick
+#. SourceLocation:	Source/VendingTower/VTWidgetUtils.cpp(51)
+#: Source/VendingTower/VTWidgetUtils.cpp(51)
+msgctxt "VTKeys,RightClick"
+msgid "우클릭"
+msgstr "우클릭"
+
+#. Key:	LeftStick
+#. SourceLocation:	Source/VendingTower/VTWidgetUtils.cpp(52)
+#: Source/VendingTower/VTWidgetUtils.cpp(52)
+msgctxt "VTKeys,LeftStick"
+msgid "왼쪽 스틱"
+msgstr "왼쪽 스틱"
+
+#. Key:	RightStick
+#. SourceLocation:	Source/VendingTower/VTWidgetUtils.cpp(53)
+#: Source/VendingTower/VTWidgetUtils.cpp(53)
+msgctxt "VTKeys,RightStick"
+msgid "오른쪽 스틱"
+msgstr "오른쪽 스틱"
+

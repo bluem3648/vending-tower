@@ -54,10 +54,13 @@ bool AVTPlayerController::HasHitTower(const AActor* Tower) const
 #include "VTGameState.h"
 #include "VTHUDWidget.h"
 #include "VTLoadingSubsystem.h"
+#include "VTMenuNav.h"
 #include "VTPauseMenuWidget.h"
 #include "TimerManager.h"
 #include "VTResultWidget.h"
 #include "VTTowerReveal.h"
+#include "VTTutorial.h"
+#include "VTWidgetUtils.h"
 #include "VTRoomWidget.h"
 #include "VTSessionSubsystem.h"
 
@@ -154,6 +157,8 @@ void AVTPlayerController::PostInitializeComponents()
 		{
 			Context->MapKey(DropAction, EKeys::LeftMouseButton);
 			Context->MapKey(DropAction, EKeys::SpaceBar);
+			Context->MapKey(DropAction, EKeys::Gamepad_FaceButton_Bottom);
+			Context->MapKey(DropAction, EKeys::Gamepad_RightTrigger);
 			continue;
 		}
 
@@ -170,9 +175,43 @@ void AVTPlayerController::PostInitializeComponents()
 		MapAxis(MoveAction, EKeys::A, false, true);
 		MapAxis(MouseLookAction, EKeys::MouseX, false, false);
 		MapAxis(MouseLookAction, EKeys::MouseY, true, true);
+
+		// 게임패드: 왼쪽 스틱 이동, 오른쪽 스틱 시점 (끝까지 밀면 1초에 약 200도)
+		auto MapStick = [this, Context](UInputAction* Action, FKey Key, bool bVertical, bool bLook)
+		{
+			auto& Mapping = Context->MapKey(Action, Key);
+			UInputModifierDeadZone* DeadZone = NewObject<UInputModifierDeadZone>(Context);
+			DeadZone->Type = EDeadZoneType::Axial;
+			DeadZone->LowerThreshold = 0.2f;
+			Mapping.Modifiers.Add(DeadZone);
+			if (bLook)
+			{
+				UInputModifierResponseCurveExponential* Curve = NewObject<UInputModifierResponseCurveExponential>(Context);
+				Curve->CurveExponent = FVector(1.7);
+				Mapping.Modifiers.Add(Curve);
+				if (bVertical) Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
+			}
+			if (bVertical) Mapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Context));
+			if (bLook)
+			{
+				UInputModifierScalar* Speed = NewObject<UInputModifierScalar>(Context);
+				Speed->Scalar = FVector(80.0, 50.0, 1.0);
+				Mapping.Modifiers.Add(Speed);
+				Mapping.Modifiers.Add(NewObject<UInputModifierScaleByDeltaTime>(Context));
+				Mapping.Modifiers.Add(MouseLookScale);
+			}
+		};
+		MapStick(MoveAction, EKeys::Gamepad_LeftX, false, false);
+		MapStick(MoveAction, EKeys::Gamepad_LeftY, true, false);
+		MapStick(MouseLookAction, EKeys::Gamepad_RightX, false, true);
+		MapStick(MouseLookAction, EKeys::Gamepad_RightY, true, true);
+		Context->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
+		Context->MapKey(DashAction, EKeys::Gamepad_FaceButton_Right);
+		Context->MapKey(HookAction, EKeys::Gamepad_LeftShoulder);
 		if (Phase == EVTMatchPhase::Explore)
 		{
 			Context->MapKey(ConfirmAction, EKeys::LeftMouseButton);
+			Context->MapKey(ConfirmAction, EKeys::Gamepad_RightTrigger);
 			// 이동은 싸움 단계와 같다: 점프·돌진·갈고리
 			Context->MapKey(JumpAction, EKeys::SpaceBar);
 			Context->MapKey(DashAction, EKeys::LeftShift);
@@ -186,10 +225,17 @@ void AVTPlayerController::PostInitializeComponents()
 			Context->MapKey(DashAction, EKeys::LeftShift);
 			Context->MapKey(ThrowAction, EKeys::E);
 			Context->MapKey(HookAction, EKeys::Q);
+			// 조준하는 오른손 엄지를 떼지 않게 공격·가드·던지기는 방아쇠 쪽에 둔다
+			Context->MapKey(PunchAction, EKeys::Gamepad_RightTrigger);
+			Context->MapKey(PunchAction, EKeys::Gamepad_FaceButton_Left);
+			Context->MapKey(GuardAction, EKeys::Gamepad_LeftTrigger);
+			Context->MapKey(ThrowAction, EKeys::Gamepad_RightShoulder);
+			const FKey PadEmotes[] = { EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left };
 			const FKey EmoteKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
 			for (int32 i = 0; i < EmoteActions.Num(); ++i)
 			{
 				Context->MapKey(EmoteActions[i], EmoteKeys[i]);
+				Context->MapKey(EmoteActions[i], PadEmotes[i]);
 			}
 		}
 	}
@@ -202,6 +248,10 @@ void AVTPlayerController::BeginPlay()
 
 	if (IsLocalController())
 	{
+		if (const UVTMenuNavSubsystem* Nav = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTMenuNavSubsystem>() : nullptr)
+		{
+			bUsingGamepad = Nav->IsUsingGamepad();
+		}
 		EnsureWidgets();
 		VTUserSettings::ApplyAudio(this);
 		VTAudio::PlayAmbience(this, GetWorld()->GetMapName().EndsWith(TEXT("L_Arena_Subway")) ? TEXT("AMB_VT_Subway") : TEXT("AMB_VT_Arena"), 0.18f);
@@ -273,7 +323,7 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 			case EVTMatchPhase::Explore:
 				if (Loading && PrevPhase == EVTMatchPhase::WaitingForPlayers)
 				{
-					Loading->BeginMatchStartTransition(FText::FromString(TEXT("매치 시작 준비 중...")));
+					Loading->BeginMatchStartTransition(NSLOCTEXT("VTLoading", "StartingMatch", "매치 시작 준비 중..."));
 				}
 				VTAudio::Play2D(this, PrevPhase == EVTMatchPhase::WaitingForPlayers ? TEXT("SFX_VT_MatchFound") : TEXT("SFX_VT_PhaseChange"), 0.85f);
 				VTAudio::PlayBGM(this, TEXT("BGM_VT_Explore"), 0.38f);
@@ -450,6 +500,10 @@ void AVTPlayerController::UpdateInputMode()
 	{
 		FocusTarget = PauseMenu;
 	}
+	else if (bTutorialMenu && TutorialWidget)
+	{
+		FocusTarget = TutorialWidget;
+	}
 	else if (GameplayPhase == EVTMatchPhase::WaitingForPlayers && RoomWidget)
 	{
 		FocusTarget = RoomWidget;
@@ -580,7 +634,7 @@ void AVTPlayerController::SetGameplayPhase(EVTMatchPhase NewPhase)
 	RefreshPhase();
 }
 
-void AVTPlayerController::RefreshPhase()
+void AVTPlayerController::RefreshPhase(bool bKeepHeldKeys)
 {
 	if (GameplayPhase == EVTMatchPhase::Result)
 	{
@@ -597,12 +651,77 @@ void AVTPlayerController::RefreshPhase()
 	auto* Input = GetLocalPlayer()->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
 	if (!Input) return;
 	Input->ClearAllMappings();
-	if (bPauseMenuOpen) return; // ESC 메뉴가 열려 있으면 캐릭터 입력을 막는다
+	if (bPauseMenuOpen || bTutorialMenu) return; // ESC 메뉴가 열려 있으면 캐릭터 입력을 막는다
 	if (GameplayPhase == EVTMatchPhase::Result || GameplayPhase == EVTMatchPhase::WaitingForPlayers) return;
 	if (UInputMappingContext* Context = PhaseMappings.FindRef(GameplayPhase).Get())
 	{
-		Input->AddMappingContext(Context, 0);
+		if (!OnlyActions.IsEmpty())
+		{
+			OnlyMapping = NewObject<UInputMappingContext>(this);
+			for (const FEnhancedActionKeyMapping& Mapping : Context->GetMappings())
+			{
+				if (OnlyActions.Contains(Mapping.Action.Get()))
+				{
+					OnlyMapping->MapKey(Mapping.Action, Mapping.Key).Modifiers = Mapping.Modifiers;
+				}
+			}
+			Context = OnlyMapping;
+		}
+		FModifyContextOptions Options;
+		Options.bIgnoreAllPressedKeysUntilRelease = !bKeepHeldKeys;
+		Input->AddMappingContext(Context, 0, Options);
 	}
+}
+
+void AVTPlayerController::SetOnlyActions(const TArray<UInputAction*>& Actions)
+{
+	OnlyActions.Reset();
+	for (UInputAction* Action : Actions) OnlyActions.Add(Action);
+	// 풀릴 때는 누르고 있는 키(가드, 이동)가 그대로 이어진다
+	RefreshPhase(OnlyActions.IsEmpty());
+}
+
+bool AVTPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	const bool bPressed = Params.Event == IE_Pressed || (Params.Event == IE_Axis && FMath::Abs(Params.AmountDepressed) > 0.4f);
+	if (bPressed) bUsingGamepad = Params.Key.IsGamepadKey();
+	return Super::InputKey(Params);
+}
+
+TArray<FText> AVTPlayerController::GetKeyNames(const TArray<UInputAction*>& Actions) const
+{
+	TArray<FText> Names;
+	for (const UInputAction* Action : Actions)
+	{
+		if (Action == MoveAction && !bUsingGamepad)
+		{
+			for (const FKey& Key : { EKeys::W, EKeys::A, EKeys::S, EKeys::D }) Names.Add(VTWidgetUtils::GetKeyName(Key));
+			continue;
+		}
+		const FKey Key = FindKey(Action, bUsingGamepad);
+		if (Key.IsValid()) Names.Add(VTWidgetUtils::GetKeyName(Key));
+	}
+	return Names;
+}
+
+FKey AVTPlayerController::FindKey(const UInputAction* Action, bool bGamepad) const
+{
+	if (Action == MoveAction) return bGamepad ? EKeys::Gamepad_LeftY : EKeys::W;
+	if (const UInputMappingContext* Context = PhaseMappings.FindRef(GameplayPhase).Get())
+	{
+		for (const FEnhancedActionKeyMapping& Mapping : Context->GetMappings())
+		{
+			if (Mapping.Action == Action && Mapping.Key.IsGamepadKey() == bGamepad) return Mapping.Key;
+		}
+	}
+	return EKeys::Invalid;
+}
+
+void AVTPlayerController::ShowTutorialMenu()
+{
+	bTutorialMenu = true;
+	RefreshPhase();
+	UpdateInputMode();
 }
 
 // ------------------------------------------------------------------ ESC 메뉴
@@ -631,7 +750,7 @@ void AVTPlayerController::TogglePauseMenu()
 		return;
 	}
 	// 대기실과 결과 화면에는 자체 설정/나가기 버튼이 있으므로 일시정지 창을 겹치지 않는다
-	if (GameplayPhase == EVTMatchPhase::WaitingForPlayers || GameplayPhase == EVTMatchPhase::Result)
+	if (GameplayPhase == EVTMatchPhase::WaitingForPlayers || GameplayPhase == EVTMatchPhase::Result || bTutorialMenu)
 	{
 		return;
 	}

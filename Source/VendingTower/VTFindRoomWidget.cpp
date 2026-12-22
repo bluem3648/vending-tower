@@ -7,6 +7,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/ScrollBox.h"
 #include "Components/ScrollBoxSlot.h"
 #include "Components/SizeBox.h"
@@ -111,7 +112,9 @@ void UVTFindRoomWidget::BuildDefaultLayout()
 	AddRow(EmptyCol, EmptyHeadlineText, 0.f, HAlign_Center);
 	AddRow(EmptyCol, EmptyDetailText, 8.f, HAlign_Center);
 	EmptyStateBox->SetContent(EmptyCol);
-	ListStack->AddChildToOverlay(EmptyStateBox);
+	UOverlaySlot* EmptySlot = ListStack->AddChildToOverlay(EmptyStateBox);
+	EmptySlot->SetHorizontalAlignment(HAlign_Fill);
+	EmptySlot->SetVerticalAlignment(VAlign_Fill);
 
 	AddRow(Body, ListFrame, 14.f);
 
@@ -283,7 +286,7 @@ void UVTFindRoomWidget::PopulateRooms(const TArray<FVTMatchInfo>& Matches)
 		DotSlot->SetPadding(FMargin(0.f, 0.f, 14.f, 0.f));
 
 		UVerticalBox* InfoCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("RoomInfo_%d"), i));
-		const FString DisplayRoom = Match.RoomName.IsEmpty() ? FString::Printf(TEXT("%s의 방"), *Match.HostName) : Match.RoomName;
+		const FString DisplayRoom = Match.RoomName.IsEmpty() ? FText::Format(NSLOCTEXT("VTSession", "RoomOf", "{0}의 방"), FText::FromString(Match.HostName)).ToString() : Match.RoomName;
 		UTextBlock* TitleText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RoomTitle_%d"), i),
 			FText::FromString(DisplayRoom), 20, bJoinable ? Navy : Muted, Navy, 0, TEXT("Bold"), 0.f);
 		TitleText->SetJustification(ETextJustify::Left);

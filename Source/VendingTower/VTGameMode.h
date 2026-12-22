@@ -58,6 +58,12 @@ public:
 
 	/** true 면 사람 화면이 첫 AI 를 따라다닌다 (테스트용, ?WatchBot=1) */
 	bool bWatchBot = false;
+
+	/** 튜토리얼 한 판 (?Tutorial=1): 혼자, 시간 제한 없이 AVTTutorial 이 단계를 넘긴다 */
+	bool bTutorial = false;
+	AVTVendingCharacter* GetPracticeDummy() const { return PracticeDummy.Get(); }
+	/** 튜토리얼의 마지막: 내 탑에서 먼 곳에 부술 탑을 세운다 */
+	AVTTower* SpawnTutorialTower();
 	void WatchBot();
 
 	/** true 면 인원이 차면 대기실을 건너뛰고 바로 시작 (?AutoStart=1 로 켤 수 있음) */
@@ -186,6 +192,6 @@ public:
 	FTimerHandle PhaseTimer;
 	void (AVTGameMode::*PendingNext)() = nullptr;
 	bool bMatchStarted = false;
-	FString RoomName = TEXT("자판기 타워 대결");
+	FString RoomName;   // 비어 있으면 화면마다 자기 언어로 기본 이름을 보여 준다
 	bool bQuickMatch = false;
 };

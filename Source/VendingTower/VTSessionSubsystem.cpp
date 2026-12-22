@@ -15,6 +15,8 @@
 #include "VTLoadingSubsystem.h"
 #include "VendingTower.h"
 
+#define LOCTEXT_NAMESPACE "VTSession"
+
 namespace
 {
 	/**
@@ -97,17 +99,17 @@ FString UVTSessionSubsystem::GetLocalPlayerDisplayName() const
 			}
 		}
 	}
-	return TEXT("플레이어");
+	return LOCTEXT("Player", "플레이어").ToString();
 }
 
 FString UVTSessionSubsystem::GetDefaultRoomName() const
 {
 	const FString Nick = GetLocalPlayerDisplayName();
-	if (!Nick.IsEmpty() && Nick != TEXT("플레이어"))
+	if (!Nick.IsEmpty() && Nick != LOCTEXT("Player", "플레이어").ToString())
 	{
-		return FString::Printf(TEXT("%s의 방"), *Nick).Left(24);
+		return FText::Format(LOCTEXT("RoomOf", "{0}의 방"), FText::FromString(Nick)).ToString().Left(24);
 	}
-	return TEXT("자판기 타워 대결");
+	return LOCTEXT("DefaultRoom", "자판기 타워 대결").ToString();
 }
 
 FString UVTSessionSubsystem::SanitizeRoomName(const FString& RawName, const FString& Fallback)
@@ -226,7 +228,7 @@ void UVTSessionSubsystem::HandleTravelFailure(UWorld* World, ETravelFailure::Typ
 	UE_LOG(LogVendingTower, Error, TEXT("[Session] 맵 이동 실패 (%d): %s"), static_cast<int32>(FailureType), *ErrorString);
 
 	ResetFailedConnection();
-	Fail(FString::Printf(TEXT("방으로 이동하지 못했습니다 (%s)"), *ErrorString));
+	Fail(FText::Format(LOCTEXT("TravelFailed", "방으로 이동하지 못했습니다 ({0})"), FText::FromString(ErrorString)).ToString());
 }
 
 void UVTSessionSubsystem::ResetFailedConnection()
@@ -283,7 +285,7 @@ void UVTSessionSubsystem::HandleNetworkFailure(UWorld* World, UNetDriver* NetDri
 				ActiveLoading->CancelTravel();
 			}
 		}
-		Fail(FString::Printf(TEXT("연결에 실패했습니다 (%s)"), *ErrorString));
+		Fail(FText::Format(LOCTEXT("ConnectFailed", "연결에 실패했습니다 ({0})"), FText::FromString(ErrorString)).ToString());
 	}
 }
 
@@ -318,7 +320,7 @@ void UVTSessionSubsystem::CreateMatchWithOptions(const FVTRoomCreateOptions& Opt
 	IOnlineSessionPtr Sessions = GetSessionInterface();
 	if (!Sessions.IsValid())
 	{
-		Fail(TEXT("온라인 서비스를 찾을 수 없습니다"));
+		Fail(LOCTEXT("NoService", "온라인 서비스를 찾을 수 없습니다").ToString());
 		return;
 	}
 
@@ -356,7 +358,7 @@ void UVTSessionSubsystem::CreateMatchWithOptions(const FVTRoomCreateOptions& Opt
 			Sessions->ClearOnDestroySessionCompleteDelegate_Handle(DestroyHandle);
 			DestroyHandle.Reset();
 			AfterDestroy = EAfterDestroy::None;
-			Fail(TEXT("이전 방을 지우지 못했습니다. 잠시 후 다시 시도해 주세요"));
+			Fail(LOCTEXT("DestroyFailed", "이전 방을 지우지 못했습니다. 잠시 후 다시 시도해 주세요").ToString());
 		}
 		return;
 	}
@@ -370,7 +372,7 @@ void UVTSessionSubsystem::StartCreate()
 	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
 	if (!Sessions.IsValid() || !LocalPlayer)
 	{
-		Fail(TEXT("방을 만들 수 없습니다 (로컬 플레이어 없음)"));
+		Fail(LOCTEXT("NoLocalPlayer", "방을 만들 수 없습니다 (로컬 플레이어 없음)").ToString());
 		return;
 	}
 
@@ -379,7 +381,7 @@ void UVTSessionSubsystem::StartCreate()
 		const EOnlineSessionState::Type State = Sessions->GetSessionState(NAME_GameSession);
 		if (State == EOnlineSessionState::Creating || State == EOnlineSessionState::Destroying)
 		{
-			Fail(TEXT("이전 방 작업이 아직 끝나지 않았습니다. 잠시 후 다시 시도해 주세요"));
+			Fail(LOCTEXT("Busy", "이전 방 작업이 아직 끝나지 않았습니다. 잠시 후 다시 시도해 주세요").ToString());
 			return;
 		}
 	}
@@ -438,7 +440,7 @@ void UVTSessionSubsystem::StartCreate()
 			ScheduleDeferredAction(0.4f, [this]() { StartCreate(); });
 			return;
 		}
-		Fail(TEXT("방 만들기 요청이 거절되었습니다"));
+		Fail(LOCTEXT("CreateRejected", "방 만들기 요청이 거절되었습니다").ToString());
 	}
 }
 
@@ -485,7 +487,7 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 			ScheduleDeferredAction(0.4f, [this]() { StartCreate(); });
 			return;
 		}
-		Fail(TEXT("방을 만들지 못했습니다. 네트워크/Steam 상태를 확인 후 다시 시도해 주세요"));
+		Fail(LOCTEXT("CreateFailed", "방을 만들지 못했습니다. 네트워크/Steam 상태를 확인 후 다시 시도해 주세요").ToString());
 		return;
 	}
 
@@ -500,7 +502,7 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
-		Loading->BeginTravel(FText::FromString(TEXT("아레나 불러오는 중...")), TargetMap, [WeakGI, WeakThis, TargetMap, Options]()
+		Loading->BeginTravel(LOCTEXT("LoadingArena", "아레나 불러오는 중..."), TargetMap, [WeakGI, WeakThis, TargetMap, Options]()
 		{
 			UWorld* World = WeakGI.IsValid() ? WeakGI->GetWorld() : nullptr;
 			if (!World)
@@ -511,7 +513,7 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 					{
 						Load->CancelTravel();
 					}
-					Self->Fail(TEXT("아레나 월드를 열지 못했습니다"));
+					Self->Fail(LOCTEXT("OpenFailed", "아레나 월드를 열지 못했습니다").ToString());
 				}
 				return;
 			}
@@ -527,7 +529,7 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 	}
 	else
 	{
-		Fail(TEXT("아레나 월드를 열지 못했습니다"));
+		Fail(LOCTEXT("OpenFailed", "아레나 월드를 열지 못했습니다").ToString());
 	}
 }
 
@@ -565,7 +567,7 @@ void UVTSessionSubsystem::FindMatches()
 	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
 	if (!Sessions.IsValid() || !LocalPlayer)
 	{
-		Fail(TEXT("온라인 서비스를 찾을 수 없습니다"));
+		Fail(LOCTEXT("NoService", "온라인 서비스를 찾을 수 없습니다").ToString());
 		return;
 	}
 
@@ -593,7 +595,7 @@ void UVTSessionSubsystem::FindMatches()
 	{
 		Sessions->ClearOnFindSessionsCompleteDelegate_Handle(FindHandle);
 		FindHandle.Reset();
-		Fail(TEXT("방 찾기 요청이 거절되었습니다"));
+		Fail(LOCTEXT("FindRejected", "방 찾기 요청이 거절되었습니다").ToString());
 	}
 }
 
@@ -611,7 +613,7 @@ void UVTSessionSubsystem::HandleFindComplete(bool bOk)
 
 	if (!bOk || !LastSearch.IsValid())
 	{
-		Fail(TEXT("방을 찾지 못했습니다"));
+		Fail(LOCTEXT("FindFailed", "방을 찾지 못했습니다").ToString());
 		return;
 	}
 
@@ -635,11 +637,11 @@ void UVTSessionSubsystem::HandleFindComplete(bool bOk)
 		Info.HostName = Result.Session.OwningUserName;
 		if (Info.HostName.IsEmpty())
 		{
-			Info.HostName = TEXT("방장");
+			Info.HostName = LOCTEXT("Host", "방장").ToString();
 		}
 		if (!Result.Session.SessionSettings.Get(RoomNameKey, Info.RoomName) || Info.RoomName.IsEmpty())
 		{
-			Info.RoomName = FString::Printf(TEXT("%s의 방"), *Info.HostName);
+			Info.RoomName = FText::Format(LOCTEXT("RoomOf", "{0}의 방"), FText::FromString(Info.HostName)).ToString();
 		}
 		int32 QuickFlag = 0;
 		Result.Session.SessionSettings.Get(QuickMatchKey, QuickFlag);
@@ -669,7 +671,7 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 	IOnlineSessionPtr Sessions = GetSessionInterface();
 	if (!Sessions.IsValid() || !LastSearch.IsValid() || !LastSearch->SearchResults.IsValidIndex(Index))
 	{
-		Fail(TEXT("참가할 방이 없습니다. 다시 찾아 주세요"));
+		Fail(LOCTEXT("NoRoom", "참가할 방이 없습니다. 다시 찾아 주세요").ToString());
 		return;
 	}
 
@@ -689,7 +691,7 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 	}
 	if (State == EOnlineSessionState::Destroying)
 	{
-		Fail(TEXT("이전 방을 정리 중입니다. 잠시 후 다시 시도해 주세요"));
+		Fail(LOCTEXT("Cleaning", "이전 방을 정리 중입니다. 잠시 후 다시 시도해 주세요").ToString());
 		return;
 	}
 
@@ -706,12 +708,12 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 		}
 		else
 		{
-			Fail(TEXT("이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"));
+			Fail(LOCTEXT("CleanFailed", "이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요").ToString());
 		}
 	});
 	if (!Sessions->DestroySession(NAME_GameSession, OnDestroyed) && ActiveOp == EActiveOp::Joining)
 	{
-		Fail(TEXT("이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"));
+		Fail(LOCTEXT("CleanFailed", "이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요").ToString());
 	}
 }
 
@@ -721,7 +723,7 @@ void UVTSessionSubsystem::StartJoin(const FOnlineSessionSearchResult& Result)
 	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
 	if (!Sessions.IsValid() || !LocalPlayer)
 	{
-		Fail(TEXT("참가할 방이 없습니다. 다시 찾아 주세요"));
+		Fail(LOCTEXT("NoRoom", "참가할 방이 없습니다. 다시 찾아 주세요").ToString());
 		return;
 	}
 	if (JoinHandle.IsValid())
@@ -737,7 +739,7 @@ void UVTSessionSubsystem::StartJoin(const FOnlineSessionSearchResult& Result)
 	{
 		Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle);
 		JoinHandle.Reset();
-		Fail(TEXT("참가 요청이 거절되었습니다"));
+		Fail(LOCTEXT("JoinRejected", "참가 요청이 거절되었습니다").ToString());
 	}
 }
 
@@ -754,22 +756,22 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 	if (Result != EOnJoinSessionCompleteResult::Success)
 	{
 		Fail(Result == EOnJoinSessionCompleteResult::SessionIsFull
-			? TEXT("방이 꽉 찼습니다")
-			: TEXT("방에 참가하지 못했습니다"));
+			? LOCTEXT("RoomFull", "방이 꽉 찼습니다").ToString()
+			: LOCTEXT("JoinFailed", "방에 참가하지 못했습니다").ToString());
 		return;
 	}
 
 	FString Address;
 	if (!Sessions.IsValid() || !Sessions->GetResolvedConnectString(SessionName, Address))
 	{
-		Fail(TEXT("방장 주소를 얻지 못했습니다"));
+		Fail(LOCTEXT("NoAddress", "방장 주소를 얻지 못했습니다").ToString());
 		return;
 	}
 
 	APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
 	if (!PC)
 	{
-		Fail(TEXT("플레이어 컨트롤러가 없습니다"));
+		Fail(LOCTEXT("NoController", "플레이어 컨트롤러가 없습니다").ToString());
 		return;
 	}
 
@@ -778,7 +780,7 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
-		Loading->BeginTravel(FText::FromString(TEXT("방에 참가하는 중...")), GetArenaPath(JoiningArena), [WeakGI, WeakThis, Address]()
+		Loading->BeginTravel(LOCTEXT("Joining", "방에 참가하는 중..."), GetArenaPath(JoiningArena), [WeakGI, WeakThis, Address]()
 		{
 			APlayerController* TargetPC = WeakGI.IsValid() ? WeakGI->GetFirstLocalPlayerController() : nullptr;
 			if (!TargetPC)
@@ -789,7 +791,7 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 					{
 						Load->CancelTravel();
 					}
-					Self->Fail(TEXT("플레이어 컨트롤러가 없습니다"));
+					Self->Fail(LOCTEXT("NoController", "플레이어 컨트롤러가 없습니다").ToString());
 				}
 				return;
 			}
@@ -801,6 +803,28 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 }
 
 // ---------------------------------------------------------------- 나가기
+
+void UVTSessionSubsystem::StartTutorial()
+{
+	CancelDeferredAction();
+	ActiveRoomOptions = FVTRoomCreateOptions();
+	const FString TargetMap = GetArenaPath(0);
+	TWeakObjectPtr<UGameInstance> WeakGI = GetGameInstance();
+	const auto Open = [WeakGI, TargetMap]()
+	{
+		if (UWorld* World = WeakGI.IsValid() ? WeakGI->GetWorld() : nullptr)
+		{
+			CancelStalePendingConnection(World);
+			UGameplayStatics::OpenLevel(World, FName(*TargetMap), true, TEXT("Tutorial=1"));
+		}
+	};
+	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+	{
+		Loading->BeginTravel(LOCTEXT("LoadingTutorial", "튜토리얼 준비 중..."), TargetMap, Open);
+		return;
+	}
+	Open();
+}
 
 void UVTSessionSubsystem::LeaveMatch()
 {
@@ -853,7 +877,7 @@ void UVTSessionSubsystem::HandleDestroyComplete(FName SessionName, bool bOk)
 	case EAfterDestroy::Create:
 		if (!bOk)
 		{
-			Fail(TEXT("이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요"));
+			Fail(LOCTEXT("CleanFailed", "이전 방을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요").ToString());
 			return;
 		}
 		// OSS 가 세션 정리를 완전히 끝낼 수 있게 다음 틱으로 지연해 생성한다
@@ -875,7 +899,7 @@ void UVTSessionSubsystem::TravelToMainMenu()
 	const FString TargetMap = MainMenuMap;
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
-		Loading->BeginTravel(FText::FromString(TEXT("메인 메뉴로 돌아가는 중...")), TargetMap, [WeakGI, TargetMap]()
+		Loading->BeginTravel(LOCTEXT("BackToMenu", "메인 메뉴로 돌아가는 중..."), TargetMap, [WeakGI, TargetMap]()
 		{
 			if (UWorld* World = WeakGI.IsValid() ? WeakGI->GetWorld() : nullptr)
 			{
@@ -891,3 +915,5 @@ void UVTSessionSubsystem::TravelToMainMenu()
 		UGameplayStatics::OpenLevel(World, FName(*MainMenuMap), true);
 	}
 }
+
+#undef LOCTEXT_NAMESPACE

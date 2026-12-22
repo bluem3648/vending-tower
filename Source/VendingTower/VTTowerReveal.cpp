@@ -105,7 +105,7 @@ void UVTTowerRevealWidget::ShowTowers(const FText& Outcome, const FLinearColor& 
 		UVerticalBox* Lines = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		Card->SetContent(Lines);
 
-		const FText Name = FText::FromString(Tower.PlayerName.IsEmpty() ? TEXT("플레이어") : Tower.PlayerName);
+		const FText Name = FText::FromString(Tower.PlayerName.IsEmpty() ? NSLOCTEXT("VTSession", "Player", "플레이어").ToString() : Tower.PlayerName);
 		UTextBlock* NameText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RevealName_%d"), Index),
 			Tower.Rank > 0 ? FText::Format(LOCTEXT("RankName", "{0}위 · {1}"), FText::AsNumber(Tower.Rank), Name)
 				: FText::Format(LOCTEXT("LeftName", "{0} · 나감"), Name),
@@ -137,7 +137,8 @@ FReply UVTTowerRevealWidget::NativeOnMouseButtonDown(const FGeometry& Geometry, 
 
 FReply UVTTowerRevealWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-	if (Event.GetKey() == EKeys::SpaceBar || Event.GetKey() == EKeys::Enter || Event.GetKey() == EKeys::Escape)
+	if (Event.GetKey() == EKeys::SpaceBar || Event.GetKey() == EKeys::Enter || Event.GetKey() == EKeys::Escape
+		|| Event.GetKey() == EKeys::Gamepad_FaceButton_Bottom || Event.GetKey() == EKeys::Gamepad_FaceButton_Right)
 	{
 		// 경기 끝에 누르고 있던 점프 키로 넘어가지 않게, 새로 누른 것만
 		if (!Event.IsRepeat()) OnSkip.ExecuteIfBound();

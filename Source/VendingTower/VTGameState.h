@@ -75,7 +75,7 @@ public:
 
 	// ---- 방 정보 (대기실 표시용) ----
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
-	FString RoomName = TEXT("자판기 타워 대결");
+	FString RoomName;
 
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	bool bQuickMatch = false;
@@ -101,6 +101,9 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	float ResultTime = 12.f;
+
+	/** 단계 길이가 이만큼이면 시간 제한이 없는 것 (튜토리얼). 남은 시간을 보여주지 않는다 */
+	static constexpr float NoTimeLimit = 360000.f;
 
 	/** 이번 단계에 남은 시간(초). 0 아래로는 내려가지 않는다 */
 	UFUNCTION(BlueprintPure, Category = "VT")
