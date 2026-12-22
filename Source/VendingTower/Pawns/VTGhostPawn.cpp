@@ -1,4 +1,5 @@
 #include "VTGhostPawn.h"
+#include "../AI/VTBotController.h"
 
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
@@ -139,8 +140,8 @@ void AVTGhostPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 
 bool AVTGhostPawn::IsExploring() const
 {
-    const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
-    return PC && PC->GetPawn() == this && PC->GetGameplayPhase() == EVTMatchPhase::Explore;
+    const AController* PC = GetController();
+    return VTMatch::IsPlayer(PC) && PC->GetPawn() == this && VTMatch::GetPhase(PC) == EVTMatchPhase::Explore;
 }
 
 void AVTGhostPawn::Tick(float DeltaSeconds)
@@ -150,7 +151,7 @@ void AVTGhostPawn::Tick(float DeltaSeconds)
     {
         FeetLocation = GetActorLocation() - FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     }
-    if (!IsLocallyControlled() || !IsExploring())
+    if (!VTMatch::IsLocalHuman(this) || !IsExploring())
     {
         AnchorPreview->SetVisibility(false);
         return;

@@ -13,6 +13,7 @@ public class VendingTower : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
+			"AIModule",             // AI 대전
 			"UMG",
 			"Slate",
 			"SlateCore"

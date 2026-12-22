@@ -5,6 +5,7 @@
 #include "VTTypes.h"
 #include "VTGameMode.generated.h"
 
+class AVTBotController;
 class AVTGameState;
 class AVTPlayerController;
 class AVTPlayerState;
@@ -42,6 +43,13 @@ public:
 	/** 이 인원이 모이면 시작 가능 (기본 2명) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
 	int32 PlayersToStart = 2;
+
+	/** PlayersToStart 중 AI 가 채우는 자리 수 (?Bots=1 로 지정) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot")
+	int32 BotCount = 0;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot")
+	TSubclassOf<AVTBotController> BotControllerClass;
 
 	/** true 면 인원이 차면 대기실을 건너뛰고 바로 시작 (?AutoStart=1 로 켤 수 있음) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
@@ -132,11 +140,13 @@ protected:
 	bool IsEliminated(const APlayerState* PS) const;
 
 	AVTGameState* GetVTGameState() const;
-	TArray<APlayerController*> GetMatchPlayers() const;
-	bool IsHostController(const APlayerController* PC) const;
+	/** 사람과 AI 모두. 사람이 먼저 */
+	TArray<AController*> GetMatchPlayers() const;
+	bool IsHostController(const AController* PC) const;
+	void SpawnBots();
 
 	/** 기존 폰을 지우고 Class 를 Location 에 만들어 빙의시킨다 */
-	APawn* SwapPawn(APlayerController* PC, TSubclassOf<APawn> Class, const FVector& Location, const FRotator& Rotation);
+	APawn* SwapPawn(AController* PC, TSubclassOf<APawn> Class, const FVector& Location, const FRotator& Rotation);
 
 	/** 고스트 폰이 고른 탑 위치. 인터페이스가 없으면 폰 아래 바닥 */
 	FVector QueryTowerAnchor(APawn* Ghost) const;

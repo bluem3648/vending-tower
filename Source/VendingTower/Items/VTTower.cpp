@@ -1,4 +1,5 @@
 #include "VTTower.h"
+#include "../AI/VTBotController.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 
 #include "VTItemRules.h"
@@ -221,8 +222,8 @@ void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
 {
     if (!HasAuthority() || !FMath::IsFinite(DropOffset) || !FMath::IsFinite(DropFromZ)) return;
 
-    AVTPlayerController* Controller = Cast<AVTPlayerController>(GetOwner());
-    if (!IsValid(Controller) || Controller->GetGameplayPhase() != EVTMatchPhase::Stack) return;
+    AController* Controller = Cast<AController>(GetOwner());
+    if (!VTMatch::IsPlayer(Controller) || VTMatch::GetPhase(Controller) != EVTMatchPhase::Stack) return;
 
     FVTItemType Type;
     if (!GetItemType(Kind, Type)) return;
@@ -245,13 +246,13 @@ void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
             Location.Z = FMath::Max(Up.Z, Ceiling.ImpactPoint.Z - Type.Height - 5.0);
         }
         MulticastShowMiss(Kind, Location, DropOffset >= SupportCenter ? 1.f : -1.f);
-        Controller->ShowLandingGrade(Grade);
+        VTMatch::ShowLandingGrade(Controller, Grade);
         return;
     }
 
     if (SpawnLandedItem(Type, DropOffset, DropFromZ, Grade))
     {
-        Controller->ShowLandingGrade(Grade);
+        VTMatch::ShowLandingGrade(Controller, Grade);
     }
 }
 
@@ -301,8 +302,8 @@ void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController,
 {
     if (!HasAuthority() || !FMath::IsFinite(Amount) || Amount <= 0.f) return;
 
-    const AVTPlayerController* Attacker = Cast<AVTPlayerController>(InstigatorController);
-    if (!IsValid(Attacker) || Attacker == GetOwner() || Attacker->GetGameplayPhase() != EVTMatchPhase::Fight) return;
+    const AController* Attacker = InstigatorController;
+    if (!VTMatch::IsPlayer(Attacker) || Attacker == GetOwner() || VTMatch::GetPhase(Attacker) != EVTMatchPhase::Fight) return;
 
     AVTStackItem* Top = GetTopItem();
     if (!IsValid(Top)) return;

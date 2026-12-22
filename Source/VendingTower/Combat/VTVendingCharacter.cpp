@@ -3,6 +3,7 @@
 #include "../VTPauseMenuWidget.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "../VTAudio.h"
+#include "../AI/VTBotController.h"
 #include "../VTPlayerController.h"
 #include "../Items/VTStackItem.h"
 #include "../Items/VTTower.h"
@@ -235,7 +236,7 @@ void AVTVendingCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 
 void AVTVendingCharacter::Move(const FInputActionValue& Value)
 {
-    const AVTPlayerController* PC = GetFightController();
+    const AController* PC = GetFightController();
     if (!PC || IsHitStunned() || IsAttackLocked() || bDashing || bHookPulling)
     {
         return;
@@ -456,22 +457,21 @@ void AVTVendingCharacter::UpdateGuardMovement()
     }
 }
 
-AVTPlayerController* AVTVendingCharacter::GetFightController() const
+AController* AVTVendingCharacter::GetFightController() const
 {
-    AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
+    AController* PC = GetController();
     const EVTMatchPhase ActivePhase = IsExplorer() ? EVTMatchPhase::Explore : EVTMatchPhase::Fight;
-    return IsValid(PC) && PC->GetPawn() == this && PC->GetGameplayPhase() == ActivePhase ? PC : nullptr;
+    return VTMatch::IsPlayer(PC) && PC->GetPawn() == this && VTMatch::GetPhase(PC) == ActivePhase ? PC : nullptr;
 }
 
 bool AVTVendingCharacter::ShowsEffectsHere() const
 {
-    return GetNetMode() != NM_DedicatedServer && (!IsExplorer() || IsLocallyControlled());
+    return GetNetMode() != NM_DedicatedServer && (!IsExplorer() || VTMatch::IsLocalHuman(this));
 }
 
 bool AVTVendingCharacter::IsInResultPhase() const
 {
-    const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
-    return PC && PC->GetGameplayPhase() == EVTMatchPhase::Result;
+    return VTMatch::GetPhase(GetController()) == EVTMatchPhase::Result;
 }
 
 void AVTVendingCharacter::StopForResult()
@@ -512,7 +512,7 @@ const FVTAttackSettings* AVTVendingCharacter::GetAttackSettings(EVTAttackType At
 
 void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
 {
-    AVTPlayerController* Attacker = GetFightController();
+    AController* Attacker = GetFightController();
     const FVTAttackSettings* Attack = GetAttackSettings(AttackType);
     EmoteIndex = 0;   // any attack press ends the emote
     if (!HasAuthority() || !Attacker || !Attack || IsExplorer() || IsHitStunned() || PendingAttacker.IsValid() || bIsGuarding)
@@ -667,7 +667,7 @@ void AVTVendingCharacter::CancelPendingHit()
 
 void AVTVendingCharacter::ResolvePendingHit()
 {
-    AVTPlayerController* Attacker = PendingAttacker.Get();
+    AController* Attacker = PendingAttacker.Get();
     const FVTAttackSettings* Attack = GetAttackSettings(PendingAttack);
     CancelPendingHit();
     if (HasAuthority() && Attacker && Attacker == GetFightController() && Attack)
@@ -676,7 +676,7 @@ void AVTVendingCharacter::ResolvePendingHit()
     }
 }
 
-void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerController* Attacker)
+void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AController* Attacker)
 {
     const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
     const FVector Origin = GetActorLocation();
@@ -725,19 +725,19 @@ void AVTVendingCharacter::DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerC
         if (const AVTStackItem* Item = Cast<AVTStackItem>(Hit.GetActor()))
         {
             AVTTower* Tower = Cast<AVTTower>(Item->GetOwner());
-            const AVTPlayerController* TowerOwner = IsValid(Tower) ? Cast<AVTPlayerController>(Tower->GetOwner()) : nullptr;
-            const bool bOpponentTower = IsValid(TowerOwner) && TowerOwner != Attacker;
+            const AController* TowerOwner = IsValid(Tower) ? Cast<AController>(Tower->GetOwner()) : nullptr;
+            const bool bOpponentTower = VTMatch::IsPlayer(TowerOwner) && TowerOwner != Attacker;
             if (IsValid(Tower) && (bOpponentTower || Tower->IsPracticeStack()) && !AffectedActors.Contains(Tower))
             {
                 AffectedActors.Add(Tower);
                 Tower->ApplyDamageToTop(Attack.Damage, Attacker, bHeavy);
-                if (Attacker) Attacker->MarkTowerHit(Tower);
+                VTMatch::MarkTowerHit(Attacker, Tower);
                 ClientHitConfirm(bHeavy ? 0.85f : 0.5f);
             }
         }
         else if (AVTVendingCharacter* Opponent = Cast<AVTVendingCharacter>(Hit.GetActor()))
         {
-            AVTPlayerController* OpponentController = Opponent->GetFightController();
+            AController* OpponentController = Opponent->GetFightController();
             const bool bOpponent = OpponentController && OpponentController != Attacker;
             if ((bOpponent || Opponent->bPracticeDummy) && !AffectedActors.Contains(Opponent) && !Opponent->bDead)
             {
@@ -878,7 +878,7 @@ void AVTVendingCharacter::PlayImpact(const FVector& Location, AVTVendingCharacte
 
 void AVTVendingCharacter::StartImpactRecoil(float Degrees, float Duration, FVector Direction)
 {
-    const AVTPlayerController* PC = GetFightController();
+    const APlayerController* PC = Cast<APlayerController>(GetFightController());
     if (Degrees <= 0.f || !PC || !PC->IsLocalController() || PC->GetViewTarget() != this) return;
     Degrees *= .5f * VTUserSettings::GetImpactShake();
     const double Now = GetWorld()->GetTimeSeconds();
@@ -896,7 +896,7 @@ void AVTVendingCharacter::ClientHitConfirm_Implementation(float Strength)
 
 void AVTVendingCharacter::PlayHitConfirmShake(float Strength)
 {
-    const AVTPlayerController* PC = GetFightController();
+    const APlayerController* PC = Cast<APlayerController>(GetFightController());
     if (!PC || !PC->IsLocalController() || PC->GetViewTarget() != this || !FMath::IsFinite(Strength)) return;
     Strength = FMath::Clamp(Strength, 0.f, 1.5f) * .5f * VTUserSettings::GetImpactShake();
     if (Strength <= 0.f) return;
@@ -934,7 +934,7 @@ void AVTVendingCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResul
     }
     if (RecoilDuration <= 0.f) return;
     const float Age = GetWorld()->GetTimeSeconds() - RecoilStart;
-    const AVTPlayerController* PC = GetFightController();
+    const APlayerController* PC = Cast<APlayerController>(GetFightController());
     if (Age >= RecoilDuration || !PC || !PC->IsLocalController() || PC->GetViewTarget() != this)
     {
         RecoilDuration = 0.f;

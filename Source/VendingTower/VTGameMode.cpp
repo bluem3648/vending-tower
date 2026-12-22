@@ -1,5 +1,6 @@
 #include "VTGameMode.h"
 #include "VTHUD.h"
+#include "AI/VTBotController.h"
 #include "Items/VTStackItem.h"
 #include "Items/VTTower.h"
 #include "Pawns/VTGhostPawn.h"
@@ -10,6 +11,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/SpectatorPawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,6 +40,7 @@ AVTGameMode::AVTGameMode()
 	CranePawnClass = AVTCranePawn::StaticClass();
 	TowerClass = AVTTower::StaticClass();
 	CharacterClass = AVTVendingCharacter::StaticClass();
+	BotControllerClass = AVTBotController::StaticClass();
 	SpectatorClass = ASpectatorPawn::StaticClass();
 }
 
@@ -74,6 +77,11 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	{
 		PlayersToStart = FMath::Max(1, FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Players"))));
 	}
+	if (UGameplayStatics::HasOption(Options, TEXT("Bots")))
+	{
+		BotCount = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Bots")));
+	}
+	BotCount = FMath::Clamp(BotCount, 0, PlayersToStart - 1);   // 사람 자리는 하나 이상
 	if (UGameplayStatics::HasOption(Options, TEXT("AutoStart")))
 	{
 		bAutoStartWhenFull = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("AutoStart"))) != 0;
@@ -101,9 +109,9 @@ EVTMatchPhase AVTGameMode::GetCurrentPhase() const
 	return GS ? GS->CurrentPhase : EVTMatchPhase::WaitingForPlayers;
 }
 
-TArray<APlayerController*> AVTGameMode::GetMatchPlayers() const
+TArray<AController*> AVTGameMode::GetMatchPlayers() const
 {
-	TArray<APlayerController*> Players;
+	TArray<AController*> Players;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		if (APlayerController* PC = It->Get())
@@ -114,10 +122,17 @@ TArray<APlayerController*> AVTGameMode::GetMatchPlayers() const
 			}
 		}
 	}
+	for (TActorIterator<AVTBotController> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsActorBeingDestroyed() && It->PlayerState)
+		{
+			Players.Add(*It);
+		}
+	}
 	return Players;
 }
 
-bool AVTGameMode::IsHostController(const APlayerController* PC) const
+bool AVTGameMode::IsHostController(const AController* PC) const
 {
 	if (!PC)
 	{
@@ -130,7 +145,37 @@ bool AVTGameMode::IsHostController(const APlayerController* PC) const
 			return true;
 		}
 	}
-	return PC->IsLocalController();
+	const APlayerController* Human = Cast<APlayerController>(PC);   // AI 도 서버에서는 "로컬"이라 사람만
+	return Human && Human->IsLocalController();
+}
+
+void AVTGameMode::SpawnBots()
+{
+	int32 Existing = 0;
+	for (TActorIterator<AVTBotController> It(GetWorld()); It; ++It)
+	{
+		++Existing;
+	}
+	for (int32 Index = Existing; Index < BotCount && BotControllerClass; ++Index)
+	{
+		AVTBotController* Bot = GetWorld()->SpawnActor<AVTBotController>(BotControllerClass);
+		AVTPlayerState* PS = Bot ? Bot->GetPlayerState<AVTPlayerState>() : nullptr;
+		if (!PS)
+		{
+			UE_LOG(LogVendingTower, Warning, TEXT("[Match] AI 를 만들지 못했습니다"));
+			if (Bot) Bot->Destroy();
+			return;
+		}
+		if (GameSession)
+		{
+			PS->SetPlayerId(GameSession->GetNextPlayerID());   // 팀 색과 순서가 이 번호로 정해진다
+		}
+		PS->SetPlayerName(BotCount > 1 ? FString::Printf(TEXT("AI %d"), Index + 1) : FString(TEXT("AI")));
+		PS->SetHost(false);
+		PS->SetReady(true);
+		Bot->HandlePhaseChanged(GetCurrentPhase());
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] AI 입장: %s"), *PS->GetPlayerName());
+	}
 }
 
 // ---------------------------------------------------------------- 입장·퇴장
@@ -157,6 +202,8 @@ void AVTGameMode::PostLogin(APlayerController* NewPlayer)
 			PS->SetReady(false);
 		}
 	}
+
+	SpawnBots();   // 사람이 먼저 번호를 받은 뒤에
 
 	const int32 Count = GetMatchPlayers().Num();
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 입장: %s (%d/%d)"),
@@ -185,8 +232,8 @@ void AVTGameMode::Logout(AController* Exiting)
 	}
 
 	// 판 도중 이탈: 탈락하지 않은 사람이 2명 이상 남아 있으면 계속 진행하고, 1명 이하가 되면 즉시 결과를 낸다
-	TArray<APlayerController*> RemainingPlayers;
-	for (APlayerController* PC : GetMatchPlayers())
+	TArray<AController*> RemainingPlayers;
+	for (AController* PC : GetMatchPlayers())
 	{
 		if (PC != Exiting && PC->PlayerState != Leaving && !IsEliminated(PC->PlayerState))
 		{
@@ -211,13 +258,13 @@ bool AVTGameMode::CanStartMatch() const
 		return false;
 	}
 
-	const TArray<APlayerController*> Players = GetMatchPlayers();
+	const TArray<AController*> Players = GetMatchPlayers();
 	if (Players.Num() < PlayersToStart)
 	{
 		return false;
 	}
 
-	for (APlayerController* PC : Players)
+	for (AController* PC : Players)
 	{
 		if (IsHostController(PC))
 		{
@@ -315,7 +362,7 @@ void AVTGameMode::SkipPhase()
 
 void AVTGameMode::StartExplore()
 {
-	TArray<APlayerController*> Players = GetMatchPlayers();
+	TArray<AController*> Players = GetMatchPlayers();
 
 	// PlayerStart 를 이름순으로 한 명에 하나씩. 엔진 기본(FindPlayerStart)은 빈 자리 중 무작위라 둘이 겹칠 수 있다
 	TArray<APlayerStart*> Starts;
@@ -327,7 +374,7 @@ void AVTGameMode::StartExplore()
 
 	for (int32 Index = 0; Index < Players.Num(); ++Index)
 	{
-		APlayerController* PC = Players[Index];
+		AController* PC = Players[Index];
 		if (AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>())
 		{
 			PS->ResetTower();
@@ -369,7 +416,7 @@ void AVTGameMode::StartExplore()
 
 void AVTGameMode::StartStack()
 {
-	for (APlayerController* PC : GetMatchPlayers())
+	for (AController* PC : GetMatchPlayers())
 	{
 		AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
 		APawn* Ghost = PC->GetPawn();
@@ -418,10 +465,15 @@ void AVTGameMode::StartStack()
 void AVTGameMode::StartFight()
 {
 	// 모두 맵 가운데에서 함께 시작: 탑 옆에서 태어나면 탑 위치가 드러난다
-	const TArray<APlayerController*> Players = GetMatchPlayers();
+	const TArray<AController*> Players = GetMatchPlayers();
 	for (int32 Index = 0; Index < Players.Num(); ++Index)
 	{
-		APlayerController* PC = Players[Index];
+		AController* PC = Players[Index];
+		const AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
+		if (const AVTTower* Stack = PS ? Cast<AVTTower>(PS->Tower) : nullptr)
+		{
+			UE_LOG(LogVendingTower, Log, TEXT("[Match] %s 탑: %d개, %.0fcm"), *PS->GetPlayerName(), Stack->GetItemCount(), PS->TowerHeight);
+		}
 		FRotator Rotation;
 		const FVector Location = FindArenaSpawn(90.f + 360.f * Index / FMath::Max(1, Players.Num()), Rotation);
 
@@ -611,20 +663,24 @@ void AVTGameMode::ReturnToRoom()
 
 	ClearMatchActors();
 
-	for (APlayerController* PC : GetMatchPlayers())
+	for (AController* PC : GetMatchPlayers())
 	{
 		if (APawn* OldPawn = PC->GetPawn())
 		{
 			PC->UnPossess();
 			OldPawn->Destroy();
 		}
-		PC->ChangeState(NAME_Spectating);
-		PC->ClientGotoState(NAME_Spectating);
+		APlayerController* Human = Cast<APlayerController>(PC);
+		if (Human)
+		{
+			Human->ChangeState(NAME_Spectating);
+			Human->ClientGotoState(NAME_Spectating);
+		}
 
 		if (AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>())
 		{
 			PS->ResetTower();
-			PS->SetReady(false);
+			PS->SetReady(!Human);   // AI 는 늘 준비 완료
 		}
 	}
 
@@ -679,7 +735,7 @@ void AVTGameMode::NotifySessionInProgress(bool bInProgress)
 
 // ---------------------------------------------------------------- 도우미
 
-APawn* AVTGameMode::SwapPawn(APlayerController* PC, TSubclassOf<APawn> Class, const FVector& Location, const FRotator& Rotation)
+APawn* AVTGameMode::SwapPawn(AController* PC, TSubclassOf<APawn> Class, const FVector& Location, const FRotator& Rotation)
 {
 	if (!PC || !Class)
 	{
@@ -703,13 +759,21 @@ APawn* AVTGameMode::SwapPawn(APlayerController* PC, TSubclassOf<APawn> Class, co
 		return nullptr;
 	}
 
-	if (PC->IsInState(NAME_Spectating))
+	APlayerController* Human = Cast<APlayerController>(PC);
+	if (Human && Human->IsInState(NAME_Spectating))
 	{
-		PC->ChangeState(NAME_Playing);
-		PC->ClientGotoState(NAME_Playing);
+		Human->ChangeState(NAME_Playing);
+		Human->ClientGotoState(NAME_Playing);
 	}
 	PC->Possess(NewPawn);
-	PC->ClientSetRotation(Rotation, true);
+	if (Human)
+	{
+		Human->ClientSetRotation(Rotation, true);
+	}
+	else
+	{
+		PC->SetControlRotation(Rotation);
+	}
 	return NewPawn;
 }
 

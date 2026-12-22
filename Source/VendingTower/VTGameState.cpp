@@ -1,5 +1,8 @@
 #include "VTGameState.h"
 
+#include "AI/VTBotController.h"
+#include "EngineUtils.h"
+
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 #include "VTPlayerController.h"
@@ -80,6 +83,14 @@ void AVTGameState::OnRep_CurrentPhase()
 			{
 				PC->HandlePhaseChanged(CurrentPhase);
 			}
+		}
+	}
+
+	if (HasAuthority() && GetWorld())
+	{
+		for (TActorIterator<AVTBotController> It(GetWorld()); It; ++It)
+		{
+			It->HandlePhaseChanged(CurrentPhase);
 		}
 	}
 

@@ -27,6 +27,13 @@ public:
     UFUNCTION(BlueprintSetter, BlueprintAuthorityOnly, Category="VT|Crane")
     void SetTower(AVTTower* NewTower);
 
+    /** Lets the hanging item go right now (a click, or the AI). */
+    void Drop();
+    bool CanDropNow() const;
+    /** Where the hanging item is along its swing, and where the middle of the stack's top is (cm). */
+    float GetSwingOffset() const { return SwingOffset; }
+    float GetSupportOffset() const;
+
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -93,7 +100,6 @@ private:
 
     bool HasOwnedTower() const;
     bool IsStacking() const;
-    void Drop();
     void Reload();
     void UpdateCranePosition();
     void UpdatePreviewVisibility();

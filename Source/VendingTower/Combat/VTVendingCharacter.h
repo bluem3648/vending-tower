@@ -7,7 +7,7 @@
 #include "VTImpact.h"
 #include "VTVendingCharacter.generated.h"
 
-class AVTPlayerController;
+class AController;
 class AVTTower;
 class UAnimMontage;
 class UAnimSequence;
@@ -316,15 +316,16 @@ private:
     bool bTeamMaterialSet = false;
     bool bWasFalling = false;
 
-    AVTPlayerController* GetFightController() const;
+    /** The human or AI in control, while it may act; null otherwise. */
+    AController* GetFightController() const;
     const FVTAttackSettings* GetAttackSettings(EVTAttackType AttackType) const;
     void HandleAttackNotify(const USkeletalMeshComponent* Mesh, int32 MontageInstanceId);
     void HandleAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted, int32 MontageInstanceId);
     void CancelPendingHit();
     void ResolvePendingHit();
-    void DoHitTrace(const FVTAttackSettings& Attack, AVTPlayerController* Attacker);
+    void DoHitTrace(const FVTAttackSettings& Attack, AController* Attacker);
 
-    TWeakObjectPtr<AVTPlayerController> PendingAttacker;
+    TWeakObjectPtr<AController> PendingAttacker;
     EVTAttackType PendingAttack = EVTAttackType::Punch;
     int32 PendingMontageInstanceId = INDEX_NONE;
     FTimerHandle FallbackHitTimer;

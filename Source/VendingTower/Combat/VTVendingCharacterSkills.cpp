@@ -8,6 +8,7 @@
 #include "../Items/VTStackItem.h"
 #include "../Items/VTTower.h"
 #include "../VTAudio.h"
+#include "../AI/VTBotController.h"
 #include "../VTGameMode.h"
 #include "../VTPlayerController.h"
 #include "../VTHUD.h"
@@ -152,8 +153,8 @@ void AVTVendingCharacter::MulticastDie_Implementation(bool bPopup)
 void AVTVendingCharacter::Respawn()
 {
     if (!HasAuthority()) return;
-    AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
-    if (!PC || PC->GetGameplayPhase() != EVTMatchPhase::Fight) return;   // the match ended: stay down
+    AController* PC = GetController();
+    if (!VTMatch::IsPlayer(PC) || VTMatch::GetPhase(PC) != EVTMatchPhase::Fight) return;   // the match ended: stay down
 
     FRotator Rotation = GetActorRotation();
     FVector Location = GetActorLocation();
@@ -166,7 +167,8 @@ void AVTVendingCharacter::Respawn()
     ForceNetUpdate();
     TeleportTo(Location, Rotation, false, true);
     MulticastRespawn(Location, Rotation.Yaw);
-    PC->ClientSetRotation(Rotation, true);
+    if (APlayerController* Human = Cast<APlayerController>(PC)) Human->ClientSetRotation(Rotation, true);
+    else PC->SetControlRotation(Rotation);
 }
 
 void AVTVendingCharacter::MulticastRespawn_Implementation(FVector_NetQuantize Location, float Yaw)
@@ -205,6 +207,7 @@ void AVTVendingCharacter::TrySkill(uint8 Skill)
 
 FVector AVTVendingCharacter::GetAimPoint() const
 {
+    if (const AVTBotController* Bot = Cast<AVTBotController>(GetController())) return Bot->GetAimPoint();
     // what the screen-centre crosshair is on
     const APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC || !PC->PlayerCameraManager)
@@ -509,10 +512,10 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
 
 bool AVTVendingCharacter::HitTowerWithSkill(AVTTower* Tower, float Damage)
 {
-    AVTPlayerController* Attacker = GetFightController();
+    AController* Attacker = GetFightController();
     if (!HasAuthority() || !Attacker || IsExplorer() || !IsValid(Tower) || Tower->GetOwner() == Attacker || !Tower->GetTopItem()) return false;
     Tower->ApplyDamageToTop(Damage, Attacker, true);
-    Attacker->MarkTowerHit(Tower);
+    VTMatch::MarkTowerHit(Attacker, Tower);
     ClientHitConfirm(0.85f);
     return true;
 }

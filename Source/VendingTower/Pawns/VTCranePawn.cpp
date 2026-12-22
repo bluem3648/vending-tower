@@ -1,4 +1,5 @@
 #include "VTCranePawn.h"
+#include "../AI/VTBotController.h"
 
 #include "../Items/VTItemRules.h"
 #include "../Items/VTStackItem.h"
@@ -167,14 +168,14 @@ void AVTCranePawn::SetTower(AVTTower* NewTower)
 
 bool AVTCranePawn::HasOwnedTower() const
 {
-    const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
-    return PC && PC->GetPawn() == this && IsValid(Tower) && Tower->GetOwner() == PC;
+    const AController* PC = GetController();
+    return VTMatch::IsPlayer(PC) && PC->GetPawn() == this && IsValid(Tower) && Tower->GetOwner() == PC;
 }
 
 bool AVTCranePawn::IsStacking() const
 {
-    const AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
-    return PC && PC->GetPawn() == this && PC->GetGameplayPhase() == EVTMatchPhase::Stack;
+    const AController* PC = GetController();
+    return VTMatch::IsPlayer(PC) && PC->GetPawn() == this && VTMatch::GetPhase(PC) == EVTMatchPhase::Stack;
 }
 
 void AVTCranePawn::AppendDropOccluders(const FVector& ViewLocation,
@@ -387,7 +388,7 @@ void AVTCranePawn::OnRep_CanDrop()
 {
     if (bCanDrop && !bWasCanDrop && IsStacking() && GetNetMode() != NM_DedicatedServer)
     {
-        if (IsLocallyControlled())
+        if (VTMatch::IsLocalHuman(this))
         {
             VTAudio::Play2D(this, TEXT("SFX_VT_VendingDispense"), 0.80f, FMath::FRandRange(0.95f, 1.05f));
         }
@@ -400,11 +401,22 @@ void AVTCranePawn::OnRep_CanDrop()
     UpdatePreviewVisibility();
 }
 
+bool AVTCranePawn::CanDropNow() const
+{
+    return bCanDrop && IsStacking() && IsValid(Tower);
+}
+
+float AVTCranePawn::GetSupportOffset() const
+{
+    const AVTStackItem* Top = IsValid(Tower) ? Tower->GetTopItem() : nullptr;
+    return Top ? static_cast<float>(Top->GetActorLocation().Y - Tower->GetActorLocation().Y) : 0.f;
+}
+
 void AVTCranePawn::Drop()
 {
-    if (IsStacking() && IsValid(Tower) && bCanDrop)
+    if (CanDropNow())
     {
-        VTAudio::Play2D(this, TEXT("SFX_VT_CraneDrop"), 0.82f, FMath::FRandRange(0.96f, 1.06f));
+        if (VTMatch::IsLocalHuman(this)) VTAudio::Play2D(this, TEXT("SFX_VT_CraneDrop"), 0.82f, FMath::FRandRange(0.96f, 1.06f));
         Server_Drop(SwingOffset);
     }
 }
