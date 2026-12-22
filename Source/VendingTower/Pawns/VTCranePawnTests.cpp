@@ -11,6 +11,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -192,6 +193,28 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("A blocker becomes visible as soon as it leaves the view"),
         Hidden.Contains(Near->GetPrimitiveSceneId()));
     TestTrue(TEXT("The remaining blocker still clears"), Hidden.Contains(Far->GetPrimitiveSceneId()));
+
+    // A can that misses falls in front of the owner's eyes, and only theirs.
+    const auto FindMissed = [&]() -> const UPrimitiveComponent*
+    {
+        for (TActorIterator<AActor> It(World); It; ++It)
+        {
+            const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(It->GetRootComponent());
+            if (Mesh && Mesh->IsSimulatingPhysics()) return Mesh;
+        }
+        return nullptr;
+    };
+    Tower->DispatchBeginPlay();
+    Tower->MulticastShowMiss(EVTItemKind::Can, FVector(0.0, 60.0, 150.0), 1.f);
+    const UPrimitiveComponent* Missed = FindMissed();
+    if (TestNotNull(TEXT("A missed can falls"), Missed))
+    {
+        BuildView(PC);
+        TestFalse(TEXT("The owner sees the missed can fall"), Hidden.Contains(Missed->GetPrimitiveSceneId()));
+        BuildView(OtherPC);
+        TestTrue(TEXT("Nobody else sees it while stacking"), Hidden.Contains(Missed->GetPrimitiveSceneId()));
+        BuildView(PC);
+    }
 
     Crane->bCanDrop = false;
     BuildView(PC);

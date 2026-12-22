@@ -371,6 +371,7 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
 
     FActorSpawnParameters Params;
     Params.ObjectFlags |= RF_Transient;
+    Params.Owner = this;   // the crane view hides what stands in front of the tower, but not the tower's own things
     AActor* Debris = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
     if (!Debris) return;
 

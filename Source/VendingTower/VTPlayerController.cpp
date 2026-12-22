@@ -98,10 +98,10 @@ void AVTPlayerController::UpdateHiddenComponents(const FVector& ViewLocation,
 			}
 			HideActor(*It);
 		}
-		// cans on someone else's tower or falling onto it (spawned with that tower as owner, also on clients)
-		for (TActorIterator<AVTStackItem> It(GetWorld()); It; ++It)
+		// cans on someone else's tower, falling onto it or missing it (spawned with that tower as owner, also on clients)
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		{
-			const AActor* ItemTower = It->GetOwner();
+			const AVTTower* ItemTower = Cast<AVTTower>(It->GetOwner());
 			if (ItemTower && ItemTower != MyTower && ItemTower->GetOwner() != this)
 			{
 				HideActor(*It);

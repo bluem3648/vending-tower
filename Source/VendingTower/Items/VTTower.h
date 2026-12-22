@@ -17,6 +17,7 @@ UCLASS(Blueprintable)
 class VENDINGTOWER_API AVTTower : public AActor, public IVTTowerInfo
 {
     GENERATED_BODY()
+    friend class FVTCraneOcclusionTest;
 
 public:
     AVTTower();
