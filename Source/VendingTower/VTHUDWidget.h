@@ -101,6 +101,12 @@ protected:
 	TObjectPtr<UTextBlock> GradeText;
 
 	UPROPERTY(Transient) TObjectPtr<UBorder> PhaseBadge;
+
+	/** 여러 판 승부의 점수 (한 판이면 숨김) */
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> ScoreBadge;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ScoreText;
 	UPROPERTY(Transient) TObjectPtr<UBorder> TowerCard;
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> TopHPBar;
 	UPROPERTY(Transient) TObjectPtr<UBorder> BannerCard;

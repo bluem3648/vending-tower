@@ -8,6 +8,7 @@ class UBorder;
 class UButton;
 class USizeBox;
 class UTextBlock;
+class UVTInviteWidget;
 class UVTPauseMenuWidget;
 
 /**
@@ -26,7 +27,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "VT|UI")
 	void RefreshRoom();
 
-	/** 대기실을 떠날 때 열려 있던 설정 창을 함께 닫는다 */
+	/** 대기실을 떠날 때 열려 있던 설정·친구 초대 창을 함께 닫는다 */
 	void CloseSettingsMenu();
 
 protected:
@@ -39,6 +40,7 @@ protected:
 	UFUNCTION() void HandlePrimaryAction();
 	UFUNCTION() void HandleSettingsClicked();
 	UFUNCTION() void HandleLeaveClicked();
+	UFUNCTION() void HandleInviteClicked();
 	UFUNCTION() void HandleButtonHovered();
 	UFUNCTION() void HandleExploreDown() { StepTime(0, false); }
 	UFUNCTION() void HandleExploreUp()   { StepTime(0, true); }
@@ -46,7 +48,9 @@ protected:
 	UFUNCTION() void HandleStackUp()     { StepTime(1, true); }
 	UFUNCTION() void HandleFightDown()   { StepTime(2, false); }
 	UFUNCTION() void HandleFightUp()     { StepTime(2, true); }
-	/** 방장이 단계 시간을 한 칸 바꾼다 */
+	UFUNCTION() void HandleRoundsDown()  { StepTime(3, false); }
+	UFUNCTION() void HandleRoundsUp()    { StepTime(3, true); }
+	/** 방장이 단계 시간이나 판 수(3)를 한 칸 바꾼다 */
 	void StepTime(int32 Which, bool bUp);
 
 	struct FSlotWidgets
@@ -74,14 +78,20 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapBadgeText;
 	UPROPERTY(Transient) TObjectPtr<UBorder> MapBadge;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> CountBadgeText;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> TimeTexts[3];
-	UPROPERTY(Transient) TObjectPtr<UButton> TimeDownButtons[3];
-	UPROPERTY(Transient) TObjectPtr<UButton> TimeUpButtons[3];
-	UPROPERTY(Transient) TObjectPtr<UWidget> TimeButtonWraps[6];
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> TimeTexts[4];
+	UPROPERTY(Transient) TObjectPtr<UButton> TimeDownButtons[4];
+	UPROPERTY(Transient) TObjectPtr<UButton> TimeUpButtons[4];
+	UPROPERTY(Transient) TObjectPtr<UWidget> TimeButtonWraps[8];
+	/** 판 수 칸. 혼자 연습하는 방에서는 숨긴다 */
+	UPROPERTY(Transient) TObjectPtr<UWidget> RoundsColumn;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> HintText;
 	UPROPERTY(Transient) TObjectPtr<UButton> LeaveButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> SettingsButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> PrimaryButton;
+	/** Steam 방에 빈 자리가 있을 때만 보인다 */
+	UPROPERTY(Transient) TObjectPtr<UButton> InviteButton;
+	UPROPERTY(Transient) TObjectPtr<UWidget> InviteWrap;
+	UPROPERTY(Transient) TObjectPtr<UVTInviteWidget> InviteWindow;
 	UPROPERTY(Transient) TObjectPtr<UWidget> SecondSlotContainer;
 	UPROPERTY(Transient) TObjectPtr<UWidget> ThirdSlotContainer;
 	UPROPERTY(Transient) TObjectPtr<UWidget> VsBadge12Container;

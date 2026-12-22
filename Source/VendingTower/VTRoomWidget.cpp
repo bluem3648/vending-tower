@@ -16,6 +16,7 @@
 #include "TimerManager.h"
 #include "VTAudio.h"
 #include "VTGameState.h"
+#include "VTInviteWidget.h"
 #include "VTPauseMenuWidget.h"
 #include "VTPlayerController.h"
 #include "VTPlayerState.h"
@@ -170,10 +171,10 @@ void UVTRoomWidget::BuildDefaultLayout()
 	AddRow(Body, SlotsRow, 20.f);
 
 	// ---- 단계 시간. 방장에게만 - + 버튼이 보인다
-	UBorder* RuleCard = MakeCard(WidgetTree, TEXT("RoomRuleCard"), Paper, 18.f, 2.5f, FMargin(18.f, 11.f));
+	UBorder* RuleCard = MakeCard(WidgetTree, TEXT("RoomRuleCard"), Paper, 18.f, 2.5f, FMargin(8.f, 11.f));
 	UHorizontalBox* TimeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RoomTimeRow"));
-	const FText TimeLabels[] = { LOCTEXT("ExploreTime", "자리 찾기"), LOCTEXT("StackTime", "쌓기"), LOCTEXT("FightTime", "싸움") };
-	for (int32 i = 0; i < AVTGameState::NumRoomTimes; ++i)
+	const FText TimeLabels[] = { LOCTEXT("ExploreTime", "자리 찾기"), LOCTEXT("StackTime", "쌓기"), LOCTEXT("FightTime", "싸움"), LOCTEXT("Rounds", "승부") };
+	for (int32 i = 0; i <= AVTGameState::RoomRoundsOption; ++i)
 	{
 		const FString P = FString::Printf(TEXT("RoomTime%d"), i);
 		UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *(P + TEXT("_Col")));
@@ -184,7 +185,7 @@ void UVTRoomWidget::BuildDefaultLayout()
 		{
 			UButton* Button = nullptr;
 			USizeBox* Wrap = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + Suffix + TEXT("_Wrap")));
-			Wrap->SetWidthOverride(44.f);
+			Wrap->SetWidthOverride(38.f);
 			Wrap->SetContent(MakePillButton(WidgetTree, *(P + Suffix), FText::FromString(Sign), Honey, Navy, 20, 36.f, 0.f, Button, TEXT("ExtraBold"), 6.f, 14.f, 3.f));
 			Stepper->AddChildToHorizontalBox(Wrap)->SetVerticalAlignment(VAlign_Center);
 			Out = Button;
@@ -193,8 +194,8 @@ void UVTRoomWidget::BuildDefaultLayout()
 		AddButton(TEXT("_Down"), TEXT("-"), TimeDownButtons[i], TimeButtonWraps[i * 2]);
 
 		USizeBox* ValueBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + TEXT("_ValueBox")));
-		ValueBox->SetWidthOverride(112.f);   // 값이 바뀌어도 버튼이 움직이지 않게
-		TimeTexts[i] = MakeCartoonText(WidgetTree, *(P + TEXT("_Value")), FText::GetEmpty(), 20, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+		ValueBox->SetWidthOverride(i == AVTGameState::RoomRoundsOption ? 116.f : 104.f);   // 값이 바뀌어도 버튼이 움직이지 않게
+		TimeTexts[i] = MakeCartoonText(WidgetTree, *(P + TEXT("_Value")), FText::GetEmpty(), i == AVTGameState::RoomRoundsOption ? 16 : 20, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 		TimeTexts[i]->SetJustification(ETextJustify::Center);
 		ValueBox->SetContent(TimeTexts[i]);
 		Stepper->AddChildToHorizontalBox(ValueBox)->SetVerticalAlignment(VAlign_Center);
@@ -202,6 +203,7 @@ void UVTRoomWidget::BuildDefaultLayout()
 		AddButton(TEXT("_Up"), TEXT("+"), TimeUpButtons[i], TimeButtonWraps[i * 2 + 1]);
 		AddRow(Col, Stepper, 4.f, HAlign_Center);
 		TimeRow->AddChildToHorizontalBox(Col)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		if (i == AVTGameState::RoomRoundsOption) RoundsColumn = Col;
 	}
 	RuleCard->SetContent(TimeRow);
 	AddRow(Body, RuleCard, 18.f);
@@ -221,11 +223,19 @@ void UVTRoomWidget::BuildDefaultLayout()
 	Footer->AddChildToHorizontalBox(LeaveWrap);
 
 	USizeBox* SettingsWrap = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RoomSettingsWrap"));
-	SettingsWrap->SetWidthOverride(120.f);
+	SettingsWrap->SetWidthOverride(124.f);
 	SettingsWrap->SetContent(MakePillButton(WidgetTree, TEXT("RoomSettingsButton"), LOCTEXT("Settings", "설정"), Sky, FLinearColor::White, 19, 56.f, 0.f, Tmp, TEXT("Bold"), 16.f, 24.f, 5.f));
 	SettingsButton = Tmp;
 	UHorizontalBoxSlot* SettingsSlot = Footer->AddChildToHorizontalBox(SettingsWrap);
 	SettingsSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
+
+	USizeBox* InviteSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RoomInviteWrap"));
+	InviteSize->SetWidthOverride(170.f);
+	InviteSize->SetContent(MakePillButton(WidgetTree, TEXT("RoomInviteButton"), LOCTEXT("Invite", "친구 초대"), Mint, Navy, 19, 56.f, 0.f, Tmp, TEXT("Bold"), 16.f, 24.f, 5.f));
+	InviteSize->SetVisibility(ESlateVisibility::Collapsed);
+	InviteButton = Tmp;
+	InviteWrap = InviteSize;
+	Footer->AddChildToHorizontalBox(InviteSize)->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
 
 	UHorizontalBoxSlot* PrimarySlot = Footer->AddChildToHorizontalBox(
 		MakePillButton(WidgetTree, TEXT("RoomPrimaryButton"), LOCTEXT("Start", "게임 시작"), Coral, FLinearColor::White, 22, 56.f, 0.f, Tmp, TEXT("ExtraBold"), 24.f, 24.f, 5.f));
@@ -244,7 +254,9 @@ void UVTRoomWidget::NativeConstruct()
 	if (SettingsButton) { SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSettingsClicked); SettingsButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (LeaveButton)    { LeaveButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleLeaveClicked); LeaveButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 
-	if (TimeUpButtons[2])
+	if (InviteButton)   { InviteButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleInviteClicked); InviteButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+
+	if (TimeUpButtons[3])
 	{
 		TimeDownButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleExploreDown);
 		TimeUpButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleExploreUp);
@@ -252,6 +264,8 @@ void UVTRoomWidget::NativeConstruct()
 		TimeUpButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleStackUp);
 		TimeDownButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleFightDown);
 		TimeUpButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleFightUp);
+		TimeDownButtons[3]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleRoundsDown);
+		TimeUpButtons[3]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleRoundsUp);
 	}
 
 	if (UWorld* World = GetWorld())
@@ -270,6 +284,10 @@ void UVTRoomWidget::NativeDestruct()
 	if (SettingsMenu)
 	{
 		SettingsMenu->RemoveFromParent();
+	}
+	if (InviteWindow)
+	{
+		InviteWindow->RemoveFromParent();
 	}
 	Super::NativeDestruct();
 }
@@ -376,7 +394,7 @@ void UVTRoomWidget::RefreshRoom()
 
 	if (ModalCardSize)
 	{
-		ModalCardSize->SetWidthOverride(bTrio ? 1000.f : 860.f);
+		ModalCardSize->SetWidthOverride(bSolo ? 860.f : 1000.f);
 	}
 	if (RoomTitleText)
 	{
@@ -395,6 +413,8 @@ void UVTRoomWidget::RefreshRoom()
 	}
 	if (SpeedBadgeText)
 	{
+		// "한 판"이라는 말이 3판 2선승과 헷갈리지 않게
+		SpeedBadgeText->GetParent()->SetVisibility(GS && GS->IsSeries() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		SpeedBadgeText->SetText(bQuick ? LOCTEXT("Quick", "빠른 한 판") : LOCTEXT("Normal", "기본 한 판"));
 	}
 	if (MapBadge && MapBadgeText)
@@ -490,7 +510,22 @@ void UVTRoomWidget::RefreshRoom()
 		TimeUpButtons[i]->SetIsEnabled(AVTGameState::StepRoomTime(i, Time, 1) > Time);
 	}
 
+	if (GS && RoundsColumn && TimeTexts[3])
+	{
+		RoundsColumn->SetVisibility(bSolo ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+		TimeTexts[3]->SetText(!GS->IsSeries() ? LOCTEXT("OneRound", "한 판")
+			: bTrio ? LOCTEXT("FirstToTwo", "먼저 2승") : LOCTEXT("BestOfThree", "3판 2선승"));
+		TimeButtonWraps[6]->SetVisibility(bAmHost ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		TimeButtonWraps[7]->SetVisibility(bAmHost ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		TimeDownButtons[3]->SetIsEnabled(GS->IsSeries());
+		TimeUpButtons[3]->SetIsEnabled(!GS->IsSeries());
+	}
+
 	const bool bEnoughPlayers = TotalPlayers >= MaxPlayers;
+	if (InviteWrap)
+	{
+		InviteWrap->SetVisibility(!bEnoughPlayers && Sessions && Sessions->CanInviteFriends() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
 	bool bGuestsReady = true;
 	for (const AVTPlayerState* Challenger : Challengers)
 	{
@@ -614,6 +649,26 @@ void UVTRoomWidget::CloseSettingsMenu()
 	{
 		SettingsMenu->RemoveFromParent();
 	}
+	if (InviteWindow)
+	{
+		InviteWindow->RemoveFromParent();
+	}
+}
+
+void UVTRoomWidget::HandleInviteClicked()
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_PauseOpen"), 0.72f);
+	if (!InviteWindow)
+	{
+		InviteWindow = CreateWidget<UVTInviteWidget>(GetOwningPlayer(), UVTInviteWidget::StaticClass());
+		if (!InviteWindow)
+		{
+			return;
+		}
+		InviteWindow->OnClosed.AddUObject(this, &ThisClass::HandleSettingsClosed);
+	}
+	InviteWindow->AddToViewport(80);
+	InviteWindow->PrepareForOpen();
 }
 
 void UVTRoomWidget::HandleSettingsClosed()

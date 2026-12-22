@@ -11,6 +11,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "VTAudio.h"
+#include "VTPauseMenuWidget.h"
 #include "VTGameState.h"
 #include "VendingTower.h"
 
@@ -182,6 +183,7 @@ void AVTSubwayTrain::Tick(float DeltaSeconds)
 	if (GetNetMode() == NM_DedicatedServer) return;
 
 	if (Train->IsVisible() != bRunning) Train->SetVisibility(bRunning, true);
+	RunSound->SetVolumeMultiplier(VTUserSettings::GetEffectsVolume());
 	if (bRunning && !RunSound->IsPlaying()) RunSound->FadeIn(0.4f, 1.f);
 	if (!bRunning && RunSound->IsPlaying()) RunSound->Stop();
 

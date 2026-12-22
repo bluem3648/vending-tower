@@ -153,7 +153,7 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("RoomNameInput uses NanumSquare"), RoomInput->WidgetStyle.TextStyle.Font.FontObject.Get(), static_cast<const UObject*>(Nanum));
 	}
 	for (const TCHAR* Name : { TEXT("PracticeButton"), TEXT("OneBotButton"), TEXT("TwoBotsButton"), TEXT("EasyButton"), TEXT("MediumButton"), TEXT("HardButton"),
-		TEXT("BasicMapButton"), TEXT("WideMapButton"), TEXT("SubwayMapButton") })
+		TEXT("PrevMapButton"), TEXT("NextMapButton"), TEXT("MapPicture") })
 	{
 		TestNotNull(Name, CreateRoom->WidgetTree->FindWidget(Name));
 	}
@@ -161,6 +161,7 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 	for (const FVTArenaInfo& Arena : UVTSessionSubsystem::GetArenas())
 	{
 		TestTrue(*FString::Printf(TEXT("Map exists: %s"), *Arena.Map), FPackageName::DoesPackageExist(Arena.Map));
+		TestTrue(*FString::Printf(TEXT("Map picture exists: %s"), *Arena.Picture), FPackageName::DoesPackageExist(TEXT("/Game/VendingTower/UI/") + Arena.Picture));
 	}
 	const UVTSessionSubsystem* MapRules = GetDefault<UVTSessionSubsystem>();
 	TestEqual(TEXT("Map 0 follows the config"), MapRules->GetArenaPath(0), MapRules->ArenaMap);
@@ -329,6 +330,96 @@ bool FVTReturnToRoomFlowTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("Winner cleared on return to room"), GS->WinnerPlayerState.Get());
 	TestFalse(TEXT("Collapse flag cleared on return to room"), GS->bWonByCollapse);
 	TestTrue(TEXT("Stray tower destroyed on return to room"), !IsValid(StrayTower) || StrayTower->IsActorBeingDestroyed());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTSeriesTest, "VendingTower.Flow.BestOfThree",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTSeriesTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CreateUITestWorld();
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	AVTGameMode* GM = World->SpawnActor<AVTGameMode>();
+	AVTGameState* GS = World->SpawnActor<AVTGameState>();
+	GM->GameState = GS;
+	World->SetGameState(GS);
+	TArray<AVTPlayerController*> PCs;
+	TArray<AVTPlayerState*> Players;
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		PCs.Add(World->SpawnActor<AVTPlayerController>());
+		Players.Add(World->SpawnActor<AVTPlayerState>());
+		PCs[Index]->PlayerState = Players[Index];
+		Players[Index]->SetOwner(PCs[Index]);
+		Players[Index]->SetPlayerId(Index + 1);
+		GS->PlayerArray.AddUnique(Players[Index]);
+	}
+	Players[0]->SetHost(true);
+
+	// 싸움이 시간으로 끝나면 탑이 높은 사람이 이긴다. 아무도 안 쌓아서 바로 끝나지 않게 결과 단계만 직접 부른다
+	const auto PlayRound = [&](float HeightA, float HeightB)
+	{
+		TestEqual(TEXT("A round starts with exploring"), GM->GetCurrentPhase(), EVTMatchPhase::Explore);
+		Players[0]->SetTowerHeight(HeightA);
+		Players[1]->SetTowerHeight(HeightB);
+		GM->EnterResult(nullptr);
+	};
+
+	GM->RequestStepRoomTime(PCs[1], AVTGameState::RoomRoundsOption, 1);
+	TestFalse(TEXT("Only the host picks the rounds"), GS->IsSeries());
+	GM->SkipPhase();
+	PlayRound(200.f, 100.f);
+	TestTrue(TEXT("One match by default"), GS->bSeriesOver);
+	GM->SkipPhase();
+	TestEqual(TEXT("Back in the room after one match"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
+
+	GM->RequestStepRoomTime(PCs[0], AVTGameState::RoomRoundsOption, 1);
+	TestTrue(TEXT("Best of three is on"), GS->IsSeries());
+	GM->SkipPhase();
+	TestEqual(TEXT("Old wins are gone"), Players[0]->RoundWins, 0);
+	PlayRound(200.f, 100.f);
+	TestFalse(TEXT("One win is not enough"), GS->bSeriesOver);
+	GM->RequestReturnToRoom(PCs[1]);
+	TestEqual(TEXT("A guest cannot skip the result"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
+	GM->RequestReturnToRoom(PCs[0]);
+	TestEqual(TEXT("Second round"), GS->RoundNumber, 2);
+	TestEqual(TEXT("Heights start again"), Players[0]->TowerHeight, 0.f);
+	PlayRound(100.f, 100.f);
+	TestFalse(TEXT("A draw goes on"), GS->bSeriesOver);
+	GM->SkipPhase();
+	PlayRound(100.f, 200.f);
+	TestFalse(TEXT("One each"), GS->bSeriesOver);
+	GM->SkipPhase();
+	PlayRound(100.f, 200.f);
+	TestTrue(TEXT("Two wins end it"), GS->bSeriesOver);
+	TestTrue(TEXT("The right champion"), GS->SeriesWinner == Players[1]);
+	GM->SkipPhase();
+	TestEqual(TEXT("Back in the room"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
+	TestEqual(TEXT("Wins cleared"), Players[1]->RoundWins, 0);
+
+	// 비기기만 해도 다섯 판이면 끝난다
+	GM->SkipPhase();
+	for (int32 Round = 1; Round <= AVTGameMode::MaxRounds; ++Round)
+	{
+		PlayRound(100.f, 100.f);
+		TestEqual(TEXT("Draws end after five rounds"), GS->bSeriesOver, Round == AVTGameMode::MaxRounds);
+		GM->SkipPhase();
+	}
+	TestNull(TEXT("Nobody won"), GS->SeriesWinner.Get());
+
+	// 한 명이 결과 화면에서 나가면 남은 사람이 우승하고 다음 판은 없다
+	GM->SkipPhase();
+	PlayRound(100.f, 200.f);
+	TestFalse(TEXT("Still going"), GS->bSeriesOver);
+	GM->UpdateSeries(PCs[1]);
+	TestTrue(TEXT("Over when the opponent leaves"), GS->bSeriesOver);
+	TestTrue(TEXT("The one who stayed wins"), GS->SeriesWinner == Players[0]);
 	return true;
 }
 

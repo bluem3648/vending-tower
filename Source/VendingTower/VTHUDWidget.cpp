@@ -153,6 +153,14 @@ void UVTHUDWidget::BuildDefaultLayout()
 	TimeSlot->SetVerticalAlignment(VAlign_Center);
 	TimeSlot->SetPadding(FMargin(14.f, 0.f, 4.f, 0.f));
 
+	UTextBlock* ScoreTxt = nullptr;
+	ScoreBadge = MakeBadge(WidgetTree, TEXT("ScoreBadge"), FText::GetEmpty(), Cream, Navy, 16, ScoreTxt, FMargin(12.f, 5.f), 2.5f);
+	ScoreText = ScoreTxt;
+	ScoreBadge->SetVisibility(ESlateVisibility::Collapsed);
+	UHorizontalBoxSlot* ScoreSlot = TopRow->AddChildToHorizontalBox(ScoreBadge);
+	ScoreSlot->SetVerticalAlignment(VAlign_Center);
+	ScoreSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+
 	if (UCanvasPanelSlot* TopSlot = Root->AddChildToCanvas(TopCard))
 	{
 		TopSlot->SetAnchors(FAnchors(0.5f, 0.f));
@@ -757,6 +765,29 @@ void UVTHUDWidget::Refresh()
 		if (PhaseText)
 		{
 			PhaseText->SetColorAndOpacity(FSlateColor(BadgeTextColor));
+		}
+	}
+
+	if (ScoreBadge && ScoreText)
+	{
+		const bool bSeries = GS && GS->IsSeries();
+		ScoreBadge->SetVisibility(bSeries ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (bSeries)
+		{
+			// 내 점수가 먼저, 나머지는 번호순: "2판 · 1 : 0"
+			const APlayerState* Mine = GetOwningPlayer() ? GetOwningPlayer()->PlayerState : nullptr;
+			TArray<const AVTPlayerState*> Players;
+			for (const APlayerState* Player : GS->PlayerArray)
+			{
+				const AVTPlayerState* VTPS = Cast<AVTPlayerState>(Player);
+				if (VTPS && !VTPS->IsOnlyASpectator()) Players.Add(VTPS);
+			}
+			Players.Sort([Mine](const AVTPlayerState& A, const AVTPlayerState& B)
+			{
+				return (&A == Mine) != (&B == Mine) ? &A == Mine : A.GetPlayerId() < B.GetPlayerId();
+			});
+			const FString Score = FString::JoinBy(Players, TEXT(" : "), [](const AVTPlayerState* PS) { return FString::FromInt(PS->RoundWins); });
+			ScoreText->SetText(FText::Format(LOCTEXT("SeriesScore", "{0}판  ·  {1}"), FText::AsNumber(GS->RoundNumber), FText::FromString(Score)));
 		}
 	}
 

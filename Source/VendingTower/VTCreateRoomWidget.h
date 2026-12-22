@@ -54,10 +54,11 @@ protected:
 	UFUNCTION() void HandleEasyClicked();
 	UFUNCTION() void HandleMediumClicked();
 	UFUNCTION() void HandleHardClicked();
-	UFUNCTION() void HandleBasicMapClicked();
-	UFUNCTION() void HandleWideMapClicked();
-	UFUNCTION() void HandleSubwayMapClicked();
-	void SelectArena(int32 Index);
+	UFUNCTION() void HandlePrevMapClicked();
+	UFUNCTION() void HandleNextMapClicked();
+	/** 맵을 한 칸 넘긴다. 마지막 맵 다음은 랜덤, 그다음은 다시 첫 맵 */
+	void StepArena(int32 Direction);
+	UWidget* BuildMapPicker();
 	void SelectBots(int32 Count);
 	void SelectLevel(EVTBotLevel Level);
 	UFUNCTION() void HandleNormalSpeedClicked();
@@ -78,14 +79,21 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UWidget> LevelOptions;
 	UPROPERTY(Transient) TArray<TObjectPtr<UButton>> BotButtons;
 	UPROPERTY(Transient) TArray<TObjectPtr<UButton>> LevelButtons;
-	/** UVTSessionSubsystem::GetArenas 와 같은 순서 */
-	UPROPERTY(Transient) TArray<TObjectPtr<UButton>> MapButtons;
+	UPROPERTY(Transient) TObjectPtr<UButton> PrevMapButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> NextMapButton;
+	UPROPERTY(Transient) TObjectPtr<UBorder> MapPicture;
+	/** 랜덤일 때 사진 대신 보이는 물음표 */
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapQuestion;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapNameText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapCountText;
 	UPROPERTY(Transient) TObjectPtr<UButton> NormalSpeedButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> QuickSpeedButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NetworkBadgeText;
 	UPROPERTY(Transient) TObjectPtr<UBorder> NetworkBadge;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SummaryPlayersText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SummaryTimeText;
+	/** 상태 메시지가 보이는 동안 자리를 내준다 (혼자 + AI 는 창이 화면 높이에 거의 찬다) */
+	UPROPERTY(Transient) TObjectPtr<UBorder> SummaryBar;
 	UPROPERTY(Transient) TObjectPtr<UBorder> StatusBanner;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatusText;
 	UPROPERTY(Transient) TObjectPtr<UButton> CancelButton;
@@ -93,6 +101,7 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UButton> CloseButton;
 
 	int32 SelectedMaxPlayers = 2;
+	/** UVTSessionSubsystem::GetArenas 의 번호. 맵 수와 같으면 랜덤 */
 	int32 SelectedArena = 0;
 	int32 SelectedBots = 1;
 	EVTBotLevel SelectedLevel = EVTBotLevel::Normal;

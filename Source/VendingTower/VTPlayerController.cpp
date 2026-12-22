@@ -325,6 +325,10 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 				{
 					Loading->BeginMatchStartTransition(NSLOCTEXT("VTLoading", "StartingMatch", "매치 시작 준비 중..."));
 				}
+				else if (Loading && PrevPhase == EVTMatchPhase::Result)
+				{
+					Loading->TriggerCameraCutFade(0.34f);   // 다음 판
+				}
 				VTAudio::Play2D(this, PrevPhase == EVTMatchPhase::WaitingForPlayers ? TEXT("SFX_VT_MatchFound") : TEXT("SFX_VT_PhaseChange"), 0.85f);
 				VTAudio::PlayBGM(this, TEXT("BGM_VT_Explore"), 0.38f);
 				break;

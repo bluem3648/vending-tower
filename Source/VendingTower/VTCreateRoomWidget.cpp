@@ -12,7 +12,9 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
 #include "VTAudio.h"
+#include "VTHUDWidget.h"
 #include "VTWidgetUtils.h"
 
 #define LOCTEXT_NAMESPACE "VTCreateRoom"
@@ -71,7 +73,7 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	// 플레이 모드
 	UTextBlock* ModeLabel = MakeCartoonText(WidgetTree, TEXT("ModeLabel"), LOCTEXT("Mode", "플레이 인원"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 	ModeLabel->SetJustification(ETextJustify::Left);
-	AddRow(Form, ModeLabel, 20.f, HAlign_Left);
+	AddRow(Form, ModeLabel, 14.f, HAlign_Left);
 
 	UHorizontalBox* ModeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ModeRow"));
 	UButton* Tmp = nullptr;
@@ -128,15 +130,15 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	LevelOptions = LevelBox;
 
 	// 맵
-	AddChoices(Form, TEXT("Map"), LOCTEXT("Map", "맵"), {
-		FChoice(TEXT("BasicMapButton"), UVTSessionSubsystem::GetArenaName(0)),
-		FChoice(TEXT("WideMapButton"), UVTSessionSubsystem::GetArenaName(1)),
-		FChoice(TEXT("SubwayMapButton"), UVTSessionSubsystem::GetArenaName(2)) }, MapButtons);
+	UTextBlock* MapLabel = MakeCartoonText(WidgetTree, TEXT("MapLabel"), LOCTEXT("Map", "맵"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	MapLabel->SetJustification(ETextJustify::Left);
+	AddRow(Form, MapLabel, 14.f, HAlign_Left);
+	AddRow(Form, BuildMapPicker(), 8.f);
 
 	// 경기 시간
 	UTextBlock* SpeedLabel = MakeCartoonText(WidgetTree, TEXT("SpeedLabel"), LOCTEXT("Speed", "경기 속도"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 	SpeedLabel->SetJustification(ETextJustify::Left);
-	AddRow(Form, SpeedLabel, 20.f, HAlign_Left);
+	AddRow(Form, SpeedLabel, 14.f, HAlign_Left);
 
 	UHorizontalBox* SpeedRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SpeedRow"));
 	UHorizontalBoxSlot* NormalSlot = SpeedRow->AddChildToHorizontalBox(
@@ -176,7 +178,8 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	TimeSlot->SetVerticalAlignment(VAlign_Center);
 	TimeSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
 
-	AddRow(Form, SummaryCard, 20.f);
+	AddRow(Form, SummaryCard, 14.f);
+	SummaryBar = SummaryCard;
 
 	// 상태 메시지 배너
 	StatusBanner = MakeCard(WidgetTree, TEXT("CreateStatusBanner"), SkySoft, 16.f, 2.5f, FMargin(16.f, 10.f));
@@ -199,7 +202,54 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	ConfirmSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	ConfirmSlot->SetPadding(FMargin(14.f, 0.f, 0.f, 0.f));
 
-	AddRow(Body, Footer, 18.f);
+	AddRow(Body, Footer, 14.f);
+}
+
+UWidget* UVTCreateRoomWidget::BuildMapPicker()
+{
+	// ◀ [사진 | 이름, 번호] ▶ : 맵이 늘어도 자리는 그대로다
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MapRow"));
+	auto AddArrow = [this, Row](const TCHAR* Name, const TCHAR* Glyph)
+	{
+		UButton* Button = nullptr;
+		USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_Wrap"), Name));
+		Size->SetWidthOverride(56.f);
+		Size->SetContent(MakePillButton(WidgetTree, Name, FText::FromString(Glyph), Paper, Navy, 20, 56.f, 0.f, Button, TEXT("ExtraBold"), 6.f, 18.f, 4.f));
+		Row->AddChildToHorizontalBox(Size)->SetVerticalAlignment(VAlign_Center);
+		return Button;
+	};
+	PrevMapButton = AddArrow(TEXT("PrevMapButton"), TEXT("\u25C0"));
+
+	UBorder* Card = MakeCard(WidgetTree, TEXT("MapCard"), SkySoft, 18.f, 2.5f, FMargin(10.f, 8.f));
+	UHorizontalBox* Inside = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MapInside"));
+	Card->SetContent(Inside);
+	USizeBox* PictureSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("MapPictureSize"));
+	PictureSize->SetWidthOverride(142.f);
+	PictureSize->SetHeightOverride(80.f);
+	MapPicture = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MapPicture"));
+	MapPicture->SetHorizontalAlignment(HAlign_Center);
+	MapPicture->SetVerticalAlignment(VAlign_Center);
+	MapQuestion = MakeCartoonText(WidgetTree, TEXT("MapQuestion"), FText::FromString(TEXT("?")), 44, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	MapPicture->SetContent(MapQuestion);
+	PictureSize->SetContent(MapPicture);
+	Inside->AddChildToHorizontalBox(PictureSize);
+
+	UVerticalBox* Texts = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MapTexts"));
+	MapNameText = MakeCartoonText(WidgetTree, TEXT("MapNameText"), FText::GetEmpty(), 21, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	MapNameText->SetAutoWrapText(true);
+	MapCountText = MakeCartoonText(WidgetTree, TEXT("MapCountText"), FText::GetEmpty(), 14, Muted, Navy, 0, TEXT("Regular"), 0.f);
+	AddRow(Texts, MapNameText, 0.f);
+	AddRow(Texts, MapCountText, 6.f);
+	UHorizontalBoxSlot* TextSlot = Inside->AddChildToHorizontalBox(Texts);
+	TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TextSlot->SetVerticalAlignment(VAlign_Center);
+	TextSlot->SetPadding(FMargin(10.f, 0.f, 4.f, 0.f));
+
+	UHorizontalBoxSlot* CardSlot = Row->AddChildToHorizontalBox(Card);
+	CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	CardSlot->SetPadding(FMargin(10.f, 0.f));
+	NextMapButton = AddArrow(TEXT("NextMapButton"), TEXT("\u25B6"));
+	return Row;
 }
 
 void UVTCreateRoomWidget::NativeConstruct()
@@ -228,13 +278,8 @@ void UVTCreateRoomWidget::NativeConstruct()
 			LevelButtons[Index]->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
 		}
 	}
-	if (MapButtons.Num() == 3)
-	{
-		MapButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBasicMapClicked);
-		MapButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleWideMapClicked);
-		MapButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSubwayMapClicked);
-		for (UButton* Button : MapButtons) Button->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
-	}
+	if (PrevMapButton)     { PrevMapButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandlePrevMapClicked); PrevMapButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (NextMapButton)     { NextMapButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleNextMapClicked); NextMapButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (RoomNameInput)
 	{
 		RoomNameInput->OnTextChanged.AddUniqueDynamic(this, &ThisClass::HandleRoomNameChanged);
@@ -303,10 +348,18 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 		ApplyButtonColors(LevelButtons[Index], bOn ? LevelColors[Index] : Paper, bOn && Index == 2 ? FLinearColor::White : Navy, 18.f, 3.5f);
 	}
 
-	for (int32 Index = 0; Index < MapButtons.Num(); ++Index)
+	if (MapPicture && MapNameText && MapCountText)
 	{
-		const bool bOn = Index == SelectedArena;
-		ApplyButtonColors(MapButtons[Index], bOn ? Sky : Paper, bOn ? FLinearColor::White : Navy, 18.f, 3.5f);
+		const TArray<FVTArenaInfo>& Arenas = UVTSessionSubsystem::GetArenas();
+		const bool bRandom = !Arenas.IsValidIndex(SelectedArena);
+		UTexture2D* Picture = bRandom ? nullptr : UVTHUDWidget::LoadUITexture(Arenas[SelectedArena].Picture);
+		FSlateBrush Brush = RoundedBox(Picture ? FLinearColor::White : Honey, 12.f, Navy, 2.5f);
+		Brush.SetResourceObject(Picture);
+		MapPicture->SetBrush(Brush);
+		MapQuestion->SetVisibility(bRandom ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		MapNameText->SetText(bRandom ? LOCTEXT("RandomMap", "랜덤") : Arenas[SelectedArena].Name);
+		MapCountText->SetText(bRandom ? LOCTEXT("RandomMapHint", "아무 맵이나 골라요")
+			: FText::FromString(FString::Printf(TEXT("%d / %d"), SelectedArena + 1, Arenas.Num())));
 	}
 
 	ApplyButtonColors(NormalSpeedButton, !bQuickMatch ? Honey : Paper, Navy, 18.f, 3.5f);
@@ -342,6 +395,10 @@ void UVTCreateRoomWidget::SetStatus(const FText& Text, bool bIsError)
 	{
 		return;
 	}
+	if (SummaryBar)
+	{
+		SummaryBar->SetVisibility(Text.IsEmpty() ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
 	if (Text.IsEmpty())
 	{
 		StatusBanner->SetVisibility(ESlateVisibility::Collapsed);
@@ -368,7 +425,8 @@ void UVTCreateRoomWidget::SetBusy(bool bInBusy)
 	if (TrioButton)        TrioButton->SetIsEnabled(!bBusy);
 	for (UButton* Button : BotButtons)   Button->SetIsEnabled(!bBusy);
 	for (UButton* Button : LevelButtons) Button->SetIsEnabled(!bBusy);
-	for (UButton* Button : MapButtons)   Button->SetIsEnabled(!bBusy);
+	if (PrevMapButton)     PrevMapButton->SetIsEnabled(!bBusy);
+	if (NextMapButton)     NextMapButton->SetIsEnabled(!bBusy);
 	if (NormalSpeedButton) NormalSpeedButton->SetIsEnabled(!bBusy);
 	if (QuickSpeedButton)  QuickSpeedButton->SetIsEnabled(!bBusy);
 	if (RoomNameInput)     RoomNameInput->SetIsEnabled(!bBusy);
@@ -449,16 +507,16 @@ void UVTCreateRoomWidget::SelectLevel(EVTBotLevel Level)
 	RefreshOptionVisuals();
 }
 
-void UVTCreateRoomWidget::SelectArena(int32 Index)
+void UVTCreateRoomWidget::StepArena(int32 Direction)
 {
 	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
-	SelectedArena = Index;
+	const int32 Choices = UVTSessionSubsystem::GetArenas().Num() + 1;   // 마지막 칸은 랜덤
+	SelectedArena = (SelectedArena + Direction + Choices) % Choices;
 	RefreshOptionVisuals();
 }
 
-void UVTCreateRoomWidget::HandleBasicMapClicked() { SelectArena(0); }
-void UVTCreateRoomWidget::HandleWideMapClicked()  { SelectArena(1); }
-void UVTCreateRoomWidget::HandleSubwayMapClicked() { SelectArena(2); }
+void UVTCreateRoomWidget::HandlePrevMapClicked()  { StepArena(-1); }
+void UVTCreateRoomWidget::HandleNextMapClicked()  { StepArena(1); }
 void UVTCreateRoomWidget::HandlePracticeClicked() { SelectBots(0); }
 void UVTCreateRoomWidget::HandleOneBotClicked()   { SelectBots(1); }
 void UVTCreateRoomWidget::HandleTwoBotsClicked()  { SelectBots(2); }
@@ -527,7 +585,8 @@ void UVTCreateRoomWidget::HandleCreateClicked()
 	Options.BotCount = SelectedMaxPlayers == 1 ? SelectedBots : 0;
 	Options.BotLevel = SelectedLevel;
 	Options.bQuickMatch = bQuickMatch;
-	Options.ArenaIndex = SelectedArena;
+	const int32 ArenaCount = UVTSessionSubsystem::GetArenas().Num();
+	Options.ArenaIndex = SelectedArena < ArenaCount ? SelectedArena : FMath::RandRange(0, ArenaCount - 1);
 
 	SetBusy(true);
 	SetStatus(LOCTEXT("Creating", "방을 열고 대기실로 이동하는 중..."), false);

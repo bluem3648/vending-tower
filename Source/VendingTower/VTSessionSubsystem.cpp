@@ -8,6 +8,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Interfaces/OnlineFriendsInterface.h"
+#include "Interfaces/OnlinePresenceInterface.h"
 #include "Online/OnlineSessionNames.h"
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
@@ -43,9 +45,9 @@ const FName UVTSessionSubsystem::ArenaKey(TEXT("ARENA"));
 const TArray<FVTArenaInfo>& UVTSessionSubsystem::GetArenas()
 {
 	static const TArray<FVTArenaInfo> Arenas = {
-		{ NSLOCTEXT("VTSession", "ArenaBasic", "기본 맵"), TEXT("/Game/VendingTower/Maps/L_Arena") },
-		{ NSLOCTEXT("VTSession", "ArenaWide", "넓은 맵"), TEXT("/Game/VendingTower/Maps/L_Arena_Wide") },
-		{ NSLOCTEXT("VTSession", "ArenaSubway", "지하철역"), TEXT("/Game/VendingTower/Maps/L_Arena_Subway") },
+		{ NSLOCTEXT("VTSession", "ArenaBasic", "컨테이너 골목"), TEXT("/Game/VendingTower/Maps/L_Arena"), TEXT("T_VT_Map_Arena") },
+		{ NSLOCTEXT("VTSession", "ArenaWide", "창고 단지"), TEXT("/Game/VendingTower/Maps/L_Arena_Wide"), TEXT("T_VT_Map_Wide") },
+		{ NSLOCTEXT("VTSession", "ArenaSubway", "지하철역"), TEXT("/Game/VendingTower/Maps/L_Arena_Subway"), TEXT("T_VT_Map_Subway") },
 	};
 	return Arenas;
 }
@@ -151,12 +153,22 @@ void UVTSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		TravelFailureHandle = GEngine->OnTravelFailure().AddUObject(this, &ThisClass::HandleTravelFailure);
 		NetworkFailureHandle = GEngine->OnNetworkFailure().AddUObject(this, &ThisClass::HandleNetworkFailure);
 	}
+	if (IOnlineSessionPtr Sessions = GetSessionInterface())
+	{
+		InviteHandle = Sessions->AddOnSessionUserInviteAcceptedDelegate_Handle(
+			FOnSessionUserInviteAcceptedDelegate::CreateUObject(this, &ThisClass::HandleInviteAccepted));
+	}
 }
 
 void UVTSessionSubsystem::Deinitialize()
 {
 	CancelDeferredAction();
 	ClearAllSessionDelegates();
+	if (IOnlineSessionPtr Sessions = GetSessionInterface(); Sessions && InviteHandle.IsValid())
+	{
+		Sessions->ClearOnSessionUserInviteAcceptedDelegate_Handle(InviteHandle);
+	}
+	InviteHandle.Reset();
 	if (GEngine)
 	{
 		if (TravelFailureHandle.IsValid())
@@ -294,6 +306,17 @@ void UVTSessionSubsystem::Fail(const FString& Reason)
 	ActiveOp = EActiveOp::None;
 	UE_LOG(LogVendingTower, Warning, TEXT("[Session] 실패: %s"), *Reason);
 	OnSessionFailed.Broadcast(Reason);
+	if (bJoiningInvite)
+	{
+		bJoiningInvite = false;
+		const UWorld* World = GetWorld();
+		if (World && UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) != MainMenuMap)
+		{
+			// 초대를 받고 원래 방을 이미 정리했다. 갈 곳이 없으니 메뉴로 돌아가 이유를 보여 준다
+			Notice = Reason;
+			LeaveMatch();
+		}
+	}
 }
 
 // ---------------------------------------------------------------- 만들기
@@ -680,7 +703,19 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 		return;
 	}
 
-	const FOnlineSessionSearchResult Result = LastSearch->SearchResults[Index];
+	bJoiningInvite = false;
+	JoinResult(FOnlineSessionSearchResult(LastSearch->SearchResults[Index]));
+}
+
+void UVTSessionSubsystem::JoinResult(const FOnlineSessionSearchResult& Result)
+{
+	IOnlineSessionPtr Sessions = GetSessionInterface();
+	if (!Sessions.IsValid())
+	{
+		Fail(LOCTEXT("NoService", "온라인 서비스를 찾을 수 없습니다").ToString());
+		return;
+	}
+	bSessionStarted = false;
 	JoiningArena = 0;
 	Result.Session.SessionSettings.Get(ArenaKey, JoiningArena);
 	const EOnlineSessionState::Type State = Sessions->GetSessionState(NAME_GameSession);
@@ -775,6 +810,7 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 		return;
 	}
 
+	bJoiningInvite = false;
 	UE_LOG(LogVendingTower, Log, TEXT("[Session] 참가 완료 → %s 로 이동"), *Address);
 	TWeakObjectPtr<UGameInstance> WeakGI = GetGameInstance();
 	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
@@ -800,6 +836,105 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 		return;
 	}
 	PC->ClientTravel(Address, TRAVEL_Absolute);
+}
+
+// ---------------------------------------------------------------- 친구 초대
+
+bool UVTSessionSubsystem::CanInviteFriends() const
+{
+	const IOnlineSessionPtr Sessions = GetSessionInterface();
+	return IsUsingSteam() && Sessions.IsValid() && Sessions->GetNamedSession(NAME_GameSession);
+}
+
+void UVTSessionSubsystem::ReadFriends()
+{
+	FriendIds.Reset();
+	const IOnlineSubsystem* Online = Online::GetSubsystem(GetWorld());
+	const IOnlineFriendsPtr Friends = Online ? Online->GetFriendsInterface() : nullptr;
+	if (!Friends.IsValid())
+	{
+		OnFriendsRead.Broadcast(TArray<FVTFriendInfo>());
+		return;
+	}
+	Friends->ReadFriendsList(0, EFriendsLists::ToString(EFriendsLists::OnlinePlayers), FOnReadFriendsListComplete::CreateWeakLambda(this,
+		[this](int32 LocalUserNum, bool bOk, const FString& ListName, const FString& Error)
+		{
+			TArray<TSharedRef<FOnlineFriend>> Found;
+			const IOnlineSubsystem* Service = Online::GetSubsystem(GetWorld());
+			if (const IOnlineFriendsPtr List = Service ? Service->GetFriendsInterface() : nullptr; bOk && List)
+			{
+				List->GetFriendsList(LocalUserNum, ListName, Found);
+			}
+			Found.Sort([](const TSharedRef<FOnlineFriend>& A, const TSharedRef<FOnlineFriend>& B)
+			{
+				const bool bA = A->GetPresence().bIsPlayingThisGame, bB = B->GetPresence().bIsPlayingThisGame;
+				return bA != bB ? bA : A->GetDisplayName() < B->GetDisplayName();
+			});
+			FriendIds.Reset();
+			TArray<FVTFriendInfo> Infos;
+			for (const TSharedRef<FOnlineFriend>& Friend : Found)
+			{
+				FriendIds.Add(Friend->GetUserId());
+				Infos.Add({ Friend->GetDisplayName(), Friend->GetPresence().bIsPlayingThisGame != 0 });
+			}
+			UE_LOG(LogVendingTower, Log, TEXT("[Session] 접속 중인 친구 %d명 (성공 %d)"), Infos.Num(), bOk ? 1 : 0);
+			OnFriendsRead.Broadcast(Infos);
+		}));
+}
+
+bool UVTSessionSubsystem::InviteFriend(int32 Index)
+{
+	const IOnlineSessionPtr Sessions = GetSessionInterface();
+	const bool bSent = CanInviteFriends() && FriendIds.IsValidIndex(Index)
+		&& Sessions->SendSessionInviteToFriend(0, NAME_GameSession, *FriendIds[Index]);
+	UE_LOG(LogVendingTower, Log, TEXT("[Session] 친구 초대 %s"), bSent ? TEXT("보냄") : TEXT("실패"));
+	return bSent;
+}
+
+void UVTSessionSubsystem::HandleInviteAccepted(const bool bOk, const int32 UserIndex, FUniqueNetIdPtr UserId, const FOnlineSessionSearchResult& Result)
+{
+	UE_LOG(LogVendingTower, Log, TEXT("[Session] 초대를 수락함 (찾음 %d)"), bOk ? 1 : 0);
+	FString Game;
+	if (!bOk || !Result.IsValid() || !Result.Session.SessionSettings.Get(GameKey, Game) || Game != GameValue)
+	{
+		Fail(LOCTEXT("InviteGone", "초대받은 방을 찾을 수 없습니다").ToString());
+		return;
+	}
+	// 아래 둘은 지금 있는 방을 떠나기 전에 거른다
+	int32 InProgress = 0;
+	Result.Session.SessionSettings.Get(InProgressKey, InProgress);
+	if (InProgress != 0)
+	{
+		Fail(LOCTEXT("InviteStarted", "초대받은 방은 이미 경기 중입니다").ToString());
+		return;
+	}
+	if (Result.Session.NumOpenPublicConnections <= 0)
+	{
+		Fail(LOCTEXT("RoomFull", "방이 꽉 찼습니다").ToString());
+		return;
+	}
+	JoinInvited(Result, 40);
+}
+
+void UVTSessionSubsystem::JoinInvited(const FOnlineSessionSearchResult& Result, int32 TriesLeft)
+{
+	// 초대로 게임이 막 켜진 경우: 메뉴가 뜰 때까지 기다린다. 방을 만들거나 옮기는 중이어도 끝난 뒤에
+	const UVTLoadingSubsystem* Loading = GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>();
+	if (!GetGameInstance()->GetFirstLocalPlayerController() || ActiveOp != EActiveOp::None || (Loading && Loading->IsLoadingVisible()))
+	{
+		if (TriesLeft > 0)
+		{
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Result, TriesLeft](float)
+			{
+				JoinInvited(Result, TriesLeft - 1);
+				return false;
+			}), 0.5f);
+		}
+		return;
+	}
+	bJoiningInvite = true;
+	ActiveRoomOptions = FVTRoomCreateOptions();
+	JoinResult(Result);
 }
 
 // ---------------------------------------------------------------- 나가기

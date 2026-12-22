@@ -25,6 +25,11 @@ namespace VTUserSettings
 	/** 저장된 언어로 화면 글을 바꾼다. 떠 있는 화면도 바로 바뀐다 */
 	void ApplyLanguage();
 	void SetMasterVolume(float Value);
+	/** 전체 소리 크기 안에서 배경음악과 효과음(주변 소리 포함)을 따로 줄인다. 0~1 */
+	float GetMusicVolume();
+	void SetMusicVolume(float Value);
+	float GetEffectsVolume();
+	void SetEffectsVolume(float Value);
 	/** 저장된 소리 크기를 이 월드의 오디오에 적용한다. 메뉴·매치 시작 때 부른다 */
 	void ApplyAudio(const UObject* WorldContext);
 }
@@ -33,7 +38,7 @@ DECLARE_MULTICAST_DELEGATE(FVTOnMenuClosed);
 
 /**
  * ESC 메뉴: 계속하기 / 설정 / 메인 메뉴로 나가기 / 게임 종료.
- * 설정 화면: 언어, 화면 모드, 그래픽 품질, 타격 반동, 마우스 감도, 소리 크기, 뒤로.
+ * 설정 화면: 언어, 화면 모드, 그래픽 품질, 타격 반동, 마우스 감도, 전체 소리, 배경음악, 효과음, 뒤로.
  * 매치는 멈추지 않는다 (온라인 1:1). 메뉴가 열려 있는 동안 캐릭터 입력만 막힌다.
  * 메인 메뉴의 "설정" 버튼은 bSettingsOnly 로 설정 화면만 연다.
  */
@@ -72,6 +77,10 @@ protected:
 	UFUNCTION() void HandleLanguage();
 	UFUNCTION() void HandleSensitivity(float Value);
 	UFUNCTION() void HandleVolume(float Value);
+	UFUNCTION() void HandleMusicVolume(float Value);
+	UFUNCTION() void HandleEffectsVolume(float Value);
+	/** 소리 막대를 움직일 때 들려주는 짧은 소리 */
+	void PlayVolumeTick(float Value);
 	UFUNCTION() void HandleButtonHovered();
 
 	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> Pages;
@@ -92,6 +101,10 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SensitivityText;
 	UPROPERTY(Transient) TObjectPtr<USlider> VolumeSlider;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> VolumeText;
+	UPROPERTY(Transient) TObjectPtr<USlider> MusicSlider;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MusicText;
+	UPROPERTY(Transient) TObjectPtr<USlider> EffectsSlider;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> EffectsText;
 
 	bool bSettingsOnly = false;
 	double LastVolumeTickTime = -1.0;

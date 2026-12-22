@@ -41,6 +41,8 @@ protected:
 	UFUNCTION() void HandleTutorialClicked();
 	UFUNCTION() void HandleTutorialDeclined();
 	UFUNCTION() void HandleButtonHovered();
+	/** 초대받은 방에 못 들어가면 오른쪽 아래에 이유를 보여준다 */
+	UFUNCTION() void HandleSessionFailed(const FString& Reason);
 
 	void HandleModalClosed();
 	/** 위에 창이 떠 있는 동안 뒤쪽 버튼이 게임패드로 골라지지 않게 한다 */

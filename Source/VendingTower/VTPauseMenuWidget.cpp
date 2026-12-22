@@ -65,6 +65,10 @@ bool VTUserSettings::WasTutorialAsked() { return ReadFloat(TEXT("TutorialAsked")
 void VTUserSettings::SetTutorialAsked() { if (!WasTutorialAsked()) WriteFloat(TEXT("TutorialAsked"), 1.f); }
 float VTUserSettings::GetMasterVolume() { return FMath::Clamp(ReadFloat(TEXT("MasterVolume"), 1.f), 0.f, 1.f); }
 void VTUserSettings::SetMasterVolume(float Value) { WriteFloat(TEXT("MasterVolume"), FMath::Clamp(Value, 0.f, 1.f)); }
+float VTUserSettings::GetMusicVolume() { return FMath::Clamp(ReadFloat(TEXT("MusicVolume"), 1.f), 0.f, 1.f); }
+void VTUserSettings::SetMusicVolume(float Value) { WriteFloat(TEXT("MusicVolume"), FMath::Clamp(Value, 0.f, 1.f)); }
+float VTUserSettings::GetEffectsVolume() { return FMath::Clamp(ReadFloat(TEXT("EffectsVolume"), 1.f), 0.f, 1.f); }
+void VTUserSettings::SetEffectsVolume(float Value) { WriteFloat(TEXT("EffectsVolume"), FMath::Clamp(Value, 0.f, 1.f)); }
 
 FString VTUserSettings::GetLanguage()
 {
@@ -109,6 +113,10 @@ void VTUserSettings::ApplyAudio(const UObject* WorldContext)
 	if (FAudioDeviceHandle Audio = World->GetAudioDevice())
 	{
 		Audio->SetTransientPrimaryVolume(GetMasterVolume());
+	}
+	if (UVTAudioSubsystem* Sounds = World->GetSubsystem<UVTAudioSubsystem>())
+	{
+		Sounds->ApplyVolumes();
 	}
 }
 
@@ -250,7 +258,17 @@ void UVTPauseMenuWidget::BuildDefaultLayout()
 	VolumeSlider = MakeSlider(WidgetTree, TEXT("VolumeSlider"), 0.f, 1.f, 0.05f);
 	VolumeText = MakeCartoonText(WidgetTree, TEXT("VolumeValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 	VolumeText->SetJustification(ETextJustify::Right);
-	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("VolumeRow"), LOCTEXT("Volume", "소리 크기"), VolumeSlider, VolumeText), 16.f);
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("VolumeRow"), LOCTEXT("MasterVolume", "전체 소리"), VolumeSlider, VolumeText), 16.f);
+
+	MusicSlider = MakeSlider(WidgetTree, TEXT("MusicSlider"), 0.f, 1.f, 0.05f);
+	MusicText = MakeCartoonText(WidgetTree, TEXT("MusicValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	MusicText->SetJustification(ETextJustify::Right);
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("MusicRow"), LOCTEXT("MusicVolume", "배경음악"), MusicSlider, MusicText), 16.f);
+
+	EffectsSlider = MakeSlider(WidgetTree, TEXT("EffectsSlider"), 0.f, 1.f, 0.05f);
+	EffectsText = MakeCartoonText(WidgetTree, TEXT("EffectsValue"), FText::GetEmpty(), 17, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+	EffectsText->SetJustification(ETextJustify::Right);
+	AddRow(SettingsList, SettingRow(WidgetTree, TEXT("EffectsRow"), LOCTEXT("EffectsVolume", "효과음"), EffectsSlider, EffectsText), 16.f);
 
 	AddRow(Settings, SettingsCard, 0.f);
 	AddRow(Settings, MakePillButton(WidgetTree, TEXT("BackButton"), LOCTEXT("Back", "뒤로"), Navy, FLinearColor::White, 22, 54.f, 0.f, Tmp, TEXT("ExtraBold"), 24.f, 24.f, 5.f), 18.f);
@@ -283,6 +301,16 @@ void UVTPauseMenuWidget::NativeConstruct()
 	{
 		VolumeSlider->SetValue(VTUserSettings::GetMasterVolume());
 		VolumeSlider->OnValueChanged.AddUniqueDynamic(this, &ThisClass::HandleVolume);
+	}
+	if (MusicSlider)
+	{
+		MusicSlider->SetValue(VTUserSettings::GetMusicVolume());
+		MusicSlider->OnValueChanged.AddUniqueDynamic(this, &ThisClass::HandleMusicVolume);
+	}
+	if (EffectsSlider)
+	{
+		EffectsSlider->SetValue(VTUserSettings::GetEffectsVolume());
+		EffectsSlider->OnValueChanged.AddUniqueDynamic(this, &ThisClass::HandleEffectsVolume);
 	}
 
 	if (AVTTutorial::Get(GetWorld()))
@@ -450,6 +478,26 @@ void UVTPauseMenuWidget::HandleVolume(float Value)
 	VTUserSettings::SetMasterVolume(Value);
 	VTUserSettings::ApplyAudio(this);
 	RefreshSettingTexts();
+	PlayVolumeTick(Value);
+}
+
+void UVTPauseMenuWidget::HandleMusicVolume(float Value)
+{
+	VTUserSettings::SetMusicVolume(Value);   // 지금 나오는 음악이 바로 커지고 작아진다
+	VTUserSettings::ApplyAudio(this);
+	RefreshSettingTexts();
+}
+
+void UVTPauseMenuWidget::HandleEffectsVolume(float Value)
+{
+	VTUserSettings::SetEffectsVolume(Value);
+	VTUserSettings::ApplyAudio(this);
+	RefreshSettingTexts();
+	PlayVolumeTick(Value);
+}
+
+void UVTPauseMenuWidget::PlayVolumeTick(float Value)
+{
 	if (const UWorld* World = GetWorld())
 	{
 		const double Now = World->GetRealTimeSeconds();
@@ -508,10 +556,13 @@ void UVTPauseMenuWidget::RefreshSettingTexts()
 	{
 		SensitivityText->SetText(FText::AsNumber(VTUserSettings::GetMouseSensitivity(), &FNumberFormattingOptions().SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1)));
 	}
-	if (VolumeText)
+	const auto SetPercent = [](UTextBlock* Text, float Value)
 	{
-		VolumeText->SetText(FText::Format(LOCTEXT("Percent", "{0}%"), FText::AsNumber(FMath::RoundToInt(VTUserSettings::GetMasterVolume() * 100.f))));
-	}
+		if (Text) Text->SetText(FText::Format(LOCTEXT("Percent", "{0}%"), FText::AsNumber(FMath::RoundToInt(Value * 100.f))));
+	};
+	SetPercent(VolumeText, VTUserSettings::GetMasterVolume());
+	SetPercent(MusicText, VTUserSettings::GetMusicVolume());
+	SetPercent(EffectsText, VTUserSettings::GetEffectsVolume());
 }
 
 #undef LOCTEXT_NAMESPACE

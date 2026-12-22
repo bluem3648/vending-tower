@@ -16,6 +16,10 @@ void AVTGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AVTGameState, WinnerPlayerState);
 	DOREPLIFETIME(AVTGameState, bWonByCollapse);
 	DOREPLIFETIME(AVTGameState, FinalTowers);
+	DOREPLIFETIME(AVTGameState, RoundsToWin);
+	DOREPLIFETIME(AVTGameState, RoundNumber);
+	DOREPLIFETIME(AVTGameState, bSeriesOver);
+	DOREPLIFETIME(AVTGameState, SeriesWinner);
 	DOREPLIFETIME(AVTGameState, RoomName);
 	DOREPLIFETIME(AVTGameState, bQuickMatch);
 	DOREPLIFETIME(AVTGameState, MaxMatchPlayers);

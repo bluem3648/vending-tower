@@ -35,6 +35,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
 	bool bStackedNothing = false;
 
+	/** 여러 판 승부에서 이긴 판 수 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
+	int32 RoundWins = 0;
+
 	/** 대기실 준비 완료 여부 */
 	UPROPERTY(ReplicatedUsing = OnRep_RoomState, BlueprintReadOnly, Category = "VT|Room")
 	bool bIsReady = false;

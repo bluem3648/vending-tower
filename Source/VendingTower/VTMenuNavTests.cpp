@@ -14,6 +14,7 @@
 #include "VTCreateRoomWidget.h"
 #include "VTCreditsWidget.h"
 #include "VTFindRoomWidget.h"
+#include "VTInviteWidget.h"
 #include "VTMainMenuWidget.h"
 #include "VTPauseMenuWidget.h"
 
@@ -147,18 +148,72 @@ bool FVTMenuGamepadTest::RunTest(const FString& Parameters)
 	Steps.Add({ Down, TEXT("ImpactShakeButton") });
 	Steps.Add({ Down });
 	Steps.Add({ Right, FString(), FString(), [] { return VTUserSettings::GetMouseSensitivity() > 1.05f; } });
-	Steps.Add({ Down });
+	Steps.Add({ Down });   // 전체 소리
+	Steps.Add({ Down });   // 배경음악
+	Steps.Add({ EKeys::Gamepad_DPad_Left, FString(), FString(), [] { return VTUserSettings::GetMusicVolume() < 0.97f && VTUserSettings::GetEffectsVolume() > 0.99f; } });
+	Steps.Add({ Down });   // 효과음
+	Steps.Add({ EKeys::Gamepad_DPad_Left, FString(), FString(), [] { return VTUserSettings::GetEffectsVolume() < 0.97f && VTUserSettings::GetMasterVolume() > 0.99f; } });
 	Steps.Add({ Down, TEXT("BackButton"), TEXT("M07_settings_pad") });
 	Steps.Add({ A, FString(), FString(), [] { return !OpenWindow<UVTPauseMenuWidget>(); } });
 	Steps.Add({ Down, TEXT("CreateButton"), TEXT("M08_main_en") });
 	Steps.Add({ A, FString(), TEXT("M09_create_en"), [] { return OpenWindow<UVTCreateRoomWidget>() != nullptr; } });
 	Steps.Add({ Down, FString(), FString(), [] { return !FocusedButton().IsEmpty(); } });
 	Steps.Add({ Down, FString(), TEXT("M10_create_pad"), [] { return !FocusedButton().IsEmpty(); } });
+	// 맵 넘기기: 맵 셋, 랜덤, 다시 첫 맵
+	const auto MapName = []
+	{
+		UVTCreateRoomWidget* Create = OpenWindow<UVTCreateRoomWidget>();
+		const UTextBlock* Name = Create ? Cast<UTextBlock>(Create->WidgetTree->FindWidget(TEXT("MapNameText"))) : nullptr;
+		return Name ? Name->GetText().ToString() : FString();
+	};
+	Steps.Add({ EKeys::Invalid, FString(), FString(), []
+	{
+		UVTCreateRoomWidget* Create = OpenWindow<UVTCreateRoomWidget>();
+		UButton* Next = Create ? Cast<UButton>(Create->WidgetTree->FindWidget(TEXT("NextMapButton"))) : nullptr;
+		if (Next) Next->SetKeyboardFocus();
+		return Next != nullptr;
+	} });
+	Steps.Add({ A, TEXT("NextMapButton"), TEXT("M10b_map_wide"), [MapName] { return MapName() == TEXT("Warehouse Yard"); } });
+	Steps.Add({ A, TEXT("NextMapButton"), TEXT("M10c_map_subway"), [MapName] { return MapName() == TEXT("Subway Station"); } });
+	Steps.Add({ A, TEXT("NextMapButton"), TEXT("M10d_map_random"), [MapName] { return MapName() == TEXT("Random"); } });
+	Steps.Add({ A, TEXT("NextMapButton"), FString(), [MapName] { return MapName() == TEXT("Container Alley"); } });
+	Steps.Add({ EKeys::Gamepad_DPad_Left, TEXT("PrevMapButton") });
+	// 혼자 + AI 는 칸이 가장 많다. 사진으로 창이 화면 안에 들어오는지 본다
+	Steps.Add({ EKeys::Invalid, FString(), TEXT("M10e_solo"), []
+	{
+		UVTCreateRoomWidget* Create = OpenWindow<UVTCreateRoomWidget>();
+		UButton* Solo = Create ? Cast<UButton>(Create->WidgetTree->FindWidget(TEXT("SoloButton"))) : nullptr;
+		if (Solo) Solo->OnClicked.Broadcast();
+		return Solo != nullptr;
+	} });
+	Steps.Add({ EKeys::Invalid, FString(), TEXT("M10f_solo_error"), []
+	{
+		if (UVTSessionSubsystem* Sessions = OpenWindow<UVTCreateRoomWidget>()->GetGameInstance()->GetSubsystem<UVTSessionSubsystem>())
+		{
+			Sessions->OnSessionFailed.Broadcast(TEXT("Test message"));
+		}
+		return true;
+	} });
 	Steps.Add({ B, FString(), FString(), [] { return !OpenWindow<UVTCreateRoomWidget>(); } });
 	Steps.Add({ Down, TEXT("CreateButton") });
 	Steps.Add({ Down, TEXT("FindButton") });
 	Steps.Add({ A, FString(), TEXT("M11_find_en"), [] { return OpenWindow<UVTFindRoomWidget>() != nullptr; } });
 	Steps.Add({ B, FString(), FString(), [] { return !OpenWindow<UVTFindRoomWidget>(); } });
+	// 친구 초대 창은 Steam 방에서만 열리므로 가짜 목록으로 그려 본다. 방이 없으니 초대는 실패로 보여야 한다
+	Steps.Add({ EKeys::Invalid, FString(), FString(), []
+	{
+		UVTMainMenuWidget* Menu = OpenWindow<UVTMainMenuWidget>();
+		UVTInviteWidget* Invite = Menu ? CreateWidget<UVTInviteWidget>(Menu->GetOwningPlayer(), UVTInviteWidget::StaticClass()) : nullptr;
+		if (!Invite) return false;
+		Invite->AddToViewport(90);
+		Invite->ShowFriends({ { TEXT("CanKing"), true }, { TEXT("Vending Machine Enjoyer With A Very Long Name 1234567890"), true }, { TEXT("자판기장인"), false },
+			{ TEXT("Soda"), false }, { TEXT("Snack"), false }, { TEXT("Bottle"), false }, { TEXT("Crane"), false } });
+		Invite->InviteRow(2);
+		Invite->SetKeyboardFocus();
+		return true;
+	} });
+	Steps.Add({ EKeys::Invalid, FString(), TEXT("M12_invite") });
+	Steps.Add({ B, FString(), FString(), [] { return !OpenWindow<UVTInviteWidget>(); } });
 	ADD_LATENT_AUTOMATION_COMMAND(FVTMenuTour(this, Steps, 0));
 	return true;
 }

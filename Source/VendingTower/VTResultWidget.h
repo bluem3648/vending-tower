@@ -52,6 +52,7 @@ protected:
 		UTextBlock* RankText = nullptr;
 		UTextBlock* NameText = nullptr;
 		UTextBlock* HeightText = nullptr;
+		UTextBlock* WinsText = nullptr;
 	};
 
 	UPROPERTY(Transient) TObjectPtr<UBorder> OutcomeBanner;
@@ -61,4 +62,6 @@ protected:
 
 	FRankCard RankCards[3];
 	FTimerHandle CountdownTimer;
+	/** 보여준 뒤에 상대가 나가면 다음 판이 없어진다: 그때 화면을 다시 그린다 */
+	bool bShownSeriesOver = true;
 };

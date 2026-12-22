@@ -386,7 +386,8 @@ if "ui" in STEPS:
     # UVTHUDWidget loads /Game/VendingTower/UI/<name>; before this step it reads the PNGs from disk.
     UI = "/Game/VendingTower/UI"
     for n in ("T_VT_Skill_Dash", "T_VT_Skill_Throw", "T_VT_Skill_Hook",
-              "T_VT_Portrait_Red", "T_VT_Portrait_Blue", "T_VT_Portrait_Green", "T_VT_HitVignette"):
+              "T_VT_Portrait_Red", "T_VT_Portrait_Blue", "T_VT_Portrait_Green", "T_VT_HitVignette",
+              "T_VT_Map_Arena", "T_VT_Map_Wide", "T_VT_Map_Subway"):   # map pictures for the create-room window
         t = texture(os.path.join(ART, "UI", n + ".png"), UI, n)
         t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
         t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)

@@ -73,6 +73,25 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
 	TArray<FVTTowerRecord> FinalTowers;
 
+	// ---- 여러 판 승부 (3판 2선승) ----
+	/** 이만큼 먼저 이기면 우승. 1이면 한 판으로 끝난다 */
+	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Series")
+	int32 RoundsToWin = 1;
+
+	/** 지금 몇 번째 판인지 (1부터) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT|Series")
+	int32 RoundNumber = 1;
+
+	/** 결과 단계에서: 이 판으로 승부가 끝났는지. false 면 결과 뒤에 다음 판이 이어진다 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT|Series")
+	bool bSeriesOver = true;
+
+	/** 승부가 끝났을 때의 우승자. 비겼으면 None */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT|Series")
+	TObjectPtr<APlayerState> SeriesWinner;
+
+	bool IsSeries() const { return RoundsToWin > 1; }
+
 	// ---- 방 정보 (대기실 표시용) ----
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	FString RoomName;
@@ -118,6 +137,8 @@ public:
 
 	/** 방장이 바꿀 수 있는 시간: 0 자리 찾기, 1 쌓기, 2 싸움 */
 	static constexpr int32 NumRoomTimes = 3;
+	/** 시간 다음 칸은 판 수 (한 판 / 2선승) */
+	static constexpr int32 RoomRoundsOption = NumRoomTimes;
 	float GetRoomTime(int32 Which) const { return Which == 0 ? ExploreTime : Which == 1 ? StackTime : FightTime; }
 	/** Seconds 에서 한 칸 위(+)나 아래(-)로 옮긴 값. 끝에 닿으면 그대로 */
 	static float StepRoomTime(int32 Which, float Seconds, int32 Direction);

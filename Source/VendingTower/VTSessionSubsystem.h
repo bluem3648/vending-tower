@@ -16,6 +16,8 @@ struct FVTArenaInfo
 {
 	FText Name;
 	FString Map;
+	/** 방 만들기 창의 맵 사진 (/Game/VendingTower/UI, 원본은 Art/Source/UI) */
+	FString Picture;
 };
 
 /** 방 만들기 설정 */
@@ -47,7 +49,7 @@ struct FVTRoomCreateOptions
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
 	EVTBotLevel BotLevel = EVTBotLevel::Normal;
 
-	/** 매치 맵 (UVTSessionSubsystem::GetArenas 의 번호, 0: 기본 맵) */
+	/** 매치 맵 (UVTSessionSubsystem::GetArenas 의 번호, 0: 컨테이너 골목) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT", meta = (ClampMin = "0"))
 	int32 ArenaIndex = 0;
 
@@ -99,6 +101,14 @@ struct FVTMatchInfo
 	int32 ArenaIndex = 0;
 };
 
+/** 초대할 수 있는 Steam 친구 한 명 */
+struct FVTFriendInfo
+{
+	FString Name;
+	bool bPlayingThisGame = false;
+};
+DECLARE_MULTICAST_DELEGATE_OneParam(FVTOnFriendsRead, const TArray<FVTFriendInfo>&);
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnMatchesFound, const TArray<FVTMatchInfo>&, Matches);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnSessionFailed, const FString&, Reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FVTOnMatchCreated);
@@ -134,6 +144,17 @@ public:
 	/** FindMatches 결과의 Index 번째 방에 참가한다 */
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
 	void JoinMatch(int32 Index);
+
+	/** 지금 있는 방에 Steam 친구를 부를 수 있는지 (Steam 으로 만든 방에 있을 때만) */
+	bool CanInviteFriends() const;
+	/** 접속 중인 친구를 읽어 OnFriendsRead 로 알린다. 이 게임을 하는 친구가 먼저 */
+	void ReadFriends();
+	/** ReadFriends 결과의 Index 번째 친구에게 초대를 보낸다. 받은 친구가 누르면 바로 이 방으로 온다 */
+	bool InviteFriend(int32 Index);
+	FVTOnFriendsRead OnFriendsRead;
+
+	/** 메인 메뉴로 쫓겨난 이유 (초대받은 방에 못 들어갔을 때). 읽으면 비워진다 */
+	FString TakeNotice() { return MoveTemp(Notice); }
 
 	/** 세션을 지우고 메인 메뉴로 돌아간다 */
 	UFUNCTION(BlueprintCallable, Category = "VT|Session")
@@ -204,6 +225,10 @@ private:
 	IOnlineSessionPtr GetSessionInterface() const;
 	void StartCreate();
 	void StartJoin(const FOnlineSessionSearchResult& Result);
+	/** 지금 있는 방이 있으면 정리하고 Result 방으로 간다 */
+	void JoinResult(const FOnlineSessionSearchResult& Result);
+	void HandleInviteAccepted(const bool bOk, const int32 UserIndex, FUniqueNetIdPtr UserId, const FOnlineSessionSearchResult& Result);
+	void JoinInvited(const FOnlineSessionSearchResult& Result, int32 TriesLeft);
 	void ResetFailedConnection();
 	void ScheduleDeferredAction(float DelaySeconds, TFunction<void()> Action);
 	void CancelDeferredAction();
@@ -228,6 +253,11 @@ private:
 	bool bSessionStarted = false;
 	bool bCreateRetryUsed = false;
 
+	TArray<FUniqueNetIdRef> FriendIds;
+	bool bJoiningInvite = false;
+	FString Notice;
+
+	FDelegateHandle InviteHandle;
 	FDelegateHandle CreateHandle;
 	FDelegateHandle FindHandle;
 	FDelegateHandle JoinHandle;

@@ -6,6 +6,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "VTPauseMenuWidget.h"
 
 namespace
 {
@@ -91,7 +92,7 @@ void UVTAudioSubsystem::Play2D(FName SoundName, float Volume, float Pitch)
 	}
 	if (USoundBase* Sound = GetOrLoadSound(SoundName))
 	{
-		UGameplayStatics::PlaySound2D(GetWorld(), Sound, Volume, Pitch);
+		UGameplayStatics::PlaySound2D(GetWorld(), Sound, Volume * VTUserSettings::GetEffectsVolume(), Pitch);
 	}
 }
 
@@ -103,7 +104,7 @@ void UVTAudioSubsystem::PlayAt(FName SoundName, const FVector& Location, float V
 	}
 	if (USoundBase* Sound = GetOrLoadSound(SoundName))
 	{
-		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Sound, Location, Volume, Pitch, 0.f, GetOrLoadAttenuation());
+		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Sound, Location, Volume * VTUserSettings::GetEffectsVolume(), Pitch, 0.f, GetOrLoadAttenuation());
 	}
 }
 
@@ -127,7 +128,8 @@ void UVTAudioSubsystem::PlayBGM(FName SoundName, float Volume, float FadeSeconds
 	if (Comp)
 	{
 		Comp->bIsUISound = true;
-		Comp->FadeIn(FadeSeconds, Volume);
+		BGMVolume = Volume;
+		Comp->FadeIn(FadeSeconds, Volume * VTUserSettings::GetMusicVolume());
 		BGMComponent = Comp;
 		CurrentBGMName = SoundName;
 	}
@@ -177,10 +179,23 @@ void UVTAudioSubsystem::PlayAmbience(FName SoundName, float Volume, float FadeSe
 	UAudioComponent* Comp = UGameplayStatics::CreateSound2D(GetWorld(), Sound, 1.f, 1.f, 0.f, nullptr, false, false);
 	if (Comp)
 	{
-		Comp->FadeIn(FadeSeconds, Volume);
+		AmbienceVolume = Volume;
+		Comp->FadeIn(FadeSeconds, Volume * VTUserSettings::GetEffectsVolume());
 		AmbienceComponent = Comp;
 		CurrentAmbienceName = SoundName;
 	}
+}
+
+void UVTAudioSubsystem::ApplyVolumes()
+{
+	const auto Apply = [](UAudioComponent* Comp, float Volume)
+	{
+		if (!IsValid(Comp)) return;
+		if (Comp->IsPlaying()) Comp->AdjustVolume(0.05f, Volume);
+		else if (Volume > 0.f) Comp->FadeIn(0.05f, Volume);   // 0% 로 시작한 소리는 엔진이 틀지 않는다
+	};
+	if (!CurrentBGMName.IsNone()) Apply(BGMComponent, BGMVolume * VTUserSettings::GetMusicVolume());
+	if (!CurrentAmbienceName.IsNone()) Apply(AmbienceComponent, AmbienceVolume * VTUserSettings::GetEffectsVolume());
 }
 
 namespace VTAudio

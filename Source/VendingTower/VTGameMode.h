@@ -45,6 +45,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
 	int32 PlayersToStart = 2;
 
+	/** 이만큼 먼저 이기면 우승 (?Wins=2). 방장이 대기실에서 1과 2를 바꾼다. 혼자 연습은 늘 한 판 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
+	int32 RoundsToWin = 1;
+
+	/** 무승부가 이어져도 이만큼 하면 그때 앞선 사람이 우승 */
+	static constexpr int32 MaxRounds = 5;
+
 	/** PlayersToStart 중 AI 가 채우는 자리 수 (?Bots=1 로 지정) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot")
 	int32 BotCount = 0;
@@ -109,10 +116,10 @@ public:
 	/** 방장이 매치 시작을 요청 (서버) */
 	void RequestStartMatch(AVTPlayerController* Requester);
 
-	/** 방장이 대기실에서 자리 찾기(0)·쌓기(1)·싸움(2) 시간을 한 칸 바꾼다 (서버). 방이 있는 동안 유지된다 */
+	/** 방장이 대기실에서 자리 찾기(0)·쌓기(1)·싸움(2) 시간이나 판 수(3)를 한 칸 바꾼다 (서버). 방이 있는 동안 유지된다 */
 	void RequestStepRoomTime(AVTPlayerController* Requester, int32 Which, int32 Direction);
 
-	/** 방장이 결과 화면에서 즉시 방으로 복귀 요청 (서버) */
+	/** 방장이 결과 화면을 바로 넘긴다: 승부가 남았으면 다음 판, 끝났으면 방으로 (서버) */
 	void RequestReturnToRoom(AVTPlayerController* Requester);
 
 	/** 게임 종료 후 같은 방(대기실)으로 초기화하고 복귀 (서버) */
@@ -139,10 +146,16 @@ protected:
 	void StartFight();
 	void SpawnPracticeTargets();
 	friend class FVTPracticeStackTest;
+	friend class FVTSeriesTest;
 	TWeakObjectPtr<AVTTower> PracticeStack;
 	TWeakObjectPtr<AVTVendingCharacter> PracticeDummy;
 	void StartResult();
+	/** 결과 화면이 끝났을 때: 다음 판이나 방으로 */
 	void FinishMatch();
+	void StartNextRound();
+	void ResetSeries();
+	/** 승부가 끝났는지 다시 따진다. Leaving 은 지금 나가는 중인 사람 */
+	void UpdateSeries(const AController* Leaving = nullptr);
 	void ClearMatchActors();
 	void NotifySessionInProgress(bool bInProgress);
 

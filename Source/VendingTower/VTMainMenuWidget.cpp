@@ -189,17 +189,31 @@ void UVTMainMenuWidget::NativeConstruct()
 
 	VTUserSettings::ApplyAudio(this);
 
-	if (const UVTSessionSubsystem* Sessions = GetSessions())
+	if (UVTSessionSubsystem* Sessions = GetSessions())
 	{
+		Sessions->OnSessionFailed.AddUniqueDynamic(this, &ThisClass::HandleSessionFailed);
 		const bool bSteam = Sessions->IsUsingSteam();
 		SetStatus(bSteam
 			? LOCTEXT("Steam", "Steam 연결됨")
 			: LOCTEXT("NoSteam", "LAN 모드 — 같은 네트워크에서 방을 찾습니다"), bSteam);
+		if (const FString Notice = Sessions->TakeNotice(); !Notice.IsEmpty())
+		{
+			HandleSessionFailed(Notice);
+		}
 	}
+}
+
+void UVTMainMenuWidget::HandleSessionFailed(const FString& Reason)
+{
+	SetStatus(FText::FromString(Reason), false);
 }
 
 void UVTMainMenuWidget::NativeDestruct()
 {
+	if (UVTSessionSubsystem* Sessions = GetSessions())
+	{
+		Sessions->OnSessionFailed.RemoveAll(this);
+	}
 	if (CreateRoomWindow) CreateRoomWindow->RemoveFromParent();
 	if (FindRoomWindow)   FindRoomWindow->RemoveFromParent();
 	if (SettingsMenu)     SettingsMenu->RemoveFromParent();

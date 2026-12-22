@@ -87,6 +87,10 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	{
 		BotLevel = static_cast<EVTBotLevel>(FMath::Clamp(FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("BotLevel"))), 0, 2));
 	}
+	if (UGameplayStatics::HasOption(Options, TEXT("Wins")))
+	{
+		RoundsToWin = FMath::Clamp(FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Wins"))), 1, 2);
+	}
 	bWatchBot = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("WatchBot"))) != 0;
 	BotCount = FMath::Clamp(BotCount, 0, PlayersToStart - 1);   // 사람 자리는 하나 이상
 	if (UGameplayStatics::HasOption(Options, TEXT("AutoStart")))
@@ -99,6 +103,7 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		PlayersToStart = 1;
 		BotCount = 0;
 		bAutoStartWhenFull = true;
+		RoundsToWin = 1;
 		ExploreDuration = StackDuration = FightDuration = AVTGameState::NoTimeLimit;
 	}
 }
@@ -111,6 +116,7 @@ void AVTGameMode::InitGameState()
 	{
 		GS->BotCount = BotCount;
 		GS->BotLevel = BotLevel;
+		GS->RoundsToWin = RoundsToWin;
 		GS->SetRoomInfo(RoomName, bQuickMatch, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
 	}
 }
@@ -247,6 +253,10 @@ void AVTGameMode::Logout(AController* Exiting)
 	// 대기실에서는 그냥 빈 자리로 남기고 방을 유지한다
 	if (!bMatchStarted || Phase == EVTMatchPhase::WaitingForPlayers || Phase == EVTMatchPhase::Result)
 	{
+		if (bMatchStarted && Phase == EVTMatchPhase::Result)
+		{
+			UpdateSeries(Exiting);   // 둘이 하다 한 명이 나갔으면 다음 판은 없다
+		}
 		return;
 	}
 
@@ -266,6 +276,7 @@ void AVTGameMode::Logout(AController* Exiting)
 	}
 	APlayerState* Remaining = RemainingPlayers.Num() == 1 ? RemainingPlayers[0]->PlayerState : nullptr;
 	EnterResult(Remaining);
+	UpdateSeries(Exiting);
 }
 
 // ---------------------------------------------------------------- 대기실(방) 요청
@@ -326,8 +337,16 @@ void AVTGameMode::RequestStepRoomTime(AVTPlayerController* Requester, int32 Whic
 {
 	AVTGameState* GS = GetVTGameState();
 	if (!GS || bMatchStarted || GetCurrentPhase() != EVTMatchPhase::WaitingForPlayers || !IsHostController(Requester)
-		|| Which < 0 || Which >= AVTGameState::NumRoomTimes || Direction == 0)
+		|| Which < 0 || Which > AVTGameState::RoomRoundsOption || Direction == 0)
 	{
+		return;
+	}
+	if (Which == AVTGameState::RoomRoundsOption)
+	{
+		RoundsToWin = Direction > 0 && PlayersToStart > 1 ? 2 : 1;
+		GS->RoundsToWin = RoundsToWin;
+		GS->ForceNetUpdate();
+		GS->OnRoomInfoChanged.Broadcast();
 		return;
 	}
 
@@ -343,12 +362,13 @@ void AVTGameMode::RequestReturnToRoom(AVTPlayerController* Requester)
 		return;
 	}
 
-	ReturnToRoom();
+	FinishMatch();
 }
 
 void AVTGameMode::StartMatchInternal()
 {
 	NotifySessionInProgress(true);
+	ResetSeries();
 	StartExplore();
 	if (bTutorial && !AVTTutorial::Get(GetWorld()))
 	{
@@ -801,6 +821,12 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
 	GS->WinnerPlayerState = Winner;
 	GS->bWonByCollapse = bByCollapse;
 	PublishFinalTowers();
+	if (AVTPlayerState* WinnerPS = Cast<AVTPlayerState>(Winner))
+	{
+		++WinnerPS->RoundWins;
+		WinnerPS->ForceNetUpdate();
+	}
+	UpdateSeries();
 	GS->ForceNetUpdate();
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 결과: %s"), Winner ? *FString::Printf(TEXT("%s 승리"), *Winner->GetPlayerName()) : TEXT("무승부"));
 
@@ -813,8 +839,77 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
 
 void AVTGameMode::FinishMatch()
 {
+	const AVTGameState* GS = GetVTGameState();
+	if (GS && !GS->bSeriesOver)
+	{
+		StartNextRound();
+		return;
+	}
 	// 게임이 끝나면 세션을 깨지 않고 같은 방(대기실)으로 돌아간다
 	ReturnToRoom();
+}
+
+void AVTGameMode::ResetSeries()
+{
+	AVTGameState* GS = GetVTGameState();
+	if (!GS)
+	{
+		return;
+	}
+	GS->RoundsToWin = RoundsToWin;
+	GS->RoundNumber = 1;
+	GS->bSeriesOver = true;
+	GS->SeriesWinner = nullptr;
+	for (APlayerState* Player : GS->PlayerArray)
+	{
+		if (AVTPlayerState* PS = Cast<AVTPlayerState>(Player))
+		{
+			PS->RoundWins = 0;
+			PS->ForceNetUpdate();
+		}
+	}
+}
+
+void AVTGameMode::UpdateSeries(const AController* Leaving)
+{
+	AVTGameState* GS = GetVTGameState();
+	if (!GS || GS->CurrentPhase == EVTMatchPhase::WaitingForPlayers)
+	{
+		return;
+	}
+	AVTPlayerState* Best = nullptr;
+	bool bTie = false;
+	int32 Present = 0;
+	for (const AController* PC : GetMatchPlayers())
+	{
+		AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
+		if (PC == Leaving || !PS)
+		{
+			continue;
+		}
+		++Present;
+		bTie = Best ? (PS->RoundWins == Best->RoundWins || (bTie && PS->RoundWins < Best->RoundWins)) : false;
+		if (!Best || PS->RoundWins > Best->RoundWins)
+		{
+			Best = PS;
+		}
+	}
+	const bool bEnough = Best && Best->RoundWins >= RoundsToWin;
+	GS->bSeriesOver = RoundsToWin <= 1 || Present < 2 || bEnough || GS->RoundNumber >= MaxRounds;
+	GS->SeriesWinner = GS->bSeriesOver && !bTie ? Best : nullptr;
+	GS->ForceNetUpdate();
+}
+
+void AVTGameMode::StartNextRound()
+{
+	GetWorldTimerManager().ClearTimer(PhaseTimer);
+	ClearMatchActors();
+	if (AVTGameState* GS = GetVTGameState())
+	{
+		++GS->RoundNumber;
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] %d번째 판 시작"), GS->RoundNumber);
+	}
+	StartExplore();
 }
 
 void AVTGameMode::ReturnToRoom()
@@ -822,6 +917,7 @@ void AVTGameMode::ReturnToRoom()
 	GetWorldTimerManager().ClearTimer(PhaseTimer);
 	PendingNext = nullptr;
 	bMatchStarted = false;
+	ResetSeries();
 
 	ClearMatchActors();
 

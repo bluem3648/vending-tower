@@ -9,6 +9,7 @@ void AVTPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AVTPlayerState, Tower);
 	DOREPLIFETIME(AVTPlayerState, TowerAnchor);
 	DOREPLIFETIME(AVTPlayerState, bStackedNothing);
+	DOREPLIFETIME(AVTPlayerState, RoundWins);
 	DOREPLIFETIME(AVTPlayerState, bIsReady);
 	DOREPLIFETIME(AVTPlayerState, bIsHost);
 }

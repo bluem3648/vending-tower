@@ -28,6 +28,9 @@ public:
 	void PlayBGM(FName SoundName, float Volume = 0.28f, float FadeSeconds = 0.6f);
 	void StopBGM(float FadeSeconds = 0.5f);
 	void PlayAmbience(FName SoundName, float Volume = 0.20f, float FadeSeconds = 1.0f);
+	/** 설정의 배경음악·효과음 크기를 이미 나오고 있는 음악과 주변 소리에 적용한다 */
+	void ApplyVolumes();
+	const UAudioComponent* GetBGM() const { return BGMComponent; }
 
 private:
 	USoundBase* GetOrLoadSound(FName SoundName);
@@ -46,10 +49,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> BGMComponent;
 	FName CurrentBGMName = NAME_None;
+	float BGMVolume = 0.f;   // 설정을 곱하기 전 크기
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> AmbienceComponent;
 	FName CurrentAmbienceName = NAME_None;
+	float AmbienceVolume = 0.f;
 };
 
 /** 어느 클래스에서든 한 줄로 사운드를 재생하는 헬퍼 */

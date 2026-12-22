@@ -73,6 +73,10 @@ void UVTResultWidget::BuildDefaultLayout()
 		RC.HeightText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RankHeight_%d"), i), FText::GetEmpty(), 22, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 		AddRow(Col, RC.HeightText, 4.f, HAlign_Center);
 
+		RC.WinsText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RankWins_%d"), i), FText::GetEmpty(), 16, CoralDark, Navy, 0, TEXT("ExtraBold"), 0.f);
+		RC.WinsText->SetVisibility(ESlateVisibility::Collapsed);
+		AddRow(Col, RC.WinsText, 6.f, HAlign_Center);
+
 		UHorizontalBoxSlot* CardSlot = CompareRow->AddChildToHorizontalBox(RC.Card);
 		CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		if (i > 0)
@@ -145,21 +149,23 @@ FText UVTResultWidget::GetOutcome(const APlayerController* PC, FLinearColor& Out
 {
 	const UWorld* World = PC ? PC->GetWorld() : nullptr;
 	const AVTGameState* GS = World ? World->GetGameState<AVTGameState>() : nullptr;
-	if (!GS || !GS->WinnerPlayerState)
+	const bool bFinal = GS && GS->IsSeries() && GS->bSeriesOver;   // 여러 판 승부의 마지막 판이면 우승을 알린다
+	const APlayerState* Winner = !GS ? nullptr : bFinal ? GS->SeriesWinner.Get() : GS->WinnerPlayerState.Get();
+	if (!Winner)
 	{
 		OutFill = Mint;
 		OutText = Navy;
 		return LOCTEXT("Draw", "무승부!");
 	}
-	if (GS->WinnerPlayerState == PC->PlayerState)
+	if (Winner == PC->PlayerState)
 	{
 		OutFill = Honey;
 		OutText = CoralDark;
-		return LOCTEXT("Win", "승리!");
+		return bFinal ? LOCTEXT("SeriesWin", "최종 승리!") : LOCTEXT("Win", "승리!");
 	}
 	OutFill = Sky;
 	OutText = Navy;   // 글자 테두리가 흰색이라 흰 글자는 안 보인다
-	return LOCTEXT("Lose", "패배...");
+	return bFinal ? LOCTEXT("SeriesLose", "최종 패배...") : LOCTEXT("Lose", "패배...");
 }
 
 void UVTResultWidget::ShowResult()
@@ -216,6 +222,14 @@ void UVTResultWidget::ShowResult()
 	OneDecimal.MaximumFractionalDigits = 1;
 	auto Meters = [&OneDecimal](const AVTPlayerState* PS) { return FText::AsNumber(PS ? PS->TowerHeight / 100.f : 0.f, &OneDecimal); };
 
+	bShownSeriesOver = GS->bSeriesOver;
+	if (UTextBlock* Title = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("ResultModal_Title"))))
+	{
+		Title->SetText(GS->IsSeries()
+			? FText::Format(LOCTEXT("RoundTitle", "{0}번째 판 결과"), FText::AsNumber(GS->RoundNumber))
+			: LOCTEXT("Title", "경기 결과"));
+	}
+
 	const int32 SlotCount = FMath::Clamp(FMath::Max(Players.Num(), GS->MaxMatchPlayers), 1, 3);
 	int32 CurrentRank = 1;
 	for (int32 i = 0; i < 3; ++i)
@@ -231,6 +245,11 @@ void UVTResultWidget::ShowResult()
 			continue;
 		}
 		RC.Card->SetVisibility(ESlateVisibility::Visible);
+		if (RC.WinsText)
+		{
+			RC.WinsText->SetVisibility(GS->IsSeries() && Players.IsValidIndex(i) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			if (Players.IsValidIndex(i)) RC.WinsText->SetText(FText::Format(LOCTEXT("Wins", "{0}승"), FText::AsNumber(Players[i]->RoundWins)));
+		}
 
 		if (!Players.IsValidIndex(i))
 		{
@@ -310,7 +329,9 @@ void UVTResultWidget::ShowResult()
 		ApplyButtonColors(ReturnButton, bAmHost ? Coral : Paper, bAmHost ? FLinearColor::White : Muted, 24.f, 4.f);
 		if (UTextBlock* Label = Cast<UTextBlock>(ReturnButton->GetContent()))
 		{
-			Label->SetText(bAmHost ? LOCTEXT("ReturnHost", "지금 방으로 돌아가기") : LOCTEXT("ReturnGuest", "잠시 후 방으로 복귀"));
+			Label->SetText(!GS->bSeriesOver
+				? (bAmHost ? LOCTEXT("NextHost", "다음 판 시작") : LOCTEXT("NextGuest", "잠시 후 다음 판"))
+				: (bAmHost ? LOCTEXT("ReturnHost", "지금 방으로 돌아가기") : LOCTEXT("ReturnGuest", "잠시 후 방으로 복귀")));
 		}
 	}
 
@@ -330,8 +351,15 @@ void UVTResultWidget::RefreshCountdown()
 		CountdownText->SetText(FText::GetEmpty());
 		return;
 	}
+	if (IsVisible() && GS->bSeriesOver != bShownSeriesOver)
+	{
+		ShowResult();
+		return;
+	}
 	const int32 Secs = FMath::Max(0, FMath::CeilToInt(GS->GetRemainingTime()));
-	CountdownText->SetText(FText::Format(LOCTEXT("AutoReturn", "{0}초 후 자동으로 방으로 돌아갑니다"), FText::AsNumber(Secs)));
+	CountdownText->SetText(FText::Format(GS->bSeriesOver
+		? LOCTEXT("AutoReturn", "{0}초 후 자동으로 방으로 돌아갑니다")
+		: LOCTEXT("AutoNext", "{0}초 후 다음 판이 시작됩니다"), FText::AsNumber(Secs)));
 }
 
 void UVTResultWidget::HandleReturnToRoomClicked()
