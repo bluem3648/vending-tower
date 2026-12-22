@@ -510,6 +510,11 @@ void UVTHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	TickFighter(InDeltaTime);
 }
 
+FLinearColor UVTHUDWidget::GetTeamColor(int32 Team)
+{
+	return FighterTeamColor(Team);
+}
+
 int32 UVTHUDWidget::GetLocalTeamIndex() const
 {
 	const APlayerController* PC = GetOwningPlayer();

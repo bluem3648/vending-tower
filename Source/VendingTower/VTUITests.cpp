@@ -353,6 +353,7 @@ bool FVTTowerCollapseEndsMatchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("P2 has 1 item left"), P2Tower->GetItemCount(), 1);
 	TestEqual(TEXT("Fight continues while tower still stands"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
 	TestNull(TEXT("No winner before full collapse"), GS->WinnerPlayerState.Get());
+	TestTrue(TEXT("Tower spots stay secret during the fight"), GS->FinalTowers.IsEmpty());
 
 	P2Tower->ApplyDamageToTop(100.f, P1);
 	TestEqual(TEXT("P2 tower collapsed to 0 items"), P2Tower->GetItemCount(), 0);
@@ -360,11 +361,21 @@ bool FVTTowerCollapseEndsMatchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Collapse immediately enters Result"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
 	TestEqual(TEXT("P1 wins when P2 tower collapses first"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(P1PS));
 	TestTrue(TEXT("Collapse win flag set"), GS->bWonByCollapse);
+	if (TestEqual(TEXT("Both towers are shown at the end"), GS->FinalTowers.Num(), 2))
+	{
+		TestEqual(TEXT("The standing tower as it is"), GS->FinalTowers[0].Height, P1PS->TowerHeight);
+		TestTrue(TEXT("It still has some height"), GS->FinalTowers[0].Height > 0.f);
+		TestEqual(TEXT("The collapsed tower as it is"), GS->FinalTowers[1].Height, 0.f);
+		TestEqual(TEXT("Winner first"), GS->FinalTowers[0].Rank, 1);
+		TestEqual(TEXT("Loser second"), GS->FinalTowers[1].Rank, 2);
+		TestTrue(TEXT("Where it stood"), GS->FinalTowers[1].Location.Equals(P2Tower->GetActorLocation(), 1.0));
+	}
 
 	GM->SkipPhase();
 	TestEqual(TEXT("Returned to WaitingForPlayers"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
 	TestNull(TEXT("Winner cleared"), GS->WinnerPlayerState.Get());
 	TestFalse(TEXT("Collapse flag cleared"), GS->bWonByCollapse);
+	TestTrue(TEXT("Shown towers cleared"), GS->FinalTowers.IsEmpty());
 
 	// a player with nothing stacked has no tower to break: out as soon as the fight starts
 	GM->SkipPhase();
@@ -591,6 +602,7 @@ bool FVTThreePlayerMatchAndLogoutTest::RunTest(const FString& Parameters)
 	PC1->Destroy();
 	TestEqual(TEXT("Match ends in Result when 1 player remains"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
 	TestEqual(TEXT("Last player standing wins"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(PS0));
+	TestEqual(TEXT("Towers of players who left are shown too"), GS->FinalTowers.Num(), 3);
 
 	// 결과 → 대기실 복귀
 	GM->SkipPhase();

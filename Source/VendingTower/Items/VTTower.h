@@ -32,6 +32,9 @@ public:
     UFUNCTION(BlueprintPure, Category="VT|Items")
     float GetTopZ() const;
 
+    /** From the plate to the top of the stack */
+    float GetHeight() const { return TowerHeight; }
+
     UFUNCTION(BlueprintPure, Category="VT|Items")
     AVTStackItem* GetTopItem() const;
 

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "VTTypes.h"
+#include "VTGameState.h"
 #include "VTGameMode.generated.h"
 
 class AVTBotController;
@@ -38,7 +39,7 @@ public:
 	float FightDuration = 180.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
-	float ResultDuration = 8.f;
+	float ResultDuration = 12.f;
 
 	/** 이 인원이 모이면 시작 가능 (기본 2명) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
@@ -138,6 +139,16 @@ protected:
 
 	/** 승자를 정하고 결과 단계로. ForcedWinner 가 있으면 그 사람이 이긴다 (상대가 나가거나 탑이 먼저 무너진 경우) */
 	void EnterResult(APlayerState* ForcedWinner, bool bByCollapse = false);
+
+	/** 이번 판의 탑들. 쌓기가 시작될 때 적고, 끝난 순간의 상태로 GameState->FinalTowers 에 넘긴다 */
+	struct FMatchTower
+	{
+		FVTTowerRecord Record;
+		TWeakObjectPtr<AActor> Tower;
+		TWeakObjectPtr<AVTPlayerState> Player;
+	};
+	TArray<FMatchTower> MatchTowers;
+	void PublishFinalTowers();
 
 	/** 싸움 중 탑이 완전히 무너진 플레이어는 탈락. 마지막 한 명만 남으면 그 사람이 이기고 결과로 (1대1이면 바로, 1대1대1이면 두 명이 탈락해야) */
 	UFUNCTION()

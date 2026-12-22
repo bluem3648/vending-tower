@@ -234,7 +234,7 @@ void AVTTower::AddItem(EVTItemKind Kind, float DropOffset, float DropFromZ)
     const EVTLandingGrade Grade = VTItemRules::Grade(DropOffset, SupportCenter, SupportWidth);
     if (Grade == EVTLandingGrade::Miss)
     {
-        FVector Location = GetActorLocation() + FVector(0.0, DropOffset, 0.0);
+        FVector Location = GetActorLocation() + GetActorRightVector() * DropOffset;
         Location.Z = GetTopZ();
         Location.Z = FMath::Max(Location.Z, static_cast<double>(DropFromZ));
         // Under a roof (container, cabin, deck): start the fall just below the ceiling, not on top of it.
@@ -277,13 +277,13 @@ bool AVTTower::BuildPracticeStack(int32 Count)
 
 bool AVTTower::SpawnLandedItem(const FVTItemType& Type, float Offset, float DropZ, EVTLandingGrade Grade)
 {
-    FVector Location = GetActorLocation() + FVector(0.0, Offset, 0.0);
+    FVector Location = GetActorLocation() + GetActorRightVector() * Offset;
     Location.Z = GetTopZ();
     const float* Multiplier = GradeMultipliers.Find(Grade);
     const float InitialHP = Type.BaseHP * (Multiplier ? *Multiplier : 1.f);
     if (!StackItemClass || !FMath::IsFinite(InitialHP) || InitialHP <= 0.f) return false;
 
-    const FTransform SpawnTransform(FRotator::ZeroRotator, Location);
+    const FTransform SpawnTransform(GetActorRotation(), Location);
     AVTStackItem* Item = GetWorld()->SpawnActorDeferred<AVTStackItem>(
         StackItemClass, SpawnTransform, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
     if (!Item) return false;
@@ -376,6 +376,7 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
         VTItemVisuals::FitPrimitive(*Mesh, Type.Width, Type.Height);
     }
     Mesh->SetRelativeLocation(Mesh->GetRelativeLocation() + Location);
+    Mesh->SetRelativeRotation(GetActorQuat() * Mesh->GetRelativeRotation().Quaternion());
     Mesh->SetMobility(EComponentMobility::Movable);
     Mesh->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
     Mesh->SetCollisionObjectType(ECC_PhysicsBody);
@@ -390,7 +391,7 @@ void AVTTower::MulticastShowMiss_Implementation(EVTItemKind Kind, FVector Locati
     Mesh->SetPhysMaterialOverride(Bouncy);
     Mesh->RegisterComponent();
     Mesh->SetSimulatePhysics(true);
-    Mesh->AddAngularImpulseInDegrees(FVector(15.0 * LateralDirection, 0.0, 0.0), NAME_None, true);   // slight tilt toward the missed side
+    Mesh->AddAngularImpulseInDegrees(GetActorForwardVector() * (15.0 * LateralDirection), NAME_None, true);   // slight tilt toward the missed side
     Debris->SetLifeSpan(4.f);
 }
 

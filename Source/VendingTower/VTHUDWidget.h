@@ -71,6 +71,12 @@ protected:
 	UWidget* MakeSkillSlot(int32 Skill, const FString& Icon, const FText& Key);
 	/** 내 색 순서(0 빨강 HOT PUNCH, 1 파랑 ICE KICK, 2 초록). 캐릭터 머티리얼과 같은 규칙 */
 	int32 GetLocalTeamIndex() const;
+
+public:
+	/** 0 빨강, 1 파랑, 2 초록 */
+	static FLinearColor GetTeamColor(int32 Team);
+
+protected:
 	void Refresh();
 	void HideBanner();
 	void HideGrade();

@@ -10,6 +10,7 @@ class AVTTower;
 class FPrimitiveComponentId;
 class UCameraComponent;
 class USpringArmComponent;
+class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -22,6 +23,7 @@ public:
     AVTCranePawn();
     virtual void Tick(float DeltaSeconds) override;
 
+    /** While stacking: everything in view in front of the tower except the ground, so nothing can cover it. */
     void AppendDropOccluders(const FVector& ViewLocation, TSet<FPrimitiveComponentId>& HiddenComponents);
 
     UFUNCTION(BlueprintSetter, BlueprintAuthorityOnly, Category="VT|Crane")
@@ -106,10 +108,16 @@ private:
     void UpdateHookPosition();
     bool bArtCrane = false;
 
+    /** The merged arena ground has no faces under walls and stairs. Lays the same ground just below it,
+        so hiding those leaves no holes. Only for the player at this machine. */
+    void FillGroundHoles();
+    bool bGroundFilled = false;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> GroundFillMaterial;
+
     FTimerHandle ReloadTimer;
     float SwingOffset = 0.f;
     float PreviewHeightOffset = 0.f;
     bool bWasCanDrop = false;
-    TArray<TWeakObjectPtr<UStaticMeshComponent>> CollisionlessMeshes;
-    double NextOccluderScanTime = -1.0;
 };

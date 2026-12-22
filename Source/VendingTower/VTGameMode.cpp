@@ -433,8 +433,10 @@ void AVTGameMode::StartExplore()
 	{
 		GS->WinnerPlayerState = nullptr;
 		GS->bWonByCollapse = false;
+		GS->FinalTowers.Reset();
 	}
 	EliminatedPlayers.Reset();
+	MatchTowers.Reset();
 	SetPhase(EVTMatchPhase::Explore, ExploreDuration, &AVTGameMode::StartStack);
 }
 
@@ -447,6 +449,9 @@ void AVTGameMode::StartStack()
 
 		// ① 고스트가 고른 탑 위치
 		const FVector Anchor = QueryTowerAnchor(Ghost);
+		// 탑, 크레인, 카메라가 모두 이 방향을 쓴다: 판이 가장 길게 드러난 면을 정면으로
+		const AVTGhostPawn* Explorer = Cast<AVTGhostPawn>(Ghost);
+		const FRotator Facing(0.f, Explorer ? Explorer->FindStackYaw(Anchor) : 0.f, 0.f);
 
 		// ② 그 위치에 탑을 만든다 (Owner = 그 플레이어)
 		AActor* Tower = nullptr;
@@ -455,7 +460,7 @@ void AVTGameMode::StartStack()
 			FActorSpawnParameters Params;
 			Params.Owner = PC;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			Tower = GetWorld()->SpawnActor<AActor>(TowerClass, Anchor, FRotator::ZeroRotator, Params);
+			Tower = GetWorld()->SpawnActor<AActor>(TowerClass, Anchor, Facing, Params);
 		}
 
 		// ③ PlayerState 에 기록
@@ -469,12 +474,24 @@ void AVTGameMode::StartStack()
 			}
 			PS->TowerAnchor = Anchor;
 			PS->ForceNetUpdate();
+
+			FMatchTower& Entry = MatchTowers.AddDefaulted_GetRef();
+			Entry.Tower = Tower;
+			Entry.Player = PS;
+			Entry.Record.PlayerId = PS->GetPlayerId();
+			Entry.Record.PlayerName = PS->GetPlayerName();
+			Entry.Record.Location = Anchor;
+			// 캐릭터 색과 같은 규칙: PlayerId 가 작은 순서대로 빨강, 파랑, 초록
+			for (const APlayerState* Other : GetVTGameState()->PlayerArray)
+			{
+				Entry.Record.Team += Other && Other->GetPlayerId() < PS->GetPlayerId();
+			}
 		}
 
 		// ④⑤ 고스트를 지우고 탑 위에 크레인
 		const TSubclassOf<APawn> Class = CranePawnClass ? CranePawnClass : TSubclassOf<APawn>(ASpectatorPawn::StaticClass());
 		const FRotator LookDown(-60.f, Ghost ? Ghost->GetActorRotation().Yaw : 0.f, 0.f);
-		APawn* NewCrane = SwapPawn(PC, Class, Anchor + FVector(0, 0, CraneHeightAboveTower), CranePawnClass ? FRotator::ZeroRotator : LookDown);
+		APawn* NewCrane = SwapPawn(PC, Class, Anchor + FVector(0, 0, CraneHeightAboveTower), CranePawnClass ? Facing : LookDown);
 		if (AVTCranePawn* Crane = Cast<AVTCranePawn>(NewCrane))
 		{
 			Crane->SetTower(Cast<AVTTower>(Tower));
@@ -663,6 +680,30 @@ bool AVTGameMode::IsEliminated(const APlayerState* PS) const
 	return PS && EliminatedPlayers.ContainsByPredicate([PS](const TWeakObjectPtr<APlayerState>& Out) { return Out.Get() == PS; });
 }
 
+void AVTGameMode::PublishFinalTowers()
+{
+	AVTGameState* GS = GetVTGameState();
+	GS->FinalTowers.Reset();
+	for (FMatchTower& Entry : MatchTowers)
+	{
+		FVTTowerRecord& Record = Entry.Record;
+		const AVTTower* Stack = Cast<AVTTower>(Entry.Tower.Get());
+		Record.Height = Stack ? Stack->GetHeight() : 0.f;
+		const AVTPlayerState* PS = Entry.Player.Get();
+		if (PS && GS->PlayerArray.Contains(PS))
+		{
+			Record.bStackedNothing = PS->bStackedNothing;
+			Record.Rank = 1;
+			for (const APlayerState* Other : GS->PlayerArray)
+			{
+				const AVTPlayerState* Rival = Cast<AVTPlayerState>(Other);
+				Record.Rank += Rival && !Rival->IsOnlyASpectator() && Rival->TowerHeight > PS->TowerHeight + UE_KINDA_SMALL_NUMBER;
+			}
+		}
+		GS->FinalTowers.Add(Record);
+	}
+}
+
 void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
 {
 	AVTGameState* GS = GetVTGameState();
@@ -699,6 +740,7 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
 
 	GS->WinnerPlayerState = Winner;
 	GS->bWonByCollapse = bByCollapse;
+	PublishFinalTowers();
 	GS->ForceNetUpdate();
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 결과: %s"), Winner ? *FString::Printf(TEXT("%s 승리"), *Winner->GetPlayerName()) : TEXT("무승부"));
 
@@ -748,6 +790,7 @@ void AVTGameMode::ReturnToRoom()
 	{
 		GS->WinnerPlayerState = nullptr;
 		GS->bWonByCollapse = false;
+		GS->FinalTowers.Reset();
 		GS->ForceNetUpdate();
 	}
 

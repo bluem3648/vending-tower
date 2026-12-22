@@ -7,6 +7,37 @@
 
 class APlayerState;
 
+/** 결과 단계에서 보여줄 탑 하나: 경기가 끝난 순간의 상태. 주인이 나가도 남는다 */
+USTRUCT(BlueprintType)
+struct FVTTowerRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	int32 PlayerId = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	FString PlayerName;
+
+	/** 0 빨강, 1 파랑, 2 초록 */
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	int32 Team = 0;
+
+	/** 순위. 도중에 나갔으면 0 */
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	int32 Rank = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	FVector Location = FVector::ZeroVector;
+
+	/** 남은 탑 높이(cm) */
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	float Height = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	bool bStackedNothing = false;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnPhaseChangedSignature, EVTMatchPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FVTOnRoomInfoChangedSignature);
 
@@ -38,6 +69,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
 	bool bWonByCollapse = false;
 
+	/** 결과 단계에서만 채워진다. 싸움 중에는 상대 탑 위치가 새어 나가지 않게 비워 둔다 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
+	TArray<FVTTowerRecord> FinalTowers;
+
 	// ---- 방 정보 (대기실 표시용) ----
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	FString RoomName = TEXT("자판기 타워 대결");
@@ -65,7 +100,7 @@ public:
 	float FightTime = 180.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
-	float ResultTime = 8.f;
+	float ResultTime = 12.f;
 
 	/** 이번 단계에 남은 시간(초). 0 아래로는 내려가지 않는다 */
 	UFUNCTION(BlueprintPure, Category = "VT")

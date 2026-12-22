@@ -24,6 +24,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "VT|UI")
 	void ShowResult();
 
+	/** 승패 글자와 배너 색. 상대 탑을 먼저 보여주는 화면도 같이 쓴다 */
+	static FText GetOutcome(const class APlayerController* PC, FLinearColor& OutFill, FLinearColor& OutText);
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;

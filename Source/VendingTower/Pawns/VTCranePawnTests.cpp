@@ -113,14 +113,17 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
     };
     UStaticMeshComponent* Near = SpawnMesh(FVector(-320.0, 0.0, 35.0));
     UStaticMeshComponent* Far = SpawnMesh(FVector(-200.0, 0.0, 26.0));
-    UStaticMeshComponent* AimOnly = SpawnMesh(FVector(-100.0, 60.0, 18.0));   // on the aim ray, clear of the wider support sweep
-    UStaticMeshComponent* Unrelated = SpawnMesh(FVector(-200.0, -100.0, 26.0));
+    UStaticMeshComponent* AtSide = SpawnMesh(FVector(-100.0, 600.0, 18.0));   // at the edge of the screen
+    UStaticMeshComponent* Outside = SpawnMesh(FVector(-200.0, -900.0, 26.0));
     UStaticMeshComponent* Behind = SpawnMesh(FVector(100.0, 0.0, 10.0));
     UStaticMeshComponent* Prop = SpawnMesh(FVector(-245.0, 0.0, 30.0));
     Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    UStaticMeshComponent* Ground = SpawnMesh(FVector(-260.0, 0.0, 29.0));
+    UStaticMeshComponent* Ground = SpawnMesh(FVector(-260.0, 0.0, 2.0));
     Ground->SetWorldScale3D(FVector(0.3, 0.3, 0.02));
     Ground->GetOwner()->Tags.Add(TEXT("Buildable"));
+    UStaticMeshComponent* Awning = SpawnMesh(FVector(-260.0, 0.0, 29.0));
+    Awning->SetWorldScale3D(FVector(0.3, 0.3, 0.02));
+    Awning->GetOwner()->Tags.Add(TEXT("Buildable"));
     UStaticMeshComponent* WallArt = SpawnMesh(FVector::ZeroVector);
     UStaticMesh* WallAsset = LoadObject<UStaticMesh>(nullptr,
         TEXT("/Game/VendingTower/Maps/Art/Surfaces/SM_VT_Arena_Wall.SM_VT_Arena_Wall"));
@@ -134,7 +137,7 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
     const FVector WallScale = FVector(12.0) / WallBounds.BoxExtent;
     WallArt->SetWorldScale3D(WallScale);
     WallArt->SetWorldLocation(WallCenter - WallBounds.Origin * WallScale);
-    UStaticMeshComponent* WallProxy = SpawnMesh(WallCenter + FVector(0.0, -100.0, 0.0));
+    UStaticMeshComponent* WallProxy = SpawnMesh(FVector(200.0, 0.0, 23.0));
     WallProxy->SetMaterial(0, WallProxyMaterial);
     WallProxy->SetVisibility(false);
 
@@ -152,14 +155,15 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
     };
 
     BuildView(PC);
-    TestTrue(TEXT("Both blockers along the support ray are hidden in the crane view"),
+    TestTrue(TEXT("Everything in front of the tower is hidden in the crane view"),
         Hidden.Contains(Near->GetPrimitiveSceneId()) && Hidden.Contains(Far->GetPrimitiveSceneId()));
-    TestTrue(TEXT("The swinging aim has its own occlusion check"), Hidden.Contains(AimOnly->GetPrimitiveSceneId()));
+    TestTrue(TEXT("Also what only shows at the side"), Hidden.Contains(AtSide->GetPrimitiveSceneId()));
     TestTrue(TEXT("A separate collisionless prop clears the view"), Hidden.Contains(Prop->GetPrimitiveSceneId()));
     TestFalse(TEXT("Buildable ground remains visible"), Hidden.Contains(Ground->GetPrimitiveSceneId()));
+    TestTrue(TEXT("A flat buildable awning is not ground"), Hidden.Contains(Awning->GetPrimitiveSceneId()));
     TestFalse(TEXT("Merged wall bounds alone do not clear arena art"), Hidden.Contains(WallArt->GetPrimitiveSceneId()));
-    TestFalse(TEXT("Objects beside the aim and behind the landing point stay visible"),
-        Hidden.Contains(Unrelated->GetPrimitiveSceneId()) || Hidden.Contains(Behind->GetPrimitiveSceneId()));
+    TestFalse(TEXT("Objects outside the view and behind the tower stay visible"),
+        Hidden.Contains(Outside->GetPrimitiveSceneId()) || Hidden.Contains(Behind->GetPrimitiveSceneId()));
     TestTrue(TEXT("Rendering flags and collision remain intact"), Near->IsVisible()
         && !Near->GetOwner()->IsHidden() && Near->GetCollisionEnabled() == ECollisionEnabled::QueryAndPhysics);
 
@@ -175,25 +179,23 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
     BuildView(PC);
     TestTrue(TEXT("A tall buildable proxy (a building with a usable roof) still clears its arena art"),
         Hidden.Contains(WallArt->GetPrimitiveSceneId()));
-    const FVector ProxyScale = WallProxy->GetComponentScale();
-    WallProxy->SetWorldScale3D(FVector(ProxyScale.X * 3.0, ProxyScale.Y * 3.0, ProxyScale.Z * 0.1));
-    BuildView(PC);
-    TestFalse(TEXT("A flat buildable proxy keeps its arena art visible"), Hidden.Contains(WallArt->GetPrimitiveSceneId()));
-    WallProxy->SetWorldScale3D(ProxyScale);
     WallProxy->GetOwner()->Tags.Reset();
-    WallProxy->SetWorldLocation(WallCenter + FVector(0.0, -100.0, 0.0));
+    WallProxy->SetWorldLocation(FVector(200.0, 0.0, 23.0));
     BuildView(PC);
-    TestFalse(TEXT("Arena art returns when the proxy leaves the ray"), Hidden.Contains(WallArt->GetPrimitiveSceneId()));
+    TestFalse(TEXT("Arena art returns when its proxy is behind the tower"), Hidden.Contains(WallArt->GetPrimitiveSceneId()));
+    WallProxy->SetWorldLocation(FVector(0.0, 0.0, -10.0));   // its top is right at the tower's foot
+    BuildView(PC);
+    TestFalse(TEXT("The roof the tower stands on stays"), Hidden.Contains(WallArt->GetPrimitiveSceneId()));
 
-    Near->SetWorldLocation(FVector(-320.0, -100.0, 35.0));
+    Near->SetWorldLocation(FVector(-320.0, -900.0, 35.0));
     BuildView(PC);
-    TestFalse(TEXT("A blocker becomes visible as soon as it leaves the path"),
+    TestFalse(TEXT("A blocker becomes visible as soon as it leaves the view"),
         Hidden.Contains(Near->GetPrimitiveSceneId()));
     TestTrue(TEXT("The remaining blocker still clears"), Hidden.Contains(Far->GetPrimitiveSceneId()));
 
     Crane->bCanDrop = false;
     BuildView(PC);
-    TestFalse(TEXT("Reload clears only the support ray"), Hidden.Contains(AimOnly->GetPrimitiveSceneId()));
+    TestTrue(TEXT("Nothing pops back during reload"), Hidden.Contains(AtSide->GetPrimitiveSceneId()));
     TestTrue(TEXT("Support remains visible during reload"), Hidden.Contains(Far->GetPrimitiveSceneId()));
 
     PC->SetViewTarget(Tower);
@@ -201,10 +203,10 @@ bool FVTCraneOcclusionTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Changing view restores the obstacle"), Hidden.Contains(Far->GetPrimitiveSceneId()));
     PC->SetViewTarget(Crane);
     PC->SetGameplayPhase(EVTMatchPhase::Fight);
-    PC->HiddenPrimitiveComponents.Add(Unrelated);
+    PC->HiddenPrimitiveComponents.Add(Outside);
     BuildView(PC);
     TestFalse(TEXT("Leaving stacking restores the obstacle"), Hidden.Contains(Far->GetPrimitiveSceneId()));
-    TestTrue(TEXT("Unrelated per-view hiding is preserved"), Hidden.Contains(Unrelated->GetPrimitiveSceneId()));
+    TestTrue(TEXT("Unrelated per-view hiding is preserved"), Hidden.Contains(Outside->GetPrimitiveSceneId()));
 
     PC->SetGameplayPhase(EVTMatchPhase::Stack);
     PC->UnPossess();

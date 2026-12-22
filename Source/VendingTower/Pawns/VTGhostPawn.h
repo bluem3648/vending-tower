@@ -32,12 +32,20 @@ public:
     /** AI, server: picks this floor point, checked exactly like a player's click. */
     bool PickAnchor(const FVector& Floor);
 
+    /** The way to look at a tower standing here while stacking: straight at the longest line of the plate
+        that is not inside a wall, from the open side. Without walls, the way the explorer looked at it. */
+    float FindStackYaw(const FVector& Anchor) const;
+
 protected:
     virtual void BeginPlay() override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Explore")
     TObjectPtr<UStaticMeshComponent> AnchorPreview;
+
+    /** Stays on the spot that was clicked, until another one is */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Explore")
+    TObjectPtr<UStaticMeshComponent> ConfirmedMark;
 
     UPROPERTY()
     TObjectPtr<UMaterialInterface> GhostBodyMaterial;
@@ -53,22 +61,33 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore", meta=(ClampMin="1"))
     float PlaceRange = 500.f;
 
+    /** How far ahead of the body the plate floats when nothing is in the way (cm). */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore", meta=(ClampMin="1"))
+    float PlateDistance = 350.f;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore", meta=(ClampMin="0", ClampMax="1"))
-    float MinFloorNormalZ = 0.6f;
+    float MinFloorNormalZ = 0.342f;    // 70 degrees
 
 private:
     friend class FVTGhostAnchorTest;
     friend class FVTGhostSurfaceTest;
     friend class FVTArenaAnchorTest;
+    friend class FVTTowerRevealTest;
 
     bool IsExploring() const;
     bool TraceFloor(const FVector& Start, const FVector& End, FHitResult& Hit) const;
-    /** The surface under the crosshair. Aiming at a wall or too far away: the one below that point. */
-    bool TraceAimedSurface(FHitResult& Hit) const;
+    /** Where the plate floats: PlateDistance ahead along the crosshair, or closer, on whatever is in the way. */
+    FVector GetAimedPlate() const;
     bool CanPlaceFrom(const FVector& Anchor) const;
-    /** Where the tower stands when this surface is picked: on top of its bumps, clear of walls. False if it can't stand here. */
+    /** Where the tower stands when this surface is picked. The plate may sink a little into walls and slopes and may
+        hang over an edge. False if it can't stand here. */
     bool ResolveAnchor(const FHitResult& Hit, FVector& OutAnchor) const;
-    bool HasFighterRoom(const FVector& Anchor) const;
+    bool ResolvePlate(const FVector& Plate, FVector& OutAnchor) const;
+    bool IsPlateHeld(const FVector& Anchor, const TArray<float>& Reach) const;
+    /** MaxFeetZ: only count places to stand up to this height. */
+    bool HasFighterRoom(const FVector& Anchor, double MaxFeetZ = 1.0e9) const;
+    /** How far the plate shows from its middle, in evenly spread directions. */
+    void MeasurePlate(const FVector& Anchor, int32 Directions, TArray<float>& OutReach) const;
     bool ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const;
 
     void ConfirmAnchor();
@@ -79,6 +98,10 @@ private:
     UFUNCTION(Server, Reliable)
     void Server_ConfirmAnchor(FVector_NetQuantize10 Location);
 
+    /** The server took the spot: this is where the tower will stand */
+    UFUNCTION(Client, Reliable)
+    void Client_ShowConfirmed(FVector_NetQuantize10 Anchor);
+
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> PreviewMaterial;
 
@@ -86,6 +109,9 @@ private:
     FBox ExploreBounds = FBox(ForceInit);
     TOptional<FVector> AnchorCandidate;
     TOptional<FVector> ConfirmedAnchor;
+    TOptional<FVector> ConfirmedFrom;    // where the explorer was then
     double NextPreviewTime = 0.0;
+    bool bPreviewBuildable = false;
+    FVector PreviewSettle = FVector::ZeroVector;    // from the floating plate to where the tower would stand
     double NextCandidateTime = 0.0;
 };

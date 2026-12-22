@@ -8,6 +8,7 @@
 class UInputAction;
 class UInputMappingContext;
 class UVTHUDWidget;
+class AVTTowerReveal;
 class UVTResultWidget;
 class UVTRoomWidget;
 class UVTPauseMenuWidget;
@@ -195,4 +196,17 @@ protected:
 
 	void ShowLandingGradeLocal(EVTLandingGrade Grade);
 	void EnsureWidgets();
+
+	/** 결과 단계 앞부분: 상대 탑이 있던 자리를 보여준다. 순위표가 떠도 뒤에 계속 보인다 */
+	UPROPERTY(Transient)
+	TObjectPtr<AVTTowerReveal> TowerReveal;
+	bool bResultShown = false;
+	FTimerHandle ResultTimer;
+	void BeginResult();
+	void EndResult();
+	void ShowResultBoard();
+
+public:
+	const AVTTowerReveal* GetTowerReveal() const { return TowerReveal; }
+	bool IsResultBoardShown() const { return bResultShown; }
 };

@@ -55,7 +55,9 @@ bool AVTPlayerController::HasHitTower(const AActor* Tower) const
 #include "VTHUDWidget.h"
 #include "VTLoadingSubsystem.h"
 #include "VTPauseMenuWidget.h"
+#include "TimerManager.h"
 #include "VTResultWidget.h"
+#include "VTTowerReveal.h"
 #include "VTRoomWidget.h"
 #include "VTSessionSubsystem.h"
 
@@ -342,20 +344,74 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 
 	if (ResultWidget)
 	{
-		if (NewPhase == EVTMatchPhase::Result)
+		if (NewPhase != EVTMatchPhase::Result)
 		{
-			ResultWidget->ShowResult();
-			ResultWidget->SetVisibility(ESlateVisibility::Visible);
+			EndResult();
 		}
-		else
+		else if (PrevPhase != EVTMatchPhase::Result)
 		{
-			ResultWidget->SetVisibility(ESlateVisibility::Collapsed);
+			BeginResult();
 		}
 	}
 
 	RefreshPhase();
 	UpdateInputMode();
 	OnPhaseChanged(NewPhase);
+}
+
+void AVTPlayerController::BeginResult()
+{
+	EndResult();
+	FLinearColor Fill, Ignored;
+	const FText Outcome = UVTResultWidget::GetOutcome(this, Fill, Ignored);
+	const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>();
+	VTAudio::Play2D(this, !GS || !GS->WinnerPlayerState ? TEXT("SFX_VT_Draw")
+		: GS->WinnerPlayerState == PlayerState ? TEXT("SFX_VT_Win") : TEXT("SFX_VT_Lose"), 0.85f);
+
+	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
+	{
+		Loading->TriggerCameraCutFade(0.30f);
+	}
+	TowerReveal = AVTTowerReveal::Begin(this, Outcome, Fill);
+	if (!TowerReveal || !TowerReveal->GetWidget())
+	{
+		ShowResultBoard();
+		return;
+	}
+	TowerReveal->GetWidget()->OnSkip.BindUObject(this, &AVTPlayerController::ShowResultBoard);
+	GetWorldTimerManager().SetTimer(ResultTimer, this, &AVTPlayerController::ShowResultBoard, AVTTowerReveal::GetSeconds(*GS), false);
+}
+
+void AVTPlayerController::ShowResultBoard()
+{
+	if (bResultShown || GameplayPhase != EVTMatchPhase::Result || !ResultWidget)
+	{
+		return;
+	}
+	bResultShown = true;
+	GetWorldTimerManager().ClearTimer(ResultTimer);
+	if (TowerReveal)
+	{
+		TowerReveal->HideLabels();
+	}
+	ResultWidget->ShowResult();
+	ResultWidget->SetVisibility(ESlateVisibility::Visible);
+	UpdateInputMode();
+}
+
+void AVTPlayerController::EndResult()
+{
+	bResultShown = false;
+	GetWorldTimerManager().ClearTimer(ResultTimer);
+	if (TowerReveal)
+	{
+		TowerReveal->Destroy();
+		TowerReveal = nullptr;
+	}
+	if (ResultWidget)
+	{
+		ResultWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
 }
 
 void AVTPlayerController::AcknowledgePossession(APawn* P)
@@ -400,7 +456,7 @@ void AVTPlayerController::UpdateInputMode()
 	}
 	else if (GameplayPhase == EVTMatchPhase::Result && ResultWidget)
 	{
-		FocusTarget = ResultWidget;
+		FocusTarget = bResultShown || !TowerReveal ? static_cast<UUserWidget*>(ResultWidget) : TowerReveal->GetWidget();
 	}
 
 	if (FocusTarget)

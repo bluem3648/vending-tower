@@ -141,6 +141,27 @@ void UVTResultWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+FText UVTResultWidget::GetOutcome(const APlayerController* PC, FLinearColor& OutFill, FLinearColor& OutText)
+{
+	const UWorld* World = PC ? PC->GetWorld() : nullptr;
+	const AVTGameState* GS = World ? World->GetGameState<AVTGameState>() : nullptr;
+	if (!GS || !GS->WinnerPlayerState)
+	{
+		OutFill = Mint;
+		OutText = Navy;
+		return LOCTEXT("Draw", "무승부!");
+	}
+	if (GS->WinnerPlayerState == PC->PlayerState)
+	{
+		OutFill = Honey;
+		OutText = CoralDark;
+		return LOCTEXT("Win", "승리!");
+	}
+	OutFill = Sky;
+	OutText = Navy;   // 글자 테두리가 흰색이라 흰 글자는 안 보인다
+	return LOCTEXT("Lose", "패배...");
+}
+
 void UVTResultWidget::ShowResult()
 {
 	const UWorld* World = GetWorld();
@@ -180,32 +201,8 @@ void UVTResultWidget::ShowResult()
 	});
 
 	const bool bDraw = !GS->WinnerPlayerState;
-	const bool bWin = GS->WinnerPlayerState == Mine;
-
-	FText Outcome;
-	FLinearColor TextColor = Navy;
-	FLinearColor BannerFill = Mint;
-	if (bDraw)
-	{
-		Outcome = LOCTEXT("Draw", "무승부!");
-		BannerFill = Mint;
-		TextColor = Navy;
-		VTAudio::Play2D(this, TEXT("SFX_VT_Draw"), 0.85f);
-	}
-	else if (bWin)
-	{
-		Outcome = LOCTEXT("Win", "승리!");
-		BannerFill = Honey;
-		TextColor = CoralDark;
-		VTAudio::Play2D(this, TEXT("SFX_VT_Win"), 0.85f);
-	}
-	else
-	{
-		Outcome = LOCTEXT("Lose", "패배...");
-		BannerFill = Sky;
-		TextColor = FLinearColor::White;
-		VTAudio::Play2D(this, TEXT("SFX_VT_Lose"), 0.85f);
-	}
+	FLinearColor TextColor, BannerFill;
+	const FText Outcome = GetOutcome(PC, BannerFill, TextColor);
 
 	if (OutcomeBanner) OutcomeBanner->SetBrush(RoundedBox(BannerFill, 24.f, Navy, 4.f));
 	if (OutcomeText)

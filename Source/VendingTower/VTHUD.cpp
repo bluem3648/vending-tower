@@ -1,4 +1,5 @@
 #include "VTHUD.h"
+#include "VTTowerReveal.h"
 #include "VTPlayerController.h"
 
 #include "VTGameState.h"
@@ -69,6 +70,12 @@ void AVTHUD::DrawHUD()
     APlayerController* PC = GetOwningPlayerController();
     const AVTGameState* GS = GetWorld() ? GetWorld()->GetGameState<AVTGameState>() : nullptr;
     if (!Canvas || !PC || !GS) return;
+    if (const AVTPlayerController* Mine = Cast<AVTPlayerController>(PC); Mine && Mine->GetTowerReveal())
+    {
+        // the match is over: only the towers, no HP bars
+        Mine->GetTowerReveal()->DrawSplit(*this, Canvas->ClipX, Canvas->ClipY);
+        return;
+    }
 
     const EVTMatchPhase Phase = GS->CurrentPhase;
     const bool bFight = Phase == EVTMatchPhase::Fight || Phase == EVTMatchPhase::Result;
