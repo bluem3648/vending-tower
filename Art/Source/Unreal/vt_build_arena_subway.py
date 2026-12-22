@@ -275,17 +275,17 @@ SHOPS = [
      + SHELVES("arcade", 440, (420, 502, 584, 666), "L") + SHELVES("arcade", 533, (420, 502, 584, 666), "R") + [("claw", 220, 900, "F"), ("claw", 372, 900, "F"), ("claw", 524, 900, "F")]),
     ("N", 0, "Cafe", "ShopCream", [("cafe", 938, 260, "L"), ("bakery", 938, 510, "L"), ("table", 100, 220, "F"), ("table", 100, 450, "F"), ("table", 100, 680, "F"), ("table", 450, 480, "F"),
      ("table", 450, 700, "F"), ("sofa", 360, 928, "F"), ("sofa", 170, 928, "F"), ("vending", 580, 934, "F")]),
-    ("N", 1250, "Beauty", "Pink", [("cosmetics", 35, 300, "R", 60), ("cosmetics", 35, 690, "R", 60), ("cosmetics", 965, 320, "L", 60), ("counter", 430, 925, "F"), ("desk", 440, 500, "F"), ("desk", 440, 572, "B"), ("plant", 900, 640, "F"), ("sofa", 200, 928, "F")]),
+    ("N", 1250, "Beauty", "Pink", [*SHELVES("cosmetics", 45, (208, 392, 598, 782), "R"), *SHELVES("cosmetics", 955, (228, 412), "L"), ("counter", 430, 925, "F"), ("desk", 440, 500, "F"), ("desk", 440, 572, "B"), ("plant", 900, 640, "F"), ("sofa", 200, 928, "F")]),
     ("N", 2250, "Bakery", "ShopCream", SHELVES("bakery", 62, (280, 540, 800), "R") + [("bakery", 470, 480, "F"), ("bakery", 470, 562, "B"), ("counter", 928, 240, "L"), ("rack", 934, 420, "L"), ("rack", 934, 540, "L"), ("fridge", 500, 938, "F"), ("table", 300, 920, "F")]),
     ("N", 3500, "Books", "ShopMint", SHELVES("bookshelf", 52, [110 + 106 * i for i in range(8)], "R") + SHELVES("bookshelf", 948, [110 + 106 * i for i in range(6)], "L")
      + SHELVES("bookshelf", 440, (430, 536, 642), "L") + SHELVES("bookshelf", 503, (430, 536, 642), "R") + [("desk", 420, 940, "F"), ("bookshelf", 240, 948, "F")]),
     ("S", -4500, "Office", "ShopSky", [("desk", 130, 200, "F"), ("lockers", 52, 480, "R"), ("lockers", 52, 715, "R"), ("desk", 940, 260, "L"), ("desk", 940, 460, "L"), ("sofa", 420, 928, "F"), ("table", 450, 560, "F"), ("fridge", 580, 938, "F"), ("plant", 90, 920, "F"), ("infokiosk", 250, 945, "F")]),
-    ("S", -3250, "Flowers", "ShopMint", SHELVES("flowers", 80, (250, 470, 690), "R") + SHELVES("flowers", 920, (250, 470), "L") + [("flowers", 470, 480, "F"), ("flowers", 470, 595, "B"), ("counter", 430, 925, "F"), ("plant", 250, 910, "F"), ("plant", 130, 910, "F"), ("plant", 920, 650, "F")]),
+    ("S", -3250, "Flowers", "ShopMint", SHELVES("flowers", 88, (250, 470, 690), "R") + SHELVES("flowers", 912, (250, 470), "L") + [("flowers", 470, 472, "F"), ("flowers", 470, 604, "B"), ("counter", 430, 925, "F"), ("plant", 250, 910, "F"), ("plant", 130, 910, "F"), ("plant", 920, 650, "F")]),
     ("S", -2250, "Lockers", "ShopCream", SHELVES("lockers", 52, (160, 395, 630, 865), "R") + SHELVES("lockers", 948, (160, 395, 630), "L") + SHELVES("lockers", 450, (420, 655), "L") + SHELVES("lockers", 512, (420, 655), "R") + [("vending", 350, 934, "F")]),
     ("S", -1000, "Pcroom", "Night", SHELVES("desk", 57, (150, 340, 530, 720), "R") + SHELVES("desk", 943, (150, 340, 530), "L") + SHELVES("desk", 430, (420, 610), "L") + SHELVES("desk", 501, (420, 610), "R") + [("counter", 430, 925, "F"), ("fridge", 290, 938, "F"), ("vending", 200, 934, "F")]),
     ("S", 0, "Photo", "Pink", [("sofa", 130, 100, "B"), ("desk", 940, 220, "L"), ("bookshelf", 948, 400, "L"), ("bookshelf", 948, 510, "L"), ("plant", 80, 900, "F"), ("plant", 430, 900, "F"), ("table", 480, 560, "F")]),
     ("S", 1250, "Diner", "ShopCoral", SHELVES("table", 90, (200, 410, 620), "F") + SHELVES("table", 890, (200, 410, 620), "F") + [("table", 470, 420, "F"), ("table", 470, 640, "F"), ("counter", 420, 925, "F"), ("fridge", 565, 938, "F"), ("fridge", 280, 938, "F"), ("boxes", 90, 910, "F")]),
-    ("S", 2250, "Pharmacy", "ShopWhite", SHELVES("snackshelf", 40, (260, 470), "R") + [("cosmetics", 35, 770, "R", 60), ("cosmetics", 965, 320, "L", 60), ("counter", 330, 925, "F"), ("counter", 500, 925, "F"), ("sofa", 480, 500, "F"), ("sofa", 480, 600, "B"), ("plant", 920, 610, "F")]),
+    ("S", 2250, "Pharmacy", "ShopWhite", SHELVES("snackshelf", 40, (260, 470), "R") + [*SHELVES("cosmetics", 45, (678, 862), "R"), *SHELVES("cosmetics", 955, (228, 412), "L"), ("counter", 330, 925, "F"), ("counter", 500, 925, "F"), ("sofa", 480, 500, "F"), ("sofa", 480, 600, "B"), ("plant", 920, 610, "F")]),
     ("S", 3500, "Toilet", "WallBlue", [("toilet", 60, 175 + 160 * i, "R") for i in range(5)] + [("sink", 950, 150 + 100 * i, "L", 62) for i in range(5)] + [("trash", 420, 930, "F")]),
 ]
 
@@ -311,8 +311,6 @@ for row, x0, key, color, items in SHOPS:
     for k, u, v, d, *z in items:
         x, y = at(u, v)
         prop(k, x, y, face[d], UP + 3 + (z[0] if z else 0))
-        if k == "cosmetics":
-            box(numbered("Shelf"), x - 14, y - 180, UP, x + 14, y + 180, UP + 63, "Pink")
         if k == "sink":
             box(numbered("Vanity"), x - 28, y - 50, UP, x + 28, y + 50, UP + 65, "Building")
     if key == "Toilet":
@@ -399,7 +397,7 @@ for (row, z), kinds in KINDS.items():
 for s in (1, -1):
     F, B = ("S", "N") if s > 0 else ("N", "S")
     for x in (-3950, -2700, -1750, 1700, 2750, 3950):
-        prop("plant", x + 330, s * 850, F, UP)
+        prop("plant", x + 290, s * 850, F, UP)
     prop("vending", -4430, s * 700, "E", UP)
     prop("vending", -4430, s * 600, "E", UP)
     prop("vending", 4430, s * 700, "W", UP)

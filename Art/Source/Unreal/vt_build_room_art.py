@@ -124,6 +124,32 @@ def instances(m, g, rebuild):
     return out
 
 
+def keep_normals(options):
+    """The models bring their own corner normals (prop_mesh.crisp). Unreal would smooth over flat panels again."""
+    options.static_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+
+
+def screens(rebuild=True):
+    """One glowing picture for every lit screen: ticket gates, kiosks, arcade machines, monitors."""
+    path = ART + "/Props/MI_VT_Screens"
+    if not rebuild and eal.does_asset_exist(path):
+        return unreal.load_asset(path)
+    t = unreal.AssetImportTask()
+    t.filename, t.destination_path, t.destination_name = os.path.join(os.path.dirname(EXP), "Subway", "T_VT_Screens.png"), ART + "/Props", "T_VT_Screens"
+    t.automated = t.replace_existing = True
+    tools.import_asset_tasks([t])
+    tex, sign = unreal.load_asset(ART + "/Props/T_VT_Screens"), unreal.load_asset(ART + "/Subway/M_VT_Sign")
+    if not tex or not sign:
+        raise RuntimeError("screens need T_VT_Screens.png and Subway/M_VT_Sign (vt_build_subway_art.py)")
+    mi = asset(path, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, sign)
+    mel.set_material_instance_texture_parameter_value(mi, "BaseColor", tex)
+    mel.set_material_instance_scalar_parameter_value(mi, "Glow", 0.55)
+    eal.save_loaded_asset(tex)
+    eal.save_loaded_asset(mi)
+    return mi
+
+
 def furniture(rebuild=True):
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
@@ -139,7 +165,7 @@ def furniture(rebuild=True):
             raise RuntimeError("import failed: " + src)
         return a
 
-    out = {}
+    out, lit = {}, screens(rebuild)
     for f in sorted(os.listdir(EXP)):
         if not f.endswith(".fbx"):
             continue
@@ -152,12 +178,14 @@ def furniture(rebuild=True):
         o.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
         o.static_mesh_import_data.combine_meshes = True
         o.static_mesh_import_data.auto_generate_collision = False
+        keep_normals(o)
         mesh = load(os.path.join(EXP, f), f[:-4], o)
         tex = load(os.path.join(EXP, "T_VT_Prop_%s_BaseColor.png" % key), "T_VT_Prop_%s_BaseColor" % key)
         mi = asset(ART + "/Props/MI_VT_Prop_" + key, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         mel.set_material_instance_parent(mi, unreal.load_asset(ART + "/Props/M_VT_Prop"))
         mel.set_material_instance_texture_parameter_value(mi, "BaseColor", tex)
-        mesh.set_material(0, mi)
+        for i, slot in enumerate(mesh.static_materials):
+            mesh.set_material(i, lit if str(slot.material_slot_name) == "Screen" else mi)
         sub.remove_collisions(mesh)
         sub.add_simple_collisions(mesh, unreal.ScriptCollisionShapeType.BOX)      # a plain box: nobody gets caught on table legs
         for a in (tex, mi, mesh):

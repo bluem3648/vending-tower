@@ -103,6 +103,9 @@ public:
 	/** 방장이 매치 시작을 요청 (서버) */
 	void RequestStartMatch(AVTPlayerController* Requester);
 
+	/** 방장이 대기실에서 자리 찾기(0)·쌓기(1)·싸움(2) 시간을 한 칸 바꾼다 (서버). 방이 있는 동안 유지된다 */
+	void RequestStepRoomTime(AVTPlayerController* Requester, int32 Which, int32 Direction);
+
 	/** 방장이 결과 화면에서 즉시 방으로 복귀 요청 (서버) */
 	void RequestReturnToRoom(AVTPlayerController* Requester);
 

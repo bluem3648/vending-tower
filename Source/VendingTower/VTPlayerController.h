@@ -68,6 +68,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerRequestStartMatch();
 
+	/** 방장이 대기실에서 단계 시간을 한 칸 바꾸는 요청 (서버) */
+	UFUNCTION(Server, Reliable)
+	void ServerStepRoomTime(uint8 Which, bool bUp);
+
 	/** 방장이 결과 화면에서 즉시 방 복귀 요청 (서버) */
 	UFUNCTION(Server, Reliable)
 	void ServerRequestReturnToRoom();

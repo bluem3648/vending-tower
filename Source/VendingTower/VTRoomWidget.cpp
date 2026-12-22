@@ -169,10 +169,41 @@ void UVTRoomWidget::BuildDefaultLayout()
 
 	AddRow(Body, SlotsRow, 20.f);
 
-	// ---- 규칙 흐름 바
+	// ---- 단계 시간. 방장에게만 - + 버튼이 보인다
 	UBorder* RuleCard = MakeCard(WidgetTree, TEXT("RoomRuleCard"), Paper, 18.f, 2.5f, FMargin(18.f, 11.f));
-	RuleFlowText = MakeCartoonText(WidgetTree, TEXT("RoomRuleFlow"), FText::GetEmpty(), 15, NavySoft, Navy, 0, TEXT("Regular"), 0.f);
-	RuleCard->SetContent(RuleFlowText);
+	UHorizontalBox* TimeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RoomTimeRow"));
+	const FText TimeLabels[] = { LOCTEXT("ExploreTime", "자리 찾기"), LOCTEXT("StackTime", "쌓기"), LOCTEXT("FightTime", "싸움") };
+	for (int32 i = 0; i < AVTGameState::NumRoomTimes; ++i)
+	{
+		const FString P = FString::Printf(TEXT("RoomTime%d"), i);
+		UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *(P + TEXT("_Col")));
+		AddRow(Col, MakeCartoonText(WidgetTree, *(P + TEXT("_Name")), TimeLabels[i], 14, NavySoft, Navy, 0, TEXT("Regular"), 0.f), 0.f, HAlign_Center);
+
+		UHorizontalBox* Stepper = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_Row")));
+		auto AddButton = [&](const TCHAR* Suffix, const TCHAR* Sign, TObjectPtr<UButton>& Out, TObjectPtr<UWidget>& OutWrap)
+		{
+			UButton* Button = nullptr;
+			USizeBox* Wrap = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + Suffix + TEXT("_Wrap")));
+			Wrap->SetWidthOverride(44.f);
+			Wrap->SetContent(MakePillButton(WidgetTree, *(P + Suffix), FText::FromString(Sign), Honey, Navy, 20, 36.f, 0.f, Button, TEXT("ExtraBold"), 6.f, 14.f, 3.f));
+			Stepper->AddChildToHorizontalBox(Wrap)->SetVerticalAlignment(VAlign_Center);
+			Out = Button;
+			OutWrap = Wrap;
+		};
+		AddButton(TEXT("_Down"), TEXT("-"), TimeDownButtons[i], TimeButtonWraps[i * 2]);
+
+		USizeBox* ValueBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + TEXT("_ValueBox")));
+		ValueBox->SetWidthOverride(112.f);   // 값이 바뀌어도 버튼이 움직이지 않게
+		TimeTexts[i] = MakeCartoonText(WidgetTree, *(P + TEXT("_Value")), FText::GetEmpty(), 20, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+		TimeTexts[i]->SetJustification(ETextJustify::Center);
+		ValueBox->SetContent(TimeTexts[i]);
+		Stepper->AddChildToHorizontalBox(ValueBox)->SetVerticalAlignment(VAlign_Center);
+
+		AddButton(TEXT("_Up"), TEXT("+"), TimeUpButtons[i], TimeButtonWraps[i * 2 + 1]);
+		AddRow(Col, Stepper, 4.f, HAlign_Center);
+		TimeRow->AddChildToHorizontalBox(Col)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+	RuleCard->SetContent(TimeRow);
 	AddRow(Body, RuleCard, 18.f);
 
 	// 안내 문구
@@ -212,6 +243,16 @@ void UVTRoomWidget::NativeConstruct()
 	if (PrimaryButton)  { PrimaryButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandlePrimaryAction); PrimaryButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (SettingsButton) { SettingsButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSettingsClicked); SettingsButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (LeaveButton)    { LeaveButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleLeaveClicked); LeaveButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+
+	if (TimeUpButtons[2])
+	{
+		TimeDownButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleExploreDown);
+		TimeUpButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleExploreUp);
+		TimeDownButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleStackDown);
+		TimeUpButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleStackUp);
+		TimeDownButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleFightDown);
+		TimeUpButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleFightUp);
+	}
 
 	if (UWorld* World = GetWorld())
 	{
@@ -362,20 +403,6 @@ void UVTRoomWidget::RefreshRoom()
 		MapBadge->SetVisibility(Arena == INDEX_NONE ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		if (Arena != INDEX_NONE) MapBadgeText->SetText(UVTSessionSubsystem::GetArenaName(Arena));
 	}
-	if (RuleFlowText)
-	{
-		const int32 ExploreSec = GS ? FMath::RoundToInt(GS->ExploreTime) : 20;
-		const int32 StackSec = GS ? FMath::RoundToInt(GS->StackTime) : 10;
-		const int32 FightSec = GS ? FMath::RoundToInt(GS->FightTime) : 180;
-		const int32 ResultSec = GS ? FMath::RoundToInt(GS->ResultTime) : 8;
-		const FText FightLabel = FightSec >= 60 && FightSec % 60 == 0
-			? FText::Format(LOCTEXT("Minutes", "{0}분"), FText::AsNumber(FightSec / 60))
-			: FText::Format(LOCTEXT("Seconds", "{0}초"), FText::AsNumber(FightSec));
-		RuleFlowText->SetText(FText::Format(
-			LOCTEXT("RuleFlow", "탐색 {0}초  ·  쌓기 {1}초  ·  싸움 {2}  ·  결과 {3}초 후 방 복귀"),
-			FText::AsNumber(ExploreSec), FText::AsNumber(StackSec), FightLabel, FText::AsNumber(ResultSec)));
-	}
-
 	if (SecondSlotContainer)
 	{
 		SecondSlotContainer->SetVisibility(MaxPlayers >= 2 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -444,6 +471,25 @@ void UVTRoomWidget::RefreshRoom()
 	UpdatePlayerSlot(Slot3, Guest2PS, Guest2PS && Guest2PS == MyPS, false, Mint);
 
 	const bool bAmHost = MyPS ? MyPS->bIsHost : (PC && PC->GetNetMode() != NM_Client);
+	for (int32 i = 0; i < AVTGameState::NumRoomTimes; ++i)
+	{
+		if (!GS || !TimeTexts[i])
+		{
+			break;
+		}
+		const float Time = GS->GetRoomTime(i);
+		const int32 Seconds = FMath::RoundToInt(Time);
+		TimeTexts[i]->SetText(Seconds < 60
+			? FText::Format(LOCTEXT("Seconds", "{0}초"), FText::AsNumber(Seconds))
+			: Seconds % 60 == 0 ? FText::Format(LOCTEXT("Minutes", "{0}분"), FText::AsNumber(Seconds / 60))
+			: FText::Format(LOCTEXT("MinutesSeconds", "{0}분 {1}초"), FText::AsNumber(Seconds / 60), FText::AsNumber(Seconds % 60)));
+
+		TimeButtonWraps[i * 2]->SetVisibility(bAmHost ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		TimeButtonWraps[i * 2 + 1]->SetVisibility(bAmHost ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		TimeDownButtons[i]->SetIsEnabled(AVTGameState::StepRoomTime(i, Time, -1) < Time);
+		TimeUpButtons[i]->SetIsEnabled(AVTGameState::StepRoomTime(i, Time, 1) > Time);
+	}
+
 	const bool bEnoughPlayers = TotalPlayers >= MaxPlayers;
 	bool bGuestsReady = true;
 	for (const AVTPlayerState* Challenger : Challengers)
@@ -533,6 +579,16 @@ void UVTRoomWidget::HandlePrimaryAction()
 	{
 		PC->ServerSetReady(!(MyPS && MyPS->bIsReady));
 	}
+}
+
+void UVTRoomWidget::StepTime(int32 Which, bool bUp)
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.7f, bUp ? 1.08f : 0.94f);
+	if (AVTPlayerController* PC = Cast<AVTPlayerController>(GetOwningPlayer()))
+	{
+		PC->ServerStepRoomTime(static_cast<uint8>(Which), bUp);
+	}
+	RefreshRoom();   // 방장은 서버라서 바로 바뀐다
 }
 
 void UVTRoomWidget::HandleSettingsClicked()

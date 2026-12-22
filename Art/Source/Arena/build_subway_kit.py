@@ -8,12 +8,16 @@ Train: pivot at the car centre on top of the rails, floor 110 cm up, so it is le
 The ticket gate is cut out of "Train Ticket Gate" by nheitzman (CC BY 4.0), see CREDITS.md next to this file.
 """
 import os
+import sys
 import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import prop_mesh
 OUT = os.path.join(HERE, "Export", "Subway")
 os.makedirs(OUT, exist_ok=True)
 
@@ -64,11 +68,11 @@ class Kit:
         export(bpy.data.objects.new(name, me), name)
 
 
-def export(ob, name):
+def export(ob, name, hull=None):
     if ob.name not in bpy.context.scene.collection.objects:
         bpy.context.scene.collection.objects.link(ob)
     for o in bpy.data.objects:
-        o.select_set(o == ob)
+        o.select_set(o in (ob, hull))
     bpy.context.view_layer.objects.active = ob
     bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, name + ".fbx"), use_selection=True, object_types={"MESH"},
                              apply_scale_options="FBX_SCALE_NONE", mesh_smooth_type="FACE", path_mode="STRIP")
@@ -205,18 +209,26 @@ for s in k.slots:
     me.materials.append(bpy.data.materials.get(s) or bpy.data.materials.new(s))
 export(bpy.data.objects.new("SM_VT_Sub_Sign", me), "SM_VT_Sub_Sign")
 
-# ticket gate: one cabinet of the CC BY model, its two textures side by side in one picture
+# ticket gate: one cabinet of the CC BY model with a green flap on each side, its three textures side by side in one picture
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, "Props", "meshy", "ticketgate_scene.glb"))
 bpy.context.view_layer.update()
-parts = [next(o for o in bpy.data.objects if o.name.startswith(n)) for n in ("polySurface6_", "polySurface5_")]
+parts = [next(o for o in bpy.data.objects if o.name.startswith(n)) for n in ("polySurface6_", "polySurface5_", "pCube18_")]
 bm, pics = bmesh.new(), []
 for i, o in enumerate(parts):
     me = o.data.copy()
     me.transform(o.matrix_world)
     for l in me.uv_layers.active.data:
-        l.uv.x = (l.uv.x % 1.0 + i) / 2
-    bm.from_mesh(me)
+        l.uv.x = (l.uv.x % 1.0 + i) / len(parts)
+    if i == 2:                                 # a second flap on the other side, turned half way round the cabinet
+        body = [Vector([f(v.co[i] for v in bm.verts) for i in range(3)]) for f in (min, max)]
+        c = (body[0] + body[1]) / 2
+        for turn in (0, 1):
+            copy = me.copy()
+            copy.transform(Matrix.Translation(c) @ Matrix.Rotation(3.14159265 * turn, 4, "Z") @ Matrix.Translation(-c))
+            bm.from_mesh(copy)
+    else:
+        bm.from_mesh(me)
     link = next(n for n in o.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].links[0]
     node = link.from_node
     while node.type != "TEX_IMAGE":
@@ -225,13 +237,24 @@ for i, o in enumerate(parts):
     pics.append(np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], 4))
 lo, hi = (Vector([f(v.co[i] for v in bm.verts) for i in range(3)]) for f in (min, max))
 f = 1.10 / (hi.z - lo.z)
-bm.transform(Matrix.Diagonal((f, f, f, 1)) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
+fit = Matrix.Diagonal((f, f, f, 1)) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))
+bm.transform(fit)
+a, b = fit @ body[0], fit @ body[1]            # collision: the cabinet only, the flaps do not narrow the passage
+box = bmesh.new()
+bmesh.ops.create_cube(box, size=1, matrix=Matrix.Translation((a + b) / 2) @ Matrix.Diagonal((*(b - a), 1)))
+hull = bpy.data.objects.new("UCX_SM_VT_Sub_Gate_00", bpy.data.meshes.new("hull"))
+box.to_mesh(hull.data)
+bpy.context.scene.collection.objects.link(hull)
+print("[VT] gate body", [round(v * 100) for v in b - a])
 me = bpy.data.meshes.new("Gate")
 bm.to_mesh(me)
 me.materials.append(bpy.data.materials.new("Gate"))
 for p in me.polygons:
     p.material_index = 0
-export(bpy.data.objects.new("SM_VT_Sub_Gate", me), "SM_VT_Sub_Gate")
+prop_mesh.add_screen(me, "arrow", 0.40, 0.60, 0.44, 0.78, "+x")
+prop_mesh.add_screen(me, "stop", 0.40, 0.60, 0.44, 0.78, "-x")
+prop_mesh.crisp(me)
+export(bpy.data.objects.new("SM_VT_Sub_Gate", me), "SM_VT_Sub_Gate", hull)
 both = np.concatenate(pics, axis=1)
 im = bpy.data.images.new("gate", both.shape[1], both.shape[0])
 im.pixels = both.ravel()

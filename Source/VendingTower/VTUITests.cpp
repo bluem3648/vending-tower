@@ -168,6 +168,7 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("FindRoom ScrollBox"), FindRoom->WidgetTree->FindWidget(TEXT("RoomListScroll")));
 	TestNotNull(TEXT("FindRoom JoinButton"), FindRoom->WidgetTree->FindWidget(TEXT("FindJoinButton")));
 	TestNotNull(TEXT("Room PrimaryButton"), Room->WidgetTree->FindWidget(TEXT("RoomPrimaryButton")));
+	TestNotNull(TEXT("Room fight time button"), Room->WidgetTree->FindWidget(TEXT("RoomTime2_Up")));
 	TestNotNull(TEXT("Room LeaveButton"), Room->WidgetTree->FindWidget(TEXT("RoomLeaveButton")));
 	TestNotNull(TEXT("HUD TopHPBar"), HUD->WidgetTree->FindWidget(TEXT("TopHPBar")));
 	// 싸움 UI: 왼쪽 아래 HP 명판 + 스킬 칸 (SHIFT, Q, E), 맞았을 때 화면 테두리
@@ -273,9 +274,43 @@ bool FVTReturnToRoomFlowTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("Starts in WaitingForPlayers room"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
 
+	// 방장은 대기실에서 단계 시간을 바꿀 수 있다. 바꾸지 않으면 20초 / 10초 / 180초
+	AVTPlayerController* HostPC = World->SpawnActor<AVTPlayerController>();
+	AVTPlayerController* GuestPC = World->SpawnActor<AVTPlayerController>();
+	AVTPlayerState* HostState = World->SpawnActor<AVTPlayerState>();
+	AVTPlayerState* GuestState = World->SpawnActor<AVTPlayerState>();
+	HostState->SetHost(true);
+	HostPC->PlayerState = HostState;
+	GuestPC->PlayerState = GuestState;
+	GM->RequestStepRoomTime(GuestPC, 0, 1);
+	TestEqual(TEXT("Only the host can change the times"), GM->ExploreDuration, 20.f);
+	TestEqual(TEXT("Default stack time"), GM->StackDuration, 10.f);
+	TestEqual(TEXT("Default fight time"), GM->FightDuration, 180.f);
+	GM->RequestStepRoomTime(HostPC, 0, 1);
+	GM->RequestStepRoomTime(HostPC, 1, -1);
+	GM->RequestStepRoomTime(HostPC, 2, 1);
+	GM->RequestStepRoomTime(HostPC, 7, 1);
+	TestEqual(TEXT("Explore time went up"), GM->ExploreDuration, 25.f);
+	TestEqual(TEXT("Stack time went down"), GM->StackDuration, 5.f);
+	TestEqual(TEXT("Fight time went up"), GM->FightDuration, 210.f);
+	TestEqual(TEXT("Everyone sees the new fight time"), GS->GetRoomTime(2), 210.f);
+	TestEqual(TEXT("The shortest time stays"), AVTGameState::StepRoomTime(1, 5.f, -1), 5.f);
+	TestEqual(TEXT("The longest time stays"), AVTGameState::StepRoomTime(2, 600.f, 1), 600.f);
+	TestEqual(TEXT("Quick match 8 seconds snaps up"), AVTGameState::StepRoomTime(1, 8.f, 1), 10.f);
+	TestEqual(TEXT("Quick match 8 seconds snaps down"), AVTGameState::StepRoomTime(1, 8.f, -1), 5.f);
+
+	HostPC->PlayerState = nullptr;   // 아래 흐름은 플레이어 없이 본다
+	GuestPC->Destroy();
+
 	// SkipPhase 로 대기실 → 탐색 → 쌓기 → 싸움 → 결과 → 방 복귀 흐름 검증
 	GM->SkipPhase();
 	TestEqual(TEXT("Entered Explore"), GM->GetCurrentPhase(), EVTMatchPhase::Explore);
+	TestEqual(TEXT("Explore uses the chosen time"), GS->GetRemainingTime(), 25.f, 0.5f);
+	HostPC->PlayerState = HostState;
+	GM->RequestStepRoomTime(HostPC, 0, 1);
+	HostPC->PlayerState = nullptr;
+	HostPC->Destroy();
+	TestEqual(TEXT("Times are fixed once the match started"), GM->ExploreDuration, 25.f);
 	GM->SkipPhase();
 	TestEqual(TEXT("Entered Stack"), GM->GetCurrentPhase(), EVTMatchPhase::Stack);
 	GM->SkipPhase();

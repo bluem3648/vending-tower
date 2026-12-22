@@ -313,6 +313,20 @@ void AVTGameMode::RequestStartMatch(AVTPlayerController* Requester)
 	StartMatchInternal();
 }
 
+void AVTGameMode::RequestStepRoomTime(AVTPlayerController* Requester, int32 Which, int32 Direction)
+{
+	AVTGameState* GS = GetVTGameState();
+	if (!GS || bMatchStarted || GetCurrentPhase() != EVTMatchPhase::WaitingForPlayers || !IsHostController(Requester)
+		|| Which < 0 || Which >= AVTGameState::NumRoomTimes || Direction == 0)
+	{
+		return;
+	}
+
+	float& Duration = Which == 0 ? ExploreDuration : Which == 1 ? StackDuration : FightDuration;
+	Duration = AVTGameState::StepRoomTime(Which, Duration, Direction);
+	GS->SetRoomInfo(RoomName, bQuickMatch, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
+}
+
 void AVTGameMode::RequestReturnToRoom(AVTPlayerController* Requester)
 {
 	if (!IsHostController(Requester) || GetCurrentPhase() != EVTMatchPhase::Result)

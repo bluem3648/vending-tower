@@ -101,7 +101,7 @@ def instance(path, parent, tex):
     return mi
 
 
-def fbx_options(mesh_type, skeleton=None, anim_only=False):
+def fbx_options(mesh_type, skeleton=None, anim_only=False, own_normals=False):
     o = unreal.FbxImportUI()
     o.import_materials = False
     o.import_textures = False
@@ -113,6 +113,8 @@ def fbx_options(mesh_type, skeleton=None, anim_only=False):
         sd.combine_meshes = True
         sd.auto_generate_collision = False      # use the UCX_ hull/box from the FBX
         sd.generate_lightmap_u_vs = True
+        if own_normals:
+            sd.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     elif anim_only:
         o.mesh_type_to_import = unreal.FBXImportType.FBXIT_ANIMATION
         o.import_mesh = False
@@ -340,7 +342,7 @@ if STEPS & {"arena", "arena_art"}:
             name = f[:-4]
             key = name[len("SM_VT_Prop_"):]
             mesh = import_arena_asset(os.path.join(AEXP, f), prop_dir, name, unreal.StaticMesh,
-                                      fbx_options("static"), reuse=refresh_only)
+                                      fbx_options("static", own_normals=True), reuse=refresh_only)
             texture_name = "T_VT_Prop_%s_BaseColor" % key
             t = import_arena_asset(os.path.join(AEXP, texture_name + ".png"), prop_dir,
                                    texture_name, unreal.Texture2D, reuse=refresh_only)
@@ -567,6 +569,10 @@ if "arena" in STEPS:
             yaw = 0
             if py > px:
                 px, py, yaw = py, px, 90
+            if b["name"] in ("Vending_Market_0", "Vending_Market_1", "Vending_Market_2"):      # backs to the shop, cans to the street
+                yaw = -90
+            elif b["name"] in ("Vending_Market_3", "Vending_Market_4"):      # side by side at the south wall
+                px, py, yaw = 100, 90, 0
             visual(b["name"] + "_Art", prop_mesh[key], unreal.Vector(mb["c"][0], mb["c"][1], mb["z"]),
                    unreal.Rotator(0, 0, yaw), unreal.Vector(px / 100, py / 100, pz / 100), "Art/" + b.get("zone", "Misc"), collide=b.get("collide") == "mesh")
 

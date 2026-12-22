@@ -518,6 +518,14 @@ void AVTPlayerController::ServerRequestStartMatch_Implementation()
 	}
 }
 
+void AVTPlayerController::ServerStepRoomTime_Implementation(uint8 Which, bool bUp)
+{
+	if (AVTGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AVTGameMode>() : nullptr)
+	{
+		GM->RequestStepRoomTime(this, Which, bUp ? 1 : -1);
+	}
+}
+
 void AVTPlayerController::ServerRequestReturnToRoom_Implementation()
 {
 	if (AVTGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AVTGameMode>() : nullptr)

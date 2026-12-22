@@ -113,6 +113,12 @@ public:
 	void SetRoomInfo(const FString& InRoomName, bool bInQuickMatch, int32 InMaxPlayers,
 		float InExploreTime, float InStackTime, float InFightTime, float InResultTime);
 
+	/** 방장이 바꿀 수 있는 시간: 0 자리 찾기, 1 쌓기, 2 싸움 */
+	static constexpr int32 NumRoomTimes = 3;
+	float GetRoomTime(int32 Which) const { return Which == 0 ? ExploreTime : Which == 1 ? StackTime : FightTime; }
+	/** Seconds 에서 한 칸 위(+)나 아래(-)로 옮긴 값. 끝에 닿으면 그대로 */
+	static float StepRoomTime(int32 Which, float Seconds, int32 Direction);
+
 	/** 단계가 바뀔 때마다 이 기기에서 한 번. 서버(호스트)에서도 불린다 */
 	UPROPERTY(BlueprintAssignable, Category = "VT")
 	FVTOnPhaseChangedSignature OnPhaseChanged;

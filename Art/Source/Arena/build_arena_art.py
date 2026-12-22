@@ -12,14 +12,18 @@ Reads arena_layout.json (made by gen_arena.py) and writes Art/Source/Arena/Expor
       every box without a prop model, merged per colour, UVs in world metres so the
       Poly Haven texture (Textures/, get_textures.ps1) tiles evenly. Placed at the world origin.
   preview_arena_art_*.png
-Set VT_ARENA_SURFACES_ONLY=1 to rebuild the surface FBXs from the layout without the prop GLBs.
+Set VT_ARENA_SURFACES_ONLY=1 to rebuild the surface FBXs from the layout without the prop GLBs,
+VT_ARENA_PROPS_ONLY=1 for the props alone.
 Collision is not in these meshes: in Unreal the blockout cubes stay as invisible collision.
 Coordinates: layout (Unreal) y = -Blender y, the FBX export flips it back.
 """
-import bpy, json, math, os
+import bpy, json, math, os, sys
 from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import prop_mesh
 OUT = os.path.join(HERE, "Export")
 os.makedirs(OUT, exist_ok=True)
 L = json.load(open(os.path.join(HERE, "arena_layout.json"), encoding="utf-8"))
@@ -50,7 +54,12 @@ prop_keys = {b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")}
 for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     src = os.path.join(HERE, "Props", "meshy", key + ".glb")
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=src)
+    if key == "pipes":                                       # drawn, not generated
+        me, pipe_picture = prop_mesh.pipe_bundle()
+        me.materials.append(bpy.data.materials.new("pipes"))
+        scene.collection.objects.link(bpy.data.objects.new("pipes", me))
+    else:
+        bpy.ops.import_scene.gltf(filepath=src)
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in new if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
@@ -70,7 +79,10 @@ for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     mx = Vector([max(v[i] for v in vs) for i in range(3)])
     size = mx - mn
     m = Matrix.Translation(-Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z)))
-    if size.y > size.x:                                     # long side on X
+    mat = ob.active_material
+    img = pipe_picture if key == "pipes" else next((n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if mat else None
+    prop_mesh.repair(ob.data, key, img)
+    if size.y > size.x:                # long side on X
         m = Matrix.Rotation(math.radians(90), 4, "Z") @ m
         size = Vector((size.y, size.x, size.z))
     m = Matrix.Diagonal((1 / size.x, 1 / size.y, 1 / size.z, 1)) @ m
@@ -79,8 +91,6 @@ for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     name = "SM_VT_Prop_" + pascal(key)
     ob.name = ob.data.name = name
     # base colour texture -> png next to the fbx
-    mat = ob.active_material
-    img = next((n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if mat else None
     if img:
         if max(img.size) > 1024:
             img.scale(1024, 1024)
@@ -96,6 +106,8 @@ for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     ob.hide_render = ob.hide_viewport = True
     props[key] = ob
 log("props", {k: tris[k] for k in sorted(tris)})
+if os.environ.get("VT_ARENA_PROPS_ONLY") == "1":
+    sys.exit(0)
 
 # ------------------------------------------------------------------ surfaces
 def surface_material(color):

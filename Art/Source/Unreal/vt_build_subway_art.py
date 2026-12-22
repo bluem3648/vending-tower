@@ -112,6 +112,7 @@ def build():
     eal.save_loaded_asset(unreal.load_asset(SUB + "/T_VT_Sub_Gate_BaseColor"))
     eal.save_loaded_asset(gate)
 
+    lit = room_art.screens()
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     sub, meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem), {}
     for f in sorted(os.listdir(EXP)):
@@ -123,14 +124,15 @@ def build():
         o.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
         o.static_mesh_import_data.combine_meshes = True
         o.static_mesh_import_data.auto_generate_collision = False
+        if key == "Gate":
+            room_art.keep_normals(o)
         mesh = load(os.path.join(EXP, f), SUB, f[:-4], o)
         for i, slot in enumerate(mesh.static_materials):
             n = str(slot.material_slot_name)
-            mesh.set_material(i, gate if n == "Gate" else signs["Station"] if n == "Sign" else mats["StationFloor"] if n == "Stairs" else mats["P" + ("TrainFloor" if n == "Floor" else n)])
-        sub.remove_collisions(mesh)
-        if key == "Gate":
-            sub.add_simple_collisions(mesh, unreal.ScriptCollisionShapeType.BOX)
-        elif key in ("CarOpen", "CarOpenCab", "Stairs"):      # you walk through these: collide with the real shape
+            mesh.set_material(i, gate if n == "Gate" else lit if n == "Screen" else signs["Station"] if n == "Sign" else mats["StationFloor"] if n == "Stairs" else mats["P" + ("TrainFloor" if n == "Floor" else n)])
+        if key != "Gate":      # the gate brings a box around its cabinet: the green flaps must not narrow the passage
+            sub.remove_collisions(mesh)
+        if key in ("CarOpen", "CarOpenCab", "Stairs"):      # you walk through these: collide with the real shape
             mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         eal.save_loaded_asset(mesh)
         meshes[key] = mesh

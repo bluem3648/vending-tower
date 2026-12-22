@@ -5,10 +5,14 @@
 Writes Export/Subway/T_VT_Arena_<Name>_D/_N/_R.png (seamless) and T_VT_Sign_<Key>.png. Every shop and brand is made up.
 """
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import screens
 OUT = os.path.join(HERE, "Export", "Subway")
 FONTS = os.path.join(HERE, "..", "..", "..", "Content", "VendingTower", "UI", "Fonts")
 os.makedirs(OUT, exist_ok=True)
@@ -251,4 +255,91 @@ poster("PosterTower", (255, 210, 70), tower, "쌓기의 달인", "전국 캔 쌓
 poster("PosterFist", (210, 40, 50), fist, "한 방 체육관", "첫 달 반값", (255, 250, 240))
 poster("PosterMachine", (120, 205, 200), machine, "자판기 구함", "팔다리 있는 분 환영", (30, 60, 80))
 poster("PosterTrain", (70, 150, 110), train, "안전선 안쪽으로", "열차는 멈추지 않습니다", (255, 255, 255))
+
+
+# ------------------------------------------------------------------ lit screens of the machines, all in one picture
+sheet = Image.new("RGB", screens.SIZE, (4, 6, 10))
+
+
+def screen(key, draw):
+    x0, y0, w, h = screens.CELL[key]
+    im = Image.new("RGB", (w, h), (4, 6, 10))
+    draw(ImageDraw.Draw(im), w, h)
+    sheet.paste(im, (x0, y0))
+
+
+def arrow(d, w, h):
+    c, s = w / 2, w * 0.40
+    d.polygon([(c, h * 0.16), (c + s, h * 0.50), (c + s * 0.42, h * 0.50), (c + s * 0.42, h * 0.84), (c - s * 0.42, h * 0.84),
+               (c - s * 0.42, h * 0.50), (c - s, h * 0.50)], fill=(40, 255, 110))
+
+
+def stop(d, w, h):
+    r = w * 0.42
+    d.ellipse((w / 2 - r, h / 2 - r, w / 2 + r, h / 2 + r), fill=(255, 30, 30))
+    d.rounded_rectangle((w / 2 - r * 0.68, h / 2 - r * 0.2, w / 2 + r * 0.68, h / 2 + r * 0.2), 6, fill="white")
+
+
+def route_map(d, w, h):
+    d.rectangle((0, 0, w, h), fill=(236, 246, 252))
+    d.rectangle((0, 0, w, 84), fill=(20, 70, 150))
+    fit(d, "노선 안내", (20, 10, w - 20, 74), 46, "white")
+    lines = (((225, 60, 50), ((40, 190), (130, 190), (200, 290), (200, 420), (300, 520), (370, 520))),
+             ((40, 150, 80), ((40, 440), (130, 440), (200, 340), (290, 250), (370, 250))),
+             ((245, 160, 20), ((90, 130), (90, 330), (200, 420), (330, 420), (330, 140))),
+             ((60, 110, 220), ((40, 530), (200, 530), (290, 420), (290, 130))))
+    for c, pts in lines:
+        d.line(pts, fill=c, width=14, joint="curve")
+    for c, pts in lines:
+        for px, py in pts:
+            d.ellipse((px - 11, py - 11, px + 11, py + 11), fill="white", outline=c, width=5)
+    d.ellipse((200 - 22, 420 - 22, 200 + 22, 420 + 22), fill=(230, 20, 60), outline="white", width=5)
+    d.rounded_rectangle((96, 452, 304, 498), 12, fill=(230, 20, 60))
+    fit(d, "현재 위치", (104, 454, 296, 496), 32, "white")
+    fit(d, "화면을 눌러 주세요", (20, 575, w - 20, 625), 30, (20, 70, 150))
+
+
+def ticket(d, w, h):
+    d.rectangle((0, 0, w, h), fill=(18, 60, 140))
+    fit(d, "원하는 메뉴를 누르세요", (20, 10, w - 20, 70), 40, "white")
+    for i, (t, c) in enumerate((("교통카드 충전", (30, 160, 90)), ("1회용 표", (240, 150, 20)), ("정기권", (60, 130, 230)), ("보증금 환급", (200, 60, 90)))):
+        x0, y0 = 24 + 262 * (i % 2), 86 + 122 * (i // 2)
+        d.rounded_rectangle((x0, y0, x0 + 250, y0 + 108), 16, fill=c, outline="white", width=3)
+        fit(d, t, (x0 + 12, y0 + 10, x0 + 238, y0 + 98), 40, "white")
+    fit(d, "카드 또는 현금을 넣어 주세요", (20, 330, w - 20, 366), 24, (190, 215, 255))
+
+
+def arcade(d, w, h):
+    d.rectangle((0, 0, w, h), fill=(16, 8, 40))
+    for i in range(14):
+        d.line((w / 2, 430, -400 + i * 105, h), fill=(150, 40, 200), width=3)
+    for i in range(7):
+        d.line((0, 430 + i * i * 5, w, 430 + i * i * 5), fill=(150, 40, 200), width=3)
+    fit(d, "VENDING", (30, 30, w - 30, 130), 104, (255, 70, 90))
+    fit(d, "TOWER", (30, 130, w - 30, 220), 104, (255, 220, 60))
+    for i, (c, b) in enumerate((((230, 40, 50), "white"), ((50, 110, 240), "yellow"), ((40, 180, 90), "white"))):
+        can(d, w / 2 + (-6, 8, -4)[i], 470 - 84 * i, 78, 82, c, b)
+    fit(d, "INSERT COIN", (60, 545, w - 60, 600), 48, (90, 255, 230))
+
+
+def pc(d, w, h):
+    d.rectangle((0, 0, w, h), fill=(110, 190, 235))
+    d.rectangle((0, 280, w, h), fill=(110, 120, 130))
+    for x0, c in ((40, (90, 60, 60)), (420, (60, 80, 110))):
+        d.rectangle((x0, 130, x0 + 130, 285), fill=c)
+    for i, (c, b) in enumerate((((230, 40, 50), "white"), ((250, 170, 30), "white"), ((50, 110, 240), "yellow"))):
+        can(d, 300, 252 - 56 * i, 52, 56, c, b)
+    d.rounded_rectangle((190, 210, 246, 320), 6, fill=(215, 40, 45), outline=(40, 10, 10), width=4)
+    d.rounded_rectangle((352, 210, 408, 320), 6, fill=(45, 100, 220), outline=(10, 20, 60), width=4)
+    d.rectangle((20, 20, 250, 44), fill=(40, 40, 50))
+    d.rectangle((23, 23, 190, 41), fill=(60, 220, 100))
+    d.rectangle((330, 20, 560, 44), fill=(40, 40, 50))
+    d.rectangle((400, 23, 557, 41), fill=(255, 90, 70))
+    fit(d, "0:42", (250, 10, 330, 56), 34, "white")
+    d.rectangle((0, 356, w, h), fill=(25, 28, 36))
+
+
+for key, draw in (("arrow", arrow), ("stop", stop), ("map", route_map), ("ticket", ticket), ("arcade", arcade), ("pc", pc)):
+    screen(key, draw)
+sheet.save(os.path.join(OUT, "T_VT_Screens.png"))
 print("[VT]", len(os.listdir(OUT)), "files in", OUT)

@@ -66,6 +66,17 @@ void AVTGameState::SetRoomInfo(const FString& InRoomName, bool bInQuickMatch, in
 	OnRep_RoomInfo();
 }
 
+float AVTGameState::StepRoomTime(int32 Which, float Seconds, int32 Direction)
+{
+	const bool bFight = Which == 2;
+	const float Step = bFight ? 30.f : 5.f;
+	const float Min = bFight ? 30.f : 5.f;
+	const float Max = bFight ? 600.f : 60.f;
+	// 칸에 맞지 않는 값(예: 빠른 한 판의 8초)은 다음 칸으로 맞춰진다
+	const float Next = Direction > 0 ? (FMath::FloorToFloat(Seconds / Step) + 1.f) * Step : (FMath::CeilToFloat(Seconds / Step) - 1.f) * Step;
+	return FMath::Clamp(Next, Min, Max);
+}
+
 void AVTGameState::OnRep_CurrentPhase()
 {
 	UE_LOG(LogVendingTower, Log, TEXT("[Phase] %s → %s (%.1f초)"),

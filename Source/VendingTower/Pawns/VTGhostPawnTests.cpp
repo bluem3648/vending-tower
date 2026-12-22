@@ -269,18 +269,18 @@ bool FVTArenaAnchorTest::RunTest(const FString& Parameters)
     UE_LOG(LogTemp, Display, TEXT("[VTSpots] all %d / %d, on untagged surfaces %d, slowest check %.2f ms"), Good, Surfaces, NewGood, Slowest * 1000.0);
     TestTrue(TEXT("Towers can stand on props and ledges too"), NewGood > 0);
 
-    // the slanted awning of the red store, 3.5m up: from the street in front of it
-    Ghost->FeetLocation = FVector(2550, -1700, 0);
-    Ghost->SetActorLocation(FVector(2550, -1700, 90));
+    // the slanted awning over the shutters of the first shop: from the street in front of it
+    Ghost->FeetLocation = FVector(1050, -560, 0);
+    Ghost->SetActorLocation(FVector(1050, -560, 90));
     int32 Slanted = 0, Picked = 0, High = 0;
-    for (double X = 2350; X <= 2750; X += 25)
+    for (double X = 750; X <= 1350; X += 25)
     {
-        for (double Y = -2200; Y <= -2000; Y += 25)
+        for (double Y = -870; Y <= -800; Y += 10)
         {
             FHitResult Hit;
             FVector Anchor;
-            if (!Ghost->TraceFloor(FVector(X, Y, 395), FVector(X, Y, 300), Hit) || Hit.bStartPenetrating
-                || Hit.ImpactNormal.Z > 0.95 || !Ghost->ResolveAnchor(Hit, Anchor)) continue;
+            if (!Ghost->TraceFloor(FVector(X, Y, 240), FVector(X, Y, 140), Hit) || Hit.bStartPenetrating
+                || Hit.ImpactNormal.Z > 0.995 || !Ghost->ResolveAnchor(Hit, Anchor)) continue;
             ++Slanted;
             High += Anchor.Z > Ghost->FeetLocation.Z + 335.0;
             Picked += Ghost->CanPlaceFrom(Anchor);
