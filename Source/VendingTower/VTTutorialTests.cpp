@@ -1,7 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Blueprint/WidgetTree.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/VTVendingCharacter.h"
+#include "Components/Border.h"
+#include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -16,6 +19,7 @@
 #include "Pawns/VTGhostPawn.h"
 #include "UnrealClient.h"
 #include "VTGameMode.h"
+#include "VTHUDWidget.h"
 #include "VTPlayerController.h"
 #include "VTPlayerState.h"
 #include "VTTutorial.h"
@@ -74,6 +78,7 @@ public:
 			if (Now - FrozenAt > 0.7 && !bWrongTried)
 			{
 				bWrongTried = true;
+				if (Lesson == EVTLesson::Hook) CheckSkillKeys(*PC);
 				Press(*PC, EKeys::Four);
 			}
 			if (Now - FrozenAt > 0.9 && Now - FrozenAt < 1.0)
@@ -154,6 +159,21 @@ public:
 	}
 
 private:
+	/** 스킬 칸 아래 이름표가 실제로 그 스킬을 쓰는 키인지 (0 돌진, 1 던지기, 2 갈고리) */
+	void CheckSkillKeys(const AVTPlayerController& PC)
+	{
+		UInputAction* const Actions[3] = { PC.DashAction, PC.ThrowAction, PC.HookAction };
+		for (int32 Skill = 0; Skill < 3; ++Skill)
+		{
+			const UBorder* Badge = PC.HUDWidget ? Cast<UBorder>(PC.HUDWidget->WidgetTree->FindWidget(*FString::Printf(TEXT("Skill%dKey"), Skill))) : nullptr;
+			const UTextBlock* Label = Badge ? Cast<UTextBlock>(Badge->GetContent()) : nullptr;
+			const TArray<FText> Names = PC.GetKeyNames({ Actions[Skill] });
+			if (Test->TestTrue(TEXT("스킬 칸에 키 이름표가 있음"), Label && Names.Num() == 1))
+			{
+				Test->TestEqual(TEXT("스킬 칸의 키 이름"), Label->GetText().ToString(), Names[0].ToString());
+			}
+		}
+	}
 	FKey KeyOf(const AVTPlayerController& PC, const UInputAction* Action) const
 	{
 		return PC.FindKey(Action, bPad);

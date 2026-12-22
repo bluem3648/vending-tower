@@ -45,10 +45,10 @@ struct VENDINGTOWER_API FVTAttackSettings
     float Damage = 10.f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Attack", meta=(ClampMin="0"))
-    float TraceEnd = 120.f;
+    float TraceEnd = 155.f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Attack", meta=(ClampMin="1"))
-    float TraceRadius = 40.f;
+    float TraceRadius = 50.f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Attack", meta=(ClampMin="0"))
     float LaunchForward = 300.f;

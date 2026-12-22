@@ -16,7 +16,7 @@
 namespace
 {
 	constexpr double ThrowFlySpeed = 2700.0;
-	constexpr double PunchReach = 165.0;      // 판정 끝 120 + 반지름 40
+	constexpr double PunchReach = 205.0;      // 판정 끝 155 + 반지름 50
 	constexpr double SwingTop = 150.0;        // 발에서 주먹이 닿는 높이까지
 	constexpr double JumpSwingRise = 230.0;   // 2단 점프로 더 닿는 높이
 
@@ -328,7 +328,7 @@ void AVTBotController::Duel(AVTVendingCharacter* Fighter, AVTVendingCharacter* F
 	const bool bGround = Fighter->GetCharacterMovement()->IsMovingOnGround();
 	const bool bMidMove = Path.IsValidIndex(StepIndex) && Path[StepIndex].Move != EVTBotMove::Walk;
 
-	if (!bMidMove && Distance < 150.0 && FMath::Abs(Rise) < 110.0)
+	if (!bMidMove && Distance < 190.0 && FMath::Abs(Rise) < 110.0)
 	{
 		StopMoving();
 		if (Foe->IsKnockedDown()) return;   // 일어날 때까지 기다려 준다

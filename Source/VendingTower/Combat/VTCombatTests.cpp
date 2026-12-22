@@ -294,6 +294,24 @@ bool FVTCombatFallbackTest::RunTest(const FString& Parameters)
     Attacker->ServerAttack(EVTAttackType::Punch);
     TestFalse(TEXT("Waiting phase rejects attack"), Attacker->PendingAttacker.IsValid());
 
+    // Reach: a punch lands with a small gap between the bodies, not across the street.
+    for (const TPair<float, bool>& Case : { TPair<float, bool>(245.f, true), TPair<float, bool>(275.f, false) })
+    {
+        AVTPlayerController* FarPC = World->SpawnActor<AVTPlayerController>();
+        AVTPlayerController* VictimPC = World->SpawnActor<AVTPlayerController>();
+        AVTVendingCharacter* Far = World->SpawnActor<AVTVendingCharacter>(FVector(0.f, 5000.f, 0.f), FRotator::ZeroRotator);
+        AVTVendingCharacter* Victim = World->SpawnActor<AVTVendingCharacter>(FVector(Case.Key, 5000.f, 0.f), FRotator::ZeroRotator);
+        FarPC->Possess(Far);
+        VictimPC->Possess(Victim);
+        VictimPC->SetGameplayPhase(EVTMatchPhase::Fight);
+        FarPC->SetGameplayPhase(EVTMatchPhase::Fight);
+        const float Before = Victim->GetHealth();
+        Far->DoHitTrace(Far->Punch, FarPC);
+        TestEqual(*FString::Printf(TEXT("Punch at %.0f cm"), Case.Key), Victim->GetHealth() < Before, Case.Value);
+        for (AActor* Actor : TArray<AActor*>{ Far, Victim, FarPC, VictimPC }) Actor->Destroy();
+        for (TActorIterator<AVTHitPopup> It(World); It; ++It) It->Destroy();   // the popup count is checked below
+    }
+
     // Both cans intersect the same punch sweep. Only the upper one should take damage.
     DefenderPC->SetGameplayPhase(EVTMatchPhase::Stack);
     FActorSpawnParameters Spawn;

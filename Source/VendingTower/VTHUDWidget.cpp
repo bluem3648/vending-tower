@@ -802,7 +802,8 @@ void UVTHUDWidget::Refresh()
 		const TCHAR* PadNames[3] = { TEXT("B"), TEXT("RB"), TEXT("LB") };
 		for (int32 Index = 0; Index < SkillKeyTexts.Num(); ++Index)
 		{
-			if (SkillKeyTexts[Index]) SkillKeyTexts[Index]->SetText(FText::FromString(Player->IsUsingGamepad() ? PadNames[Index] : FighterSkillKeyNames[Index]));
+			const int32 Skill = FighterSkillOrder[Index];
+			if (SkillKeyTexts[Index]) SkillKeyTexts[Index]->SetText(FText::FromString(Player->IsUsingGamepad() ? PadNames[Skill] : FighterSkillKeyNames[Skill]));
 		}
 	}
 

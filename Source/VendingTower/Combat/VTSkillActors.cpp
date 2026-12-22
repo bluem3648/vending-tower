@@ -35,7 +35,7 @@ AVTThrownItem::AVTThrownItem()
     PrimaryActorTick.bCanEverTick = true;
 
     Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
-    Collision->InitSphereRadius(22.f);
+    Collision->InitSphereRadius(32.f);
     Collision->SetCollisionProfileName(TEXT("BlockAllDynamic"));
     Collision->SetNotifyRigidBodyCollision(true);
     RootComponent = Collision;
@@ -43,8 +43,8 @@ AVTThrownItem::AVTThrownItem()
     Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
     Mesh->SetupAttachment(Collision);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->SetRelativeScale3D(FVector(VTItemRules::ItemScale * 1.3f));
-    Mesh->SetRelativeLocation(FVector(0.f, 0.f, -20.f));
+    Mesh->SetRelativeScale3D(FVector(VTItemRules::ItemScale * 1.9f));
+    Mesh->SetRelativeLocation(FVector(0.f, 0.f, -29.f));
 
     for (const TCHAR* Path : {
         TEXT("/Game/VendingTower/Items/Art/SM_VT_Item_Can.SM_VT_Item_Can"),
