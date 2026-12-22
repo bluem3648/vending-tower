@@ -11,7 +11,7 @@ Set VT_STEPS (env var) to a comma list to run only some steps: character,items,c
 (also fx, ui: VT_STEPS=ui imports the fight HUD art from Art/Source/UI)
 Use VT_STEPS=arena_art to refresh Arena assets in place without opening or saving a map.
 """
-import os, json, runpy
+import os, json, runpy, sys
 import unreal
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -336,6 +336,11 @@ if STEPS & {"arena", "arena_art"}:
             surface_colors.add(color)
         prop_dir = ADST + "/Props"
         pm = master_material(prop_dir + "/M_VT_Prop")
+        window = unreal.load_asset(prop_dir + "/M_VT_Windows")      # made by vt_build_room_art.windows()
+        if not window:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import vt_build_room_art
+            window = vt_build_room_art.windows()
         for f in sorted(os.listdir(AEXP)):
             if not (f.startswith("SM_VT_Prop_") and f.endswith(".fbx")):
                 continue
@@ -361,8 +366,9 @@ if STEPS & {"arena", "arena_art"}:
                 mel.update_material_instance(mi)
             eal.save_loaded_asset(mi, only_if_is_dirty=True)
             for slot in range(len(mesh.get_editor_property("static_materials"))):
-                if mesh.get_material(slot) != mi:
-                    mesh.set_material(slot, mi)
+                want = window if str(mesh.static_materials[slot].material_slot_name) == "Window" else mi
+                if mesh.get_material(slot) != want:
+                    mesh.set_material(slot, want)
             eal.save_loaded_asset(mesh, only_if_is_dirty=True)
             # complex-as-simple: props with open shapes (legs, posts, canopies) collide with their real triangles
             bs = mesh.get_editor_property("body_setup")

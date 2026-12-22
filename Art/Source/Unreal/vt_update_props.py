@@ -1,5 +1,6 @@
 """Bring every prop of Art/Source/Arena/Export (and Export/Room) into Unreal again, in place. The maps are not opened.
 
+VT_PROPS=Shop,Store brings only these outdoor props (and the window pictures).
 Run after build_arena_art.py / build_room_props.py:  UnrealEditor-Cmd <uproject> -ExecutePythonScript=<this file>
 """
 import os
@@ -11,11 +12,16 @@ import vt_build_room_art as room
 
 SRC = os.path.dirname(room.EXP)
 eal, mel = room.eal, room.mel
-done = room.furniture()
+only = [k for k in os.environ.get("VT_PROPS", "").split(",") if k]
+done = {} if only else room.furniture()
+room.glass()
+window = room.windows()
 for f in sorted(os.listdir(SRC)):
     if not (f.startswith("SM_VT_Prop_") and f.endswith(".fbx")):
         continue
     key = f[len("SM_VT_Prop_"):-4]
+    if only and key not in only:
+        continue
     o = unreal.FbxImportUI()
     o.import_materials = o.import_textures = o.automated_import_should_detect_type = False
     o.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
@@ -33,8 +39,8 @@ for f in sorted(os.listdir(SRC)):
     mesh, tex = out
     mi = unreal.load_asset(room.ART + "/Props/MI_VT_Prop_" + key)      # the materials keep their settings
     mel.set_material_instance_texture_parameter_value(mi, "BaseColor", tex)
-    for i in range(len(mesh.static_materials)):
-        mesh.set_material(i, mi)
+    for i, slot in enumerate(mesh.static_materials):
+        mesh.set_material(i, window if str(slot.material_slot_name) == "Window" else mi)
     mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     for a in (tex, mi, mesh):
         eal.save_loaded_asset(a)

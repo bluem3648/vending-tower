@@ -13,7 +13,7 @@ Reads arena_layout.json (made by gen_arena.py) and writes Art/Source/Arena/Expor
       Poly Haven texture (Textures/, get_textures.ps1) tiles evenly. Placed at the world origin.
   preview_arena_art_*.png
 Set VT_ARENA_SURFACES_ONLY=1 to rebuild the surface FBXs from the layout without the prop GLBs,
-VT_ARENA_PROPS_ONLY=1 for the props alone.
+VT_ARENA_PROPS_ONLY=1 for the props alone, VT_ARENA_PROPS_ONLY=shop,store for just these.
 Collision is not in these meshes: in Unreal the blockout cubes stay as invisible collision.
 Coordinates: layout (Unreal) y = -Blender y, the FBX export flips it back.
 """
@@ -51,6 +51,9 @@ def pascal(s):
 props = {}
 tris = {}
 prop_keys = {b["mesh"] for b in L["boxes"] if b.get("mesh") not in (None, "-")}
+PROPS_ONLY = os.environ.get("VT_ARENA_PROPS_ONLY", "")
+if PROPS_ONLY not in ("", "1"):
+    prop_keys &= set(PROPS_ONLY.split(","))
 for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     src = os.path.join(HERE, "Props", "meshy", key + ".glb")
     before = set(bpy.data.objects)
@@ -88,6 +91,7 @@ for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     m = Matrix.Diagonal((1 / size.x, 1 / size.y, 1 / size.z, 1)) @ m
     ob.data.transform(m)
     ob.data.update()
+    prop_mesh.windows(ob.data, key)
     name = "SM_VT_Prop_" + pascal(key)
     ob.name = ob.data.name = name
     # base colour texture -> png next to the fbx
@@ -106,7 +110,7 @@ for key in sorted(prop_keys if not SURFACES_ONLY else ()):
     ob.hide_render = ob.hide_viewport = True
     props[key] = ob
 log("props", {k: tris[k] for k in sorted(tris)})
-if os.environ.get("VT_ARENA_PROPS_ONLY") == "1":
+if PROPS_ONLY:
     sys.exit(0)
 
 # ------------------------------------------------------------------ surfaces

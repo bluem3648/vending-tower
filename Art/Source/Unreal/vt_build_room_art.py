@@ -95,16 +95,48 @@ def materials(rebuild=True):
     mel.recompile_material(m)
     eal.save_loaded_asset(m)
 
-    g = asset(ART + "/M_VT_Glass", unreal.Material, unreal.MaterialFactoryNew())
-    mel.delete_all_material_expressions(g)
-    c = node(g, "Constant3Vector", -400, 0, constant=unreal.LinearColor(0.05, 0.11, 0.16, 1))
-    r = node(g, "Constant", -400, 200, r=0.08)
-    mel.connect_material_property(c, "", MP.MP_BASE_COLOR)
-    mel.connect_material_property(r, "", MP.MP_ROUGHNESS)
-    mel.recompile_material(g)
-    eal.save_loaded_asset(g)
+    return instances(m, glass(), True)
 
-    return instances(m, g, True)
+
+def picture(name, folder):
+    t = unreal.AssetImportTask()
+    t.filename, t.destination_path, t.destination_name = os.path.join(os.path.dirname(EXP), name + ".png"), folder, name
+    t.automated = t.replace_existing = True
+    tools.import_asset_tasks([t])
+    a = unreal.load_asset(folder + "/" + name)
+    if not a:
+        raise RuntimeError("import failed: " + name)
+    eal.save_loaded_asset(a)
+    return a
+
+
+def shiny(path, tex, uv=None):
+    """Colour from the picture; its alpha runs from dull (0) to glass (1)."""
+    MP = unreal.MaterialProperty
+    m = asset(path, unreal.Material, unreal.MaterialFactoryNew())
+    mel.delete_all_material_expressions(m)
+    t = node(m, "TextureSample", -700, 0, texture=tex)
+    if uv:
+        pos, nrm = node(m, "WorldPosition", -1500, 0), node(m, "VertexNormalWS", -1500, 150)
+        size = node(m, "Constant", -1500, 300, r=uv)
+        mel.connect_material_expressions(custom(m, -1100, 0, UV, unreal.CustomMaterialOutputType.CMOT_FLOAT2, {"P": pos, "N": nrm, "Size": size}), "", t, "UVs")
+    r = node(m, "LinearInterpolate", -300, 200, const_a=0.75, const_b=0.1)
+    mel.connect_material_expressions(t, "A", r, "Alpha")
+    mel.connect_material_property(t, "RGB", MP.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", MP.MP_ROUGHNESS)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
+def glass():
+    """The panes of the box-built walls: reflections and dust, mapped by world position."""
+    return shiny(ART + "/M_VT_Glass", picture("T_VT_Glass", ART + "/Textures"), 1.8)
+
+
+def windows():
+    """The windows of the shop and store models (slot "Window")."""
+    return shiny(ART + "/Props/M_VT_Windows", picture("T_VT_Windows", ART + "/Props"))
 
 
 def instances(m, g, rebuild):

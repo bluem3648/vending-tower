@@ -150,16 +150,83 @@ def back_windows(me):
         w = poly_3d_calc([me.vertices[v].co for v in p.vertices], hit)
         uv = [me.uv_layers.active.data[i].uv for i in p.loop_indices]
         return [sum(k * u[i] for k, u in zip(w, uv)) for i in (0, 1)]
-    frame, glass = spot(0.5, 0.66), spot(0.526, 0.66)
+    frame = spot(0.5, 0.66)
     middles = (0.149, 0.329, 0.501, 0.671, 0.851)
     drop_faces(me, lambda n, q: all(p[1] > 0.9785 and 0.55 < p[2] < 0.88 for p in q) and any(all(abs(p[0] - m) < 0.075 for p in q) for m in middles))
     for m in middles:
         box = lambda x0, x1, y, z0, z1, uv: add_quads(me, box_quads(at(m + x0, 0.965, z0), at(m + x1, y, z1)), uv)
-        box(-0.066, 0.066, 0.9845, 0.583, 0.862, glass)
-        for x0, x1, z0, z1 in ((-0.067, -0.050, 0.583, 0.864), (0.050, 0.067, 0.583, 0.864), (-0.050, 0.050, 0.583, 0.600), (-0.050, 0.050, 0.842, 0.864),
-                               (-0.050, 0.050, 0.768, 0.784), (-0.006, 0.006, 0.600, 0.768)):
-            box(x0, x1, 0.9885, z0, z1, frame)
+        box(-0.067, 0.067, 0.9885, 0.583, 0.864, frame)          # windows() puts the picture on it
         box(-0.074, 0.074, 0.9955, 0.565, 0.583, frame)
+
+
+# T_VT_Windows.png (build_window_pictures.py): left, top, width, height in pixels
+SHEET = (1536, 1024)
+PANES = {"wood": (0, 0, 768, 1024), "store": (768, 0, 768, 1024),
+         "transom": (788, 20, 728, 330), "door": (1130, 330, 200, 690)}
+# prop: picture, thick (a box that covers the old frame) or just the pane, then side, left, right, bottom, top as fractions of the view from that side
+WINDOWS = {
+    "shop": [("wood", True, side, a, b, 0.585, 0.863) for side, spans in (
+        ("front", ((0.082, 0.215), (0.260, 0.392), (0.434, 0.568), (0.608, 0.740), (0.785, 0.918))),
+        ("+x", ((0.236, 0.374), (0.467, 0.608), (0.744, 0.882))),
+        ("-x", ((0.117, 0.261), (0.390, 0.533), (0.627, 0.763))),
+        ("back", ((0.082, 0.216), (0.262, 0.396), (0.432, 0.566), (0.604, 0.738), (0.784, 0.918)))) for a, b in spans],
+    "store": [("store", False, side, a, b, 0.155, 0.640) for side, spans in (
+        ("front", ((0.092, 0.363), (0.636, 0.908))), ("+x", ((0.100, 0.419), (0.584, 0.900))),
+        ("-x", ((0.098, 0.415), (0.580, 0.900))), ("back", ((0.091, 0.362), (0.638, 0.908)))) for a, b in spans]
+    + [(k, False, side, a, b, z0, z1) for side in ("front", "back") for k, a, b, z0, z1 in (
+        ("transom", 0.387, 0.611, 0.540, 0.640), ("door", 0.401, 0.486, 0.027, 0.495), ("door", 0.514, 0.600, 0.027, 0.495))]
+    + [("wall", False, "+x", 0.465, 0.540, 0.115, 0.450), ("wall", False, "-x", 0.050, 0.078, 0.360, 0.610)],     # two open slits
+}
+
+
+def windows(me, key):
+    """Lay the window pictures over the flat, bent windows of the model (slot "Window"). Call it on the finished 1 m cube, front toward -Y."""
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    if key not in WINDOWS:
+        return
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices[:] for p in me.polygons])
+    lo = [min(v.co[i] for v in me.vertices) for i in range(3)]
+    hi = [max(v.co[i] for v in me.vertices) for i in range(3)]
+    white = max((p for p in me.polygons if p.normal.z > 0.9), key=lambda p: p.area)
+    white = [sum(me.uv_layers.active.data[i].uv[k] for i in white.loop_indices) / len(white.loop_indices) for k in (0, 1)]
+    me.materials.append(bpy.data.materials.get("Window") or bpy.data.materials.new("Window"))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    layer = bm.loops.layers.uv.active
+    for cell, thick, side, u0, u1, z0, z1 in WINDOWS[key]:
+        out = Vector({"front": (0, -1, 0), "back": (0, 1, 0), "+x": (1, 0, 0), "-x": (-1, 0, 0)}[side])
+        right = Vector((0, 0, 1)).cross(out)
+        ends = sorted((Vector(lo).dot(right), Vector(hi).dot(right)))
+        across = lambda u: right * (ends[0] + (ends[1] - ends[0]) * u)
+        up = lambda z: Vector((0, 0, lo[2] + (hi[2] - lo[2]) * z))
+        hits = []
+        for i in range(15):
+            for j in range(15):
+                f, g = 0.04 + 0.92 * i / 14, 0.04 + 0.92 * j / 14
+                h = tree.ray_cast(across(u0 + (u1 - u0) * f) + up(z0 + (z1 - z0) * g) + out * 3, -out)[0]
+                if h:
+                    hits.append(h.dot(out))
+        d, back = max(hits) + 0.002, min(hits) - 0.004
+        x, y, w, h = PANES.get(cell, (0, 0, 9, 9))
+        s0, s1, t0, t1 = (x + 3) / SHEET[0], (x + w - 3) / SHEET[0], 1 - (y + h - 3) / SHEET[1], 1 - (y + 3) / SHEET[1]
+        corner = lambda u, z, deep: across(u) + up(z) + out * deep
+        quads = [([(u0, z0, d), (u1, z0, d), (u1, z1, d), (u0, z1, d)], [(s0, t0), (s1, t0), (s1, t1), (s0, t1)])]
+        if thick:                              # the sides show a strip of the frame
+            e, g = (s1 - s0) * 0.03, (t1 - t0) * 0.03
+            quads += [([(u0, z0, back), (u0, z0, d), (u0, z1, d), (u0, z1, back)], [(s0, t0), (s0 + e, t0), (s0 + e, t1), (s0, t1)]),
+                      ([(u1, z0, d), (u1, z0, back), (u1, z1, back), (u1, z1, d)], [(s1 - e, t0), (s1, t0), (s1, t1), (s1 - e, t1)]),
+                      ([(u0, z1, d), (u1, z1, d), (u1, z1, back), (u0, z1, back)], [(s0, t1 - g), (s1, t1 - g), (s1, t1), (s0, t1)]),
+                      ([(u0, z0, back), (u1, z0, back), (u1, z0, d), (u0, z0, d)], [(s0, t0), (s1, t0), (s1, t0 + g), (s0, t0 + g)])]
+        for co, uv in quads:
+            f = bm.faces.new([bm.verts.new(corner(*c)) for c in co])
+            f.material_index = 0 if cell == "wall" else len(me.materials) - 1
+            for l, t in zip(f.loops, uv):
+                l[layer].uv = white if cell == "wall" else t
+        print("[VT] window", key, cell, side, "depth spread", round(max(hits) - min(hits), 4))
+    bm.to_mesh(me)
+    bm.free()
 
 
 def pipe_bundle():
