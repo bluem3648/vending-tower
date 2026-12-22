@@ -3,6 +3,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
@@ -47,7 +48,7 @@ bool UVTFindRoomWidget::Initialize()
 void UVTFindRoomWidget::BuildDefaultLayout()
 {
 	FModalShell Shell = BuildModalShell(
-		WidgetTree, TEXT("FindModal"), 780.f,
+		WidgetTree, TEXT("FindModal"), 940.f,
 		LOCTEXT("Sub", "FIND ROOM"),
 		LOCTEXT("Title", "방 찾기"),
 		Sky, 0.f, true, 0.62f);
@@ -273,6 +274,7 @@ void UVTFindRoomWidget::PopulateRooms(const TArray<FVTMatchInfo>& Matches)
 
 		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("RoomRowContent_%d"), i));
 		RowBtn->SetContent(Row);
+		CastChecked<UButtonSlot>(Row->Slot)->SetHorizontalAlignment(HAlign_Fill);
 
 		// 왼쪽: 상태 점 + 방 이름 / 방장
 		const FLinearColor DotColor = bJoinable ? Mint : (Match.bInProgress ? Honey : Muted);
@@ -291,16 +293,21 @@ void UVTFindRoomWidget::PopulateRooms(const TArray<FVTMatchInfo>& Matches)
 			14, Muted, Navy, 0, TEXT("Regular"), 0.f);
 		HostText->SetJustification(ETextJustify::Left);
 
-		InfoCol->AddChildToVerticalBox(TitleText)->SetHorizontalAlignment(HAlign_Left);
+		for (UTextBlock* Line : { TitleText, HostText })   // 긴 이름은 오른쪽 칩에 닿기 전에 ... 으로 줄인다
+		{
+			Line->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+			Line->SetClipping(EWidgetClipping::ClipToBounds);
+		}
+		InfoCol->AddChildToVerticalBox(TitleText)->SetHorizontalAlignment(HAlign_Fill);
 		UVerticalBoxSlot* HostSlot = InfoCol->AddChildToVerticalBox(HostText);
-		HostSlot->SetHorizontalAlignment(HAlign_Left);
+		HostSlot->SetHorizontalAlignment(HAlign_Fill);
 		HostSlot->SetPadding(FMargin(0.f, 3.f, 0.f, 0.f));
 
 		UHorizontalBoxSlot* InfoSlot = Row->AddChildToHorizontalBox(InfoCol);
 		InfoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		InfoSlot->SetVerticalAlignment(VAlign_Center);
 
-		// 오른쪽 칩들: 인원 모드 / 속도 / 상태 / 인원 / 핑
+		// 오른쪽 칩들: 인원 모드 / 맵 / 속도 / 상태 / 인원 / 핑
 		UTextBlock* Dummy = nullptr;
 		const FText ModeChipText = Match.MaxPlayers >= 3
 			? LOCTEXT("ModeTrioChip", "1:1:1")
@@ -310,6 +317,12 @@ void UVTFindRoomWidget::PopulateRooms(const TArray<FVTMatchInfo>& Matches)
 		UHorizontalBoxSlot* ModeSlot = Row->AddChildToHorizontalBox(ModeChip);
 		ModeSlot->SetVerticalAlignment(VAlign_Center);
 		ModeSlot->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
+
+		UBorder* MapChip = MakeBadge(WidgetTree, *FString::Printf(TEXT("RoomMap_%d"), i),
+			UVTSessionSubsystem::GetArenaName(Match.ArenaIndex), SkySoft, Navy, 12, Dummy, FMargin(10.f, 4.f), 2.f);
+		UHorizontalBoxSlot* MapSlot = Row->AddChildToHorizontalBox(MapChip);
+		MapSlot->SetVerticalAlignment(VAlign_Center);
+		MapSlot->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
 
 		UBorder* SpeedChip = MakeBadge(WidgetTree, *FString::Printf(TEXT("RoomSpeed_%d"), i),
 			Match.bQuickMatch ? LOCTEXT("QuickChip", "빠른 판") : LOCTEXT("NormalChip", "기본"),

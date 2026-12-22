@@ -127,6 +127,11 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	SoloOptions = SoloBox;
 	LevelOptions = LevelBox;
 
+	// 맵
+	AddChoices(Form, TEXT("Map"), LOCTEXT("Map", "맵"), {
+		FChoice(TEXT("BasicMapButton"), UVTSessionSubsystem::GetArenaName(0)),
+		FChoice(TEXT("WideMapButton"), UVTSessionSubsystem::GetArenaName(1)) }, MapButtons);
+
 	// 경기 시간
 	UTextBlock* SpeedLabel = MakeCartoonText(WidgetTree, TEXT("SpeedLabel"), LOCTEXT("Speed", "경기 속도"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 	SpeedLabel->SetJustification(ETextJustify::Left);
@@ -222,6 +227,12 @@ void UVTCreateRoomWidget::NativeConstruct()
 			LevelButtons[Index]->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
 		}
 	}
+	if (MapButtons.Num() == 2)
+	{
+		MapButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBasicMapClicked);
+		MapButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleWideMapClicked);
+		for (UButton* Button : MapButtons) Button->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
+	}
 	if (RoomNameInput)
 	{
 		RoomNameInput->OnTextChanged.AddUniqueDynamic(this, &ThisClass::HandleRoomNameChanged);
@@ -290,6 +301,12 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 		ApplyButtonColors(LevelButtons[Index], bOn ? LevelColors[Index] : Paper, bOn && Index == 2 ? FLinearColor::White : Navy, 18.f, 3.5f);
 	}
 
+	for (int32 Index = 0; Index < MapButtons.Num(); ++Index)
+	{
+		const bool bOn = Index == SelectedArena;
+		ApplyButtonColors(MapButtons[Index], bOn ? Sky : Paper, bOn ? FLinearColor::White : Navy, 18.f, 3.5f);
+	}
+
 	ApplyButtonColors(NormalSpeedButton, !bQuickMatch ? Honey : Paper, Navy, 18.f, 3.5f);
 	ApplyButtonColors(QuickSpeedButton, bQuickMatch ? Mint : Paper, Navy, 18.f, 3.5f);
 
@@ -349,6 +366,7 @@ void UVTCreateRoomWidget::SetBusy(bool bInBusy)
 	if (TrioButton)        TrioButton->SetIsEnabled(!bBusy);
 	for (UButton* Button : BotButtons)   Button->SetIsEnabled(!bBusy);
 	for (UButton* Button : LevelButtons) Button->SetIsEnabled(!bBusy);
+	for (UButton* Button : MapButtons)   Button->SetIsEnabled(!bBusy);
 	if (NormalSpeedButton) NormalSpeedButton->SetIsEnabled(!bBusy);
 	if (QuickSpeedButton)  QuickSpeedButton->SetIsEnabled(!bBusy);
 	if (RoomNameInput)     RoomNameInput->SetIsEnabled(!bBusy);
@@ -429,6 +447,15 @@ void UVTCreateRoomWidget::SelectLevel(EVTBotLevel Level)
 	RefreshOptionVisuals();
 }
 
+void UVTCreateRoomWidget::SelectArena(int32 Index)
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	SelectedArena = Index;
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::HandleBasicMapClicked() { SelectArena(0); }
+void UVTCreateRoomWidget::HandleWideMapClicked()  { SelectArena(1); }
 void UVTCreateRoomWidget::HandlePracticeClicked() { SelectBots(0); }
 void UVTCreateRoomWidget::HandleOneBotClicked()   { SelectBots(1); }
 void UVTCreateRoomWidget::HandleTwoBotsClicked()  { SelectBots(2); }
@@ -497,6 +524,7 @@ void UVTCreateRoomWidget::HandleCreateClicked()
 	Options.BotCount = SelectedMaxPlayers == 1 ? SelectedBots : 0;
 	Options.BotLevel = SelectedLevel;
 	Options.bQuickMatch = bQuickMatch;
+	Options.ArenaIndex = SelectedArena;
 
 	SetBusy(true);
 	SetStatus(LOCTEXT("Creating", "방을 열고 대기실로 이동하는 중..."), false);

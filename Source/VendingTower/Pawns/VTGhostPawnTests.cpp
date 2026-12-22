@@ -200,7 +200,7 @@ bool FVTGhostSurfaceTest::RunTest(const FString& Parameters)
     return true;
 }
 
-// Run in the arena itself: UnrealEditor-Cmd <project> /Game/VendingTower/Maps/L_Arena -game -nullrhi
+// Run in an arena itself (L_Arena or L_Arena_Wide): UnrealEditor-Cmd <project> /Game/VendingTower/Maps/L_Arena -game -nullrhi
 //   -ExecCmds="Automation RunTests VendingTower.Arena; Quit"
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTArenaAnchorTest, "VendingTower.Arena.TowerSpots",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -210,24 +210,26 @@ bool FVTArenaAnchorTest::RunTest(const FString& Parameters)
     UWorld* World = nullptr;
     for (const FWorldContext& Context : GEngine->GetWorldContexts())
     {
-        if (Context.WorldType == EWorldType::Game && Context.World() && Context.World()->GetMapName().EndsWith(TEXT("L_Arena")))
+        if (Context.WorldType == EWorldType::Game && Context.World() && Context.World()->GetMapName().Contains(TEXT("L_Arena")))
         {
             World = Context.World();
         }
     }
     if (!World)
     {
-        AddInfo(TEXT("Skipped: L_Arena is not the running map"));
+        AddInfo(TEXT("Skipped: an arena is not the running map"));
         return true;
     }
     AVTGhostPawn* Ghost = World->SpawnActor<AVTGhostPawn>(FVector(0, 0, 1200), FRotator::ZeroRotator);
+    const bool bBasic = World->GetMapName().EndsWith(TEXT("L_Arena"));
+    const double Half = bBasic ? 3150 : 3950;
     // every surface on a 50cm grid, from the top down
     int32 Surfaces = 0, Good = 0, NewGood = 0;
     double Slowest = 0.0;
     TMap<FString, FIntPoint> ByActor;
-    for (double X = -3150; X <= 3150; X += 50)
+    for (double X = -Half; X <= Half; X += 50)
     {
-        for (double Y = -3150; Y <= 3150; Y += 50)
+        for (double Y = -Half; Y <= Half; Y += 50)
         {
             double Z = 1250;
             for (int32 Layer = 0; Layer < 8 && Z > 0; ++Layer)
@@ -285,7 +287,7 @@ bool FVTArenaAnchorTest::RunTest(const FString& Parameters)
         }
     }
     UE_LOG(LogTemp, Display, TEXT("[VTSpots] slanted awning %d, too high for a jump attack from the street %d, can be picked %d"), Slanted, High, Picked);
-    TestTrue(TEXT("The slanted awning can be picked from the street"), Slanted > 0 && Picked == Slanted);
+    if (bBasic) TestTrue(TEXT("The slanted awning can be picked from the street"), Slanted > 0 && Picked == Slanted);
     Ghost->Destroy();
     return true;
 }
@@ -298,23 +300,24 @@ bool FVTTowerRevealTest::RunTest(const FString& Parameters)
     UWorld* World = nullptr;
     for (const FWorldContext& Context : GEngine->GetWorldContexts())
     {
-        if (Context.WorldType == EWorldType::Game && Context.World() && Context.World()->GetMapName().EndsWith(TEXT("L_Arena")))
+        if (Context.WorldType == EWorldType::Game && Context.World() && Context.World()->GetMapName().Contains(TEXT("L_Arena")))
         {
             World = Context.World();
         }
     }
     if (!World)
     {
-        AddInfo(TEXT("Skipped: L_Arena is not the running map"));
+        AddInfo(TEXT("Skipped: an arena is not the running map"));
         return true;
     }
     AVTGhostPawn* Ghost = World->SpawnActor<AVTGhostPawn>(FVector(0, 0, 1200), FRotator::ZeroRotator);
     // wherever a tower can stand, the camera at the end must see it, all along its way around
     int32 Spots = 0, Blocked = 0, Close = 0;
     FRandomStream Random(7);
+    const double Half = World->GetMapName().EndsWith(TEXT("L_Arena")) ? 3100 : 3900;
     for (int32 Try = 0; Try < 1500 && Spots < 150; ++Try)
     {
-        const FVector From(Random.FRandRange(-3100, 3100), Random.FRandRange(-3100, 3100), Random.FRandRange(60, 700));
+        const FVector From(Random.FRandRange(-Half, Half), Random.FRandRange(-Half, Half), Random.FRandRange(60, 700));
         FHitResult Hit;
         FVector Anchor;
         if (!Ghost->TraceFloor(From, FVector(From.X, From.Y, -50), Hit) || !Ghost->ResolveAnchor(Hit, Anchor)) continue;

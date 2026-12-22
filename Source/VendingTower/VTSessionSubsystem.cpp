@@ -36,6 +36,37 @@ const FString UVTSessionSubsystem::GameValue(TEXT("VendingTower"));
 const FName UVTSessionSubsystem::RoomNameKey(TEXT("ROOM_NAME"));
 const FName UVTSessionSubsystem::QuickMatchKey(TEXT("QUICK_MATCH"));
 const FName UVTSessionSubsystem::InProgressKey(TEXT("IN_PROGRESS"));
+const FName UVTSessionSubsystem::ArenaKey(TEXT("ARENA"));
+
+const TArray<FVTArenaInfo>& UVTSessionSubsystem::GetArenas()
+{
+	static const TArray<FVTArenaInfo> Arenas = {
+		{ NSLOCTEXT("VTSession", "ArenaBasic", "기본 맵"), TEXT("/Game/VendingTower/Maps/L_Arena") },
+		{ NSLOCTEXT("VTSession", "ArenaWide", "넓은 맵"), TEXT("/Game/VendingTower/Maps/L_Arena_Wide") },
+	};
+	return Arenas;
+}
+
+FText UVTSessionSubsystem::GetArenaName(int32 ArenaIndex)
+{
+	return GetArenas().IsValidIndex(ArenaIndex) ? GetArenas()[ArenaIndex].Name
+		: NSLOCTEXT("VTSession", "ArenaUnknown", "알 수 없는 맵");
+}
+
+int32 UVTSessionSubsystem::FindArenaIndex(const UWorld* World)
+{
+	if (!World)
+	{
+		return INDEX_NONE;
+	}
+	const FString Current = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
+	return GetArenas().IndexOfByPredicate([&Current](const FVTArenaInfo& Arena) { return Arena.Map == Current; });
+}
+
+FString UVTSessionSubsystem::GetArenaPath(int32 ArenaIndex) const
+{
+	return ArenaIndex > 0 && GetArenas().IsValidIndex(ArenaIndex) ? GetArenas()[ArenaIndex].Map : ArenaMap;
+}
 
 IOnlineSessionPtr UVTSessionSubsystem::GetSessionInterface() const
 {
@@ -367,6 +398,7 @@ void UVTSessionSubsystem::StartCreate()
 	Settings.Set(RoomNameKey, ActiveRoomOptions.RoomName, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(QuickMatchKey, ActiveRoomOptions.bQuickMatch ? 1 : 0, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(InProgressKey, 0, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
+	Settings.Set(ArenaKey, ActiveRoomOptions.ArenaIndex, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 
 	if (CreateHandle.IsValid())
 	{
@@ -459,12 +491,12 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 	ActiveOp = EActiveOp::None;
 	bSessionStarted = false;
 	const FString Options = BuildListenOptions(ActiveRoomOptions);
-	UE_LOG(LogVendingTower, Log, TEXT("[Session] 방 생성 완료 (%s) → %s?%s"), *ActiveRoomOptions.RoomName, *ArenaMap, *Options);
+	const FString TargetMap = GetArenaPath(ActiveRoomOptions.ArenaIndex);
+	UE_LOG(LogVendingTower, Log, TEXT("[Session] 방 생성 완료 (%s) → %s?%s"), *ActiveRoomOptions.RoomName, *TargetMap, *Options);
 	OnMatchCreated.Broadcast();
 
 	TWeakObjectPtr<UGameInstance> WeakGI = GetGameInstance();
 	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
-	const FString TargetMap = ArenaMap;
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
 		Loading->BeginTravel(FText::FromString(TEXT("아레나 불러오는 중...")), TargetMap, [WeakGI, WeakThis, TargetMap, Options]()
@@ -490,7 +522,7 @@ void UVTSessionSubsystem::HandleCreateComplete(FName SessionName, bool bOk)
 	if (UWorld* World = GetWorld())
 	{
 		CancelStalePendingConnection(World);
-		UGameplayStatics::OpenLevel(World, FName(*ArenaMap), true, Options);
+		UGameplayStatics::OpenLevel(World, FName(*TargetMap), true, Options);
 	}
 	else
 	{
@@ -616,6 +648,8 @@ void UVTSessionSubsystem::HandleFindComplete(bool bOk)
 		Result.Session.SessionSettings.Get(InProgressKey, InProgressFlag);
 		Info.bInProgress = InProgressFlag != 0;
 
+		Result.Session.SessionSettings.Get(ArenaKey, Info.ArenaIndex);
+
 		Info.MaxPlayers = Max;
 		Info.CurrentPlayers = FMath::Clamp(Max - Open, 0, Max);
 		Info.PingMs = Result.PingInMs;
@@ -644,6 +678,8 @@ void UVTSessionSubsystem::JoinMatch(int32 Index)
 	}
 
 	const FOnlineSessionSearchResult Result = LastSearch->SearchResults[Index];
+	JoiningArena = 0;
+	Result.Session.SessionSettings.Get(ArenaKey, JoiningArena);
 	const EOnlineSessionState::Type State = Sessions->GetSessionState(NAME_GameSession);
 	if (State == EOnlineSessionState::NoSession)
 	{
@@ -741,7 +777,7 @@ void UVTSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionCo
 	TWeakObjectPtr<UVTSessionSubsystem> WeakThis(this);
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
-		Loading->BeginTravel(FText::FromString(TEXT("방에 참가하는 중...")), ArenaMap, [WeakGI, WeakThis, Address]()
+		Loading->BeginTravel(FText::FromString(TEXT("방에 참가하는 중...")), GetArenaPath(JoiningArena), [WeakGI, WeakThis, Address]()
 		{
 			APlayerController* TargetPC = WeakGI.IsValid() ? WeakGI->GetFirstLocalPlayerController() : nullptr;
 			if (!TargetPC)

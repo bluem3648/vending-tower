@@ -11,6 +11,13 @@
 class FOnlineSessionSearch;
 class FOnlineSessionSearchResult;
 
+/** 고를 수 있는 매치 맵 하나. 목록은 UVTSessionSubsystem::GetArenas */
+struct FVTArenaInfo
+{
+	FText Name;
+	FString Map;
+};
+
 /** 방 만들기 설정 */
 USTRUCT(BlueprintType, meta = (DisplayName = "F_VT_RoomCreateOptions"))
 struct FVTRoomCreateOptions
@@ -39,6 +46,10 @@ struct FVTRoomCreateOptions
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
 	EVTBotLevel BotLevel = EVTBotLevel::Normal;
+
+	/** 매치 맵 (UVTSessionSubsystem::GetArenas 의 번호, 0: 기본 맵) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT", meta = (ClampMin = "0"))
+	int32 ArenaIndex = 0;
 
 	int32 GetEffectiveBotCount() const
 	{
@@ -82,6 +93,10 @@ struct FVTMatchInfo
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT")
 	bool bInProgress = false;
+
+	/** 방의 매치 맵 (UVTSessionSubsystem::GetArenas 의 번호) */
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	int32 ArenaIndex = 0;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnMatchesFound, const TArray<FVTMatchInfo>&, Matches);
@@ -157,7 +172,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "VT|Session")
 	bool IsUsingSteam() const;
 
-	/** 방장이 여는 매치 맵. Config/DefaultGame.ini 에서 바꾼다 */
+	/** 방 만들기에서 고를 수 있는 맵. 새 맵은 여기 끝에 추가한다 (번호가 방 검색 정보로 오가므로 순서는 바꾸지 않는다) */
+	static const TArray<FVTArenaInfo>& GetArenas();
+	/** 번호가 목록 밖이면(버전이 다른 방) "알 수 없는 맵" */
+	static FText GetArenaName(int32 ArenaIndex);
+	/** 지금 열린 월드가 몇 번 맵인지. 목록에 없으면 INDEX_NONE */
+	static int32 FindArenaIndex(const UWorld* World);
+	/** 실제로 열 맵 경로. 0 번은 ArenaMap 설정을 따른다 */
+	FString GetArenaPath(int32 ArenaIndex) const;
+
+	/** 기본(0 번) 매치 맵. Config/DefaultGame.ini 에서 바꾼다 */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "VT|Session")
 	FString ArenaMap = TEXT("/Game/VendingTower/Maps/L_Arena");
 
@@ -171,6 +195,7 @@ public:
 	static const FName RoomNameKey;
 	static const FName QuickMatchKey;
 	static const FName InProgressKey;
+	static const FName ArenaKey;
 
 private:
 	IOnlineSessionPtr GetSessionInterface() const;
@@ -195,6 +220,8 @@ private:
 	TSharedPtr<FOnlineSessionSearch> LastSearch;
 	TArray<FVTMatchInfo> LastMatches;
 	FVTRoomCreateOptions ActiveRoomOptions;
+	/** 참가하러 가는 방의 맵 (로딩 화면이 미리 읽을 에셋을 고른다) */
+	int32 JoiningArena = 0;
 	bool bSessionStarted = false;
 	bool bCreateRetryUsed = false;
 

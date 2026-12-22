@@ -150,10 +150,20 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("RoomNameInput uses NanumSquare"), RoomInput->WidgetStyle.TextStyle.Font.FontObject.Get(), static_cast<const UObject*>(Nanum));
 	}
-	for (const TCHAR* Name : { TEXT("PracticeButton"), TEXT("OneBotButton"), TEXT("TwoBotsButton"), TEXT("EasyButton"), TEXT("MediumButton"), TEXT("HardButton") })
+	for (const TCHAR* Name : { TEXT("PracticeButton"), TEXT("OneBotButton"), TEXT("TwoBotsButton"), TEXT("EasyButton"), TEXT("MediumButton"), TEXT("HardButton"),
+		TEXT("BasicMapButton"), TEXT("WideMapButton") })
 	{
 		TestNotNull(Name, CreateRoom->WidgetTree->FindWidget(Name));
 	}
+	// 고를 수 있는 맵은 모두 실제로 있어야 한다
+	for (const FVTArenaInfo& Arena : UVTSessionSubsystem::GetArenas())
+	{
+		TestTrue(*FString::Printf(TEXT("Map exists: %s"), *Arena.Map), FPackageName::DoesPackageExist(Arena.Map));
+	}
+	const UVTSessionSubsystem* MapRules = GetDefault<UVTSessionSubsystem>();
+	TestEqual(TEXT("Map 0 follows the config"), MapRules->GetArenaPath(0), MapRules->ArenaMap);
+	TestTrue(TEXT("Map 1 is the wide one"), MapRules->GetArenaPath(1).EndsWith(TEXT("L_Arena_Wide")));
+	TestEqual(TEXT("An unknown map falls back"), MapRules->GetArenaPath(99), MapRules->ArenaMap);
 	TestNotNull(TEXT("CreateRoom ConfirmButton"), CreateRoom->WidgetTree->FindWidget(TEXT("CreateConfirmButton")));
 	TestNotNull(TEXT("FindRoom ScrollBox"), FindRoom->WidgetTree->FindWidget(TEXT("RoomListScroll")));
 	TestNotNull(TEXT("FindRoom JoinButton"), FindRoom->WidgetTree->FindWidget(TEXT("FindJoinButton")));
@@ -203,6 +213,7 @@ bool FVTFindRoomPopulateTest::RunTest(const FString& Parameters)
 	OpenRoom.MaxPlayers = 2;
 	OpenRoom.PingMs = 28;
 	OpenRoom.bQuickMatch = true;
+	OpenRoom.ArenaIndex = 1;
 	Matches.Add(OpenRoom);
 
 	FVTMatchInfo FullRoom;
@@ -221,6 +232,9 @@ bool FVTFindRoomPopulateTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("Populated two room rows"), Scroll->GetChildrenCount(), 2);
+	const UBorder* MapChip = Cast<UBorder>(FindRoom->WidgetTree->FindWidget(TEXT("RoomMap_0")));
+	const UTextBlock* MapChipText = MapChip ? Cast<UTextBlock>(MapChip->GetContent()) : nullptr;
+	TestTrue(TEXT("The row shows its map"), MapChipText && MapChipText->GetText().EqualTo(UVTSessionSubsystem::GetArenaName(1)));
 
 	const UButton* JoinBtn = Cast<UButton>(FindRoom->WidgetTree->FindWidget(TEXT("FindJoinButton")));
 	TestTrue(TEXT("JoinButton enabled when open room exists"), JoinBtn && JoinBtn->GetIsEnabled());

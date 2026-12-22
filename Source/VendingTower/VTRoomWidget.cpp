@@ -6,6 +6,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
+#include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -64,7 +65,12 @@ UVTRoomWidget::FSlotWidgets UVTRoomWidget::BuildPlayerSlot(const FName Prefix, c
 
 	// 플레이어 이름
 	Out.NameText = MakeCartoonText(WidgetTree, *(P + TEXT("_Name")), LOCTEXT("WaitingSlot", "빈 자리"), 26, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
-	AddRow(Col, Out.NameText, 24.f, HAlign_Center);
+	UScaleBox* NameFit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), *(P + TEXT("_NameFit")));   // 긴 이름은 카드 너비에 맞춰 작아진다
+	NameFit->SetStretch(EStretch::ScaleToFitX);
+	NameFit->SetStretchDirection(EStretchDirection::DownOnly);
+	Out.NameText->SetMargin(FMargin(8.f, 0.f));
+	NameFit->AddChild(Out.NameText);
+	AddRow(Col, NameFit, 24.f, HAlign_Fill);
 
 	Out.SubText = MakeCartoonText(WidgetTree, *(P + TEXT("_Sub")), LOCTEXT("WaitingSub", "상대를 기다리는 중..."), 15, Muted, Navy, 0, TEXT("Regular"), 0.f);
 	AddRow(Col, Out.SubText, 6.f, HAlign_Center);
@@ -109,6 +115,13 @@ void UVTRoomWidget::BuildDefaultLayout()
 	UHorizontalBoxSlot* SpeedSlot = MetaRow->AddChildToHorizontalBox(SpeedBadge);
 	SpeedSlot->SetVerticalAlignment(VAlign_Center);
 	SpeedSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+
+	UTextBlock* MapTxt = nullptr;
+	MapBadge = MakeBadge(WidgetTree, TEXT("RoomMapBadge"), UVTSessionSubsystem::GetArenaName(0), SkySoft, Navy, 13, MapTxt, FMargin(12.f, 5.f), 2.5f);
+	MapBadgeText = MapTxt;
+	UHorizontalBoxSlot* MapSlot = MetaRow->AddChildToHorizontalBox(MapBadge);
+	MapSlot->SetVerticalAlignment(VAlign_Center);
+	MapSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
 
 	UBorder* MetaGap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RoomMetaGap"));
 	MetaGap->SetBrushColor(FLinearColor::Transparent);
@@ -342,6 +355,12 @@ void UVTRoomWidget::RefreshRoom()
 	if (SpeedBadgeText)
 	{
 		SpeedBadgeText->SetText(bQuick ? LOCTEXT("Quick", "빠른 한 판") : LOCTEXT("Normal", "기본 한 판"));
+	}
+	if (MapBadge && MapBadgeText)
+	{
+		const int32 Arena = UVTSessionSubsystem::FindArenaIndex(World);
+		MapBadge->SetVisibility(Arena == INDEX_NONE ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		if (Arena != INDEX_NONE) MapBadgeText->SetText(UVTSessionSubsystem::GetArenaName(Arena));
 	}
 	if (RuleFlowText)
 	{

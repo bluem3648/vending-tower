@@ -63,6 +63,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NetworkBadgeText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ModeBadgeText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SpeedBadgeText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapBadgeText;
+	UPROPERTY(Transient) TObjectPtr<UBorder> MapBadge;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> CountBadgeText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> RuleFlowText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> HintText;
