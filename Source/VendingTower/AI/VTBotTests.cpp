@@ -165,16 +165,26 @@ bool FVTSubwayTrainTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("First fighter"), OnTrack) || !TestNotNull(TEXT("Second fighter"), OnPlatform)) return false;
 	OnTrack->SetActorLocation(FVector(-500.0, 950.0, -10.0));
 	OnPlatform->SetActorLocation(FVector(-500.0, 600.0, 100.0));
-	const float Full = OnTrack->GetHealth();
+	const float Full = OnPlatform->GetHealth();
 	double X = 0.0;
 	Train->SchedulePass(-Train->TravelHalf / Train->Speed);
 	TestTrue(TEXT("The train is passing"), Train->GetTrainOffset(X) && FMath::Abs(X) < 100.0);
 	Train->Tick(0.f);
 	Train->Tick(0.f);
-	TestEqual(TEXT("Hit once by a pass"), OnTrack->GetHealth(), Full - Train->FighterDamage);
+	TestTrue(TEXT("The train kills at once"), OnTrack->IsDead());
 	TestEqual(TEXT("The platform is not hit"), OnPlatform->GetHealth(), Full);
 	TestTrue(TEXT("A tower on the track is damaged"), !IsValid(Towers[0]->GetTopItem()) || Towers[0]->GetTopItem()->GetCurrentHP() < TowerBefore);
 	TestEqual(TEXT("A tower on the platform is not"), Towers[1]->GetTopItem()->GetCurrentHP(), TowerBefore);
+
+	// AI 가 피할 수 있게: 안내음부터 다 지나갈 때까지만 위험하다
+	const FVector Lane(-500.0, 950.0, -10.0);
+	FVector Away;
+	Train->SchedulePass(3.f);
+	TestTrue(TEXT("Dangerous from the warning on"), AVTSubwayTrain::IsTrainComing(World, Lane, 60.0, Away));
+	TestTrue(TEXT("The way out is the nearer platform"), Away.Y > 0.9);
+	TestFalse(TEXT("The platform stays safe"), AVTSubwayTrain::IsTrainComing(World, FVector(-500.0, 600.0, 100.0), 60.0, Away));
+	Train->SchedulePass(-2.f * Train->TravelHalf / Train->Speed - 1.f);
+	TestFalse(TEXT("Safe again once it is gone"), AVTSubwayTrain::IsTrainComing(World, Lane, 60.0, Away));
 	return true;
 }
 

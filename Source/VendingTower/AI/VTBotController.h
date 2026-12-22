@@ -145,6 +145,8 @@ protected:
 	void Duel(AVTVendingCharacter* Fighter, AVTVendingCharacter* Foe);
 	void UpdateGuard(AVTVendingCharacter* Fighter, const AVTVendingCharacter* Foe);
 	void Punch(AVTVendingCharacter* Fighter, const FVector& At);
+	/** 열차가 오면 선로에서 나오거나 선로 앞에서 기다린다. 그러는 중이면 true */
+	bool AvoidTrain(AVTVendingCharacter* Fighter);
 	/** 던지는 중이면 true */
 	bool TickThrow(AVTVendingCharacter* Fighter);
 	/** 탑을 때릴 수 있는 가장 빨리 닿는 자리 */
@@ -184,6 +186,7 @@ protected:
 	double GuardUntil = 0.0;
 	double DuelBreakUntil = 0.0;
 	double NextLookAt = 0.0;
+	double TrainSeenAt = -100.0;
 	double NextSkillAt = 0.0;
 	double NextPunchAt = 0.0;
 	double NextChaseAt = 0.0;

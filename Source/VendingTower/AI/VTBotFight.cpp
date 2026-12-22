@@ -6,6 +6,7 @@
 #include "../Items/VTStackItem.h"
 #include "../Items/VTTower.h"
 #include "../VTPlayerState.h"
+#include "../VTSubwayTrain.h"
 #include "../VendingTower.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
@@ -482,6 +483,42 @@ void AVTBotController::ChooseGoal(AVTVendingCharacter* Fighter)
 	GoalTower = Plan == EGoal::Defend ? Own : Target;
 }
 
+bool AVTBotController::AvoidTrain(AVTVendingCharacter* Fighter)
+{
+	const FVector At = Fighter->GetActorLocation();
+	const bool bGround = Fighter->GetCharacterMovement()->IsMovingOnGround();
+	FVector Away;
+	const auto Note = [this, &At](const TCHAR* What)
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (Now - TrainSeenAt > 1.0) UE_LOG(LogVendingTower, Verbose, TEXT("[Train] %s: %s %s"), *GetNameSafe(this), What, *At.ToCompactString());
+		TrainSeenAt = Now;
+	};
+	if (AVTSubwayTrain::IsTrainComing(GetWorld(), At, 60.0, Away))
+	{
+		Note(TEXT("선로에서 나감"));
+		StopMoving();
+		StrikeTower.Reset();
+		bStriking = false;
+		if (Fighter->IsGuarding()) Fighter->GuardReleased();
+		WalkToward(Fighter, At + Away * 400.0);
+		if (bGround) Fighter->StartJump();   // 승강장은 선로보다 1.1m 높다
+		return true;
+	}
+	if (!bGround || !Path.IsValidIndex(StepIndex)
+		|| (VisibleFoe.IsValid() && FVector::Dist(VisibleFoe->GetActorLocation(), At) < 500.0)) return false;   // 코앞의 상대와는 계속 싸운다
+	const FVector To = Path[StepIndex].Feet - FeetOf(Fighter);
+	for (const double Ahead : { 100.0, 200.0, 300.0 })
+	{
+		if (!AVTSubwayTrain::IsTrainComing(GetWorld(), At + To.GetSafeNormal2D() * FMath::Min(Ahead, To.Size2D()), 60.0, Away)) continue;
+		Note(TEXT("선로 앞에서 기다림"));
+		if (Fighter->bDashing) Fighter->MulticastEndDash();
+		StepStarted = LastProgressAt = GetWorld()->GetTimeSeconds();   // 기다리는 동안은 막힌 게 아니다
+		return true;
+	}
+	return false;
+}
+
 void AVTBotController::ResetFight()
 {
 	KnownTowers.Reset();
@@ -524,6 +561,7 @@ void AVTBotController::TickFight(AVTVendingCharacter* Fighter)
 	AVTVendingCharacter* Foe = VisibleFoe.Get();
 	if (Foe && Foe->IsDead()) Foe = nullptr;
 
+	if (AvoidTrain(Fighter)) return;
 	UpdateGuard(Fighter, Foe);
 	if (Fighter->IsGuarding()) return;
 	const bool bWalking = !Path.IsValidIndex(StepIndex) || Path[StepIndex].Move == EVTBotMove::Walk;

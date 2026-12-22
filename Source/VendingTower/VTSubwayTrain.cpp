@@ -12,6 +12,7 @@
 #include "Sound/SoundBase.h"
 #include "VTAudio.h"
 #include "VTGameState.h"
+#include "VendingTower.h"
 
 namespace
 {
@@ -133,6 +134,22 @@ bool AVTSubwayTrain::IsOnTrack(const UWorld* World, const FVector& Point)
 	return false;
 }
 
+bool AVTSubwayTrain::IsTrainComing(const UWorld* World, const FVector& Point, double Side, FVector& OutAway)
+{
+	for (TActorIterator<AVTSubwayTrain> It(World); It; ++It)
+	{
+		const double Gone = (It->ServerNow() - It->PassStart) * It->Speed;
+		if (It->PassStart <= 0.0 || Gone > 2.0 * It->TravelHalf || !It->IsInLane(Point, Side)) continue;
+		const FTransform Track = It->GetActorTransform();
+		const FVector Local = Track.InverseTransformPosition(Point);
+		const double Tail = FMath::Max(0.0, Gone) - It->TravelHalf - TrainHalfLength - 150.0;
+		if (Local.X * (It->bReverse ? -1.0 : 1.0) < Tail) continue;   // 이미 지나갔다
+		OutAway = Track.TransformVectorNoScale(FVector(0.0, Local.Y >= 0.0 ? 1.0 : -1.0, 0.0));
+		return true;
+	}
+	return false;
+}
+
 void AVTSubwayTrain::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -196,9 +213,10 @@ void AVTSubwayTrain::HitThings(double TrainX)
 		const FVector Local = Track.InverseTransformPosition(It->GetActorLocation());
 		if (HitThisPass.Contains(*It) || !IsInLane(It->GetActorLocation(), 35.0) || FMath::Abs(Local.X - TrainX) > TrainHalfLength + 40.0) continue;
 		HitThisPass.Add(*It);
-		// 가까운 승강장 쪽으로 높이 날린다
+		// 바로 죽고, 가까운 승강장 쪽으로 높이 날아간다
 		const FVector Push(Along * 500.0, (Local.Y >= 0.0 ? 1.0 : -1.0) * 620.0, 720.0);
-		It->ApplyFighterDamage(FighterDamage, nullptr, true, Track.TransformVectorNoScale(Push));
+		UE_LOG(LogVendingTower, Verbose, TEXT("[Train] %s 치임"), *GetNameSafe(It->GetController()));
+		It->ApplyFighterDamage(It->GetMaxHealth(), nullptr, true, Track.TransformVectorNoScale(Push));
 	}
 	for (TActorIterator<AVTTower> It(GetWorld()); It; ++It)
 	{

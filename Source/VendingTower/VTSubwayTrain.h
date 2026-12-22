@@ -13,7 +13,7 @@ class UStaticMeshComponent;
 /**
  * 지하철역 맵의 선로를 지나가는 열차. 맵에 놓은 자리가 역 한가운데이고, 액터의 앞(X) 방향이 선로 방향이다.
  * 서버는 언제 어느 쪽으로 지나갈지만 정해서 복제하고, 위치는 모든 기기가 서버 시각으로 똑같이 계산한다.
- * 싸움 단계에서 선로에 있는 캐릭터는 들이받혀 가까운 승강장으로 날아가고, 선로에 쌓은 탑은 맨 위 물건이 피해를 입는다.
+ * 싸움 단계에서 선로에 있는 캐릭터는 치이면 바로 죽어 가까운 승강장으로 날아가고, 선로에 쌓은 탑은 맨 위 물건이 피해를 입는다.
  */
 UCLASS()
 class VENDINGTOWER_API AVTSubwayTrain : public AActor
@@ -33,6 +33,9 @@ public:
 
 	/** 열차가 지나가는 자리인지 (AI가 탑 자리로 고르지 않게) */
 	static bool IsOnTrack(const UWorld* World, const FVector& Point);
+
+	/** 안내음이 나온 뒤 열차가 이 자리를 아직 다 지나가지 않았는지. Side: 선로 옆 여유. OutAway: 가까운 승강장 쪽 (AI가 피하게) */
+	static bool IsTrainComing(const UWorld* World, const FVector& Point, double Side, FVector& OutAway);
 
 	/** 지금 지나가는 중인지, 그렇다면 열차 한가운데의 선로 방향 위치 */
 	bool GetTrainOffset(double& OutX) const;
@@ -58,9 +61,6 @@ public:
 	/** 안내음이 나오고 열차가 출발할 때까지(초) */
 	UPROPERTY(EditAnywhere, Category = "VT")
 	float WarningTime = 3.5f;
-
-	UPROPERTY(EditAnywhere, Category = "VT")
-	float FighterDamage = 45.f;
 
 	UPROPERTY(EditAnywhere, Category = "VT")
 	float TowerDamage = 40.f;
