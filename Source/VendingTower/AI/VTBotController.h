@@ -8,6 +8,7 @@
 
 class AVTCranePawn;
 class AVTGhostPawn;
+class AVTTower;
 class AVTVendingCharacter;
 
 /**
@@ -47,6 +48,26 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
 	float ThrowRange = 1800.f;
 
+	/** 주먹 사이에 쉬는 시간(초). 클수록 느리게 때린다 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
+	float PunchPause = 0.25f;
+
+	/** 스킬과 스킬 사이에 쉬는 시간(초) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
+	float SkillPause = 1.5f;
+
+	/** 상대가 휘두를 때 막을 확률 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0", ClampMax = "1"))
+	float GuardChance = 0.35f;
+
+	/** 둘러보고 할 일을 다시 정하는 간격(초). 반응 속도 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0.05"))
+	float LookInterval = 0.3f;
+
+	/** 상대 탑을 알아보는 거리(cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
+	float TowerSight = 2500.f;
+
 protected:
 	friend class FVTBotMoveTest;
 
@@ -80,6 +101,7 @@ protected:
 	// ---- 탐색: 숨길 자리 ----
 	void TickExplore(AVTGhostPawn* Ghost);
 	float ScoreHidingSpot(const FVector& Anchor) const;
+	TArray<FVector> SpawnEyes;   // 싸움이 시작되는 가운데 자리들의 눈높이
 	struct FSpot { FVector Anchor; int32 Node; float Score; };
 	TArray<FSpot> Spots;
 	TArray<int32> Candidates;
@@ -87,13 +109,62 @@ protected:
 	bool bPlaced = false;
 	double PhaseStarted = 0.0;
 
-	// ---- 싸움: 돌아다니며 던지기 ----
+	// ---- 싸움 (VTBotFight.cpp) ----
+	enum : int32 { SkillDash, SkillThrow, SkillHook };   // AVTVendingCharacter::GetSkillCooldown 순서
+	enum class EGoal : uint8 { Search, Tower, Duel, Defend };
 	void TickFight(AVTVendingCharacter* Fighter);
-	void Patrol(AVTVendingCharacter* Fighter);
+	void ResetFight();
+	void ChooseGoal(AVTVendingCharacter* Fighter);
+	/** 보이는 상대 탑을 기억하고, 눈으로 본 곳을 지운다 */
+	void LookAround(const AVTVendingCharacter* Fighter);
+	void Search(AVTVendingCharacter* Fighter);
+	void AttackTower(AVTVendingCharacter* Fighter, AVTTower* Tower);
+	void Duel(AVTVendingCharacter* Fighter, AVTVendingCharacter* Foe);
+	void UpdateGuard(AVTVendingCharacter* Fighter, const AVTVendingCharacter* Foe);
+	void Punch(AVTVendingCharacter* Fighter, const FVector& At);
+	/** 던지는 중이면 true */
+	bool TickThrow(AVTVendingCharacter* Fighter);
+	/** 탑을 때릴 수 있는 가장 빨리 닿는 자리 */
+	int32 FindStrikeNode(const AVTVendingCharacter* Fighter, const AVTTower* Tower, bool& bOutNeedsJump) const;
+	/** 주먹이 안 닿는 탑에 던질 수 있는 가장 빨리 닿는 자리 */
+	int32 FindThrowNode(const AVTVendingCharacter* Fighter, const AVTTower* Tower) const;
+	bool CanSee(const AVTVendingCharacter* Fighter, const FVector& Point, const AActor* Target) const;
 	AVTVendingCharacter* FindVisibleOpponent(const AVTVendingCharacter* Fighter, float Range) const;
-	double NextLookAt = 0.0;
+	AVTTower* GetOwnTower() const;
+	bool IsEnemyTower(const AVTTower* Tower) const;
+
+	EGoal Plan = EGoal::Search;
+	double GoalStarted = 0.0;
+	TWeakObjectPtr<AVTTower> GoalTower;
+	TSet<TWeakObjectPtr<AVTTower>> KnownTowers;
+	TMap<TWeakObjectPtr<AVTTower>, double> SkipTowerUntil;
+	TWeakObjectPtr<AVTVendingCharacter> VisibleFoe;
+	TArray<int32> Unchecked;
+	int32 LastSearchNode = INDEX_NONE;
+
+	TWeakObjectPtr<AVTTower> StrikeTower;
+	TSet<int32> BadStrikeNodes;
+	int32 StrikeNode = INDEX_NONE;
+	bool bStrikeJump = false;
+	bool bThrowOnly = false;
+	bool bStriking = false;
+	float StrikeLife = 0.f;
+	double StrikeProgressAt = 0.0;
+
 	FVector ThrowMiss = FVector::ZeroVector;
-	TWeakObjectPtr<AVTVendingCharacter> ThrowTarget;
+	TWeakObjectPtr<AActor> ThrowTarget;
+	float LastOwnLife = 0.f;
+	float LastHealth = 0.f;
+	double AlarmUntil = -100.0;
+	double HurtAt = -100.0;
+	double SeenSwing = 0.0;
+	double GuardUntil = 0.0;
+	double DuelBreakUntil = 0.0;
+	double NextLookAt = 0.0;
+	double NextSkillAt = 0.0;
+	double NextPunchAt = 0.0;
+	double NextChaseAt = 0.0;
+	double NextJumpAt = 0.0;
 
 	EVTMatchPhase GameplayPhase = EVTMatchPhase::WaitingForPlayers;
 	FVector AimPoint = FVector::ZeroVector;

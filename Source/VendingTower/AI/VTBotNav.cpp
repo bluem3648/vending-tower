@@ -542,7 +542,7 @@ void UVTBotNav::ReportStep(const FVTBotStep& Step, bool bSuccess)
 	if (!bSuccess)
 	{
 		++Failed[static_cast<int32>(Step.Move)];
-		Penalties.FindOrAdd(EdgeKey(Step.From, Step.Node)) += 6.f;
+		Penalties.FindOrAdd(EdgeKey(Step.From, Step.Node)) += Step.Move == EVTBotMove::Hook ? 60.f : 6.f;   // 갈고리는 안 걸리는 자리면 늘 안 걸린다
 	}
 }
 

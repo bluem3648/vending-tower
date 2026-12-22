@@ -156,4 +156,64 @@ bool FVTBotNavTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTBotMoveTest, "VendingTower.Bot.FindsTowers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTBotMoveTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	World->InitializeActorsForPlay(FURL());
+	auto AddBox = [World](const FVector& Centre, const FVector& Size)
+	{
+		AActor* Actor = World->SpawnActor<AActor>();
+		UBoxComponent* Box = NewObject<UBoxComponent>(Actor);
+		Box->SetBoxExtent(Size * 0.5);
+		Box->SetCollisionProfileName(TEXT("BlockAll"));
+		Actor->SetRootComponent(Box);
+		Box->RegisterComponent();
+		Actor->SetActorLocation(Centre);
+	};
+	AddBox(FVector(0, 0, -10), FVector(5000, 5000, 20));
+	AddBox(FVector(0, 0, 200), FVector(40, 2000, 400));
+
+	AVTBotController* Bot = World->SpawnActor<AVTBotController>();
+	AVTBotController* Enemy = World->SpawnActor<AVTBotController>();
+	AVTVendingCharacter* Fighter = World->SpawnActor<AVTVendingCharacter>(FVector(-600, 0, 92), FRotator::ZeroRotator);
+	AVTTower* Theirs = World->SpawnActor<AVTTower>(FVector(600, 0, 0), FRotator::ZeroRotator);
+	AVTTower* Mine = World->SpawnActor<AVTTower>(FVector(-1000, 600, 0), FRotator::ZeroRotator);
+	if (!Bot || !Enemy || !Fighter || !Theirs || !Mine) return false;
+	Bot->Possess(Fighter);
+	Theirs->SetOwner(Enemy);
+	Mine->SetOwner(Bot);
+	Enemy->HandlePhaseChanged(EVTMatchPhase::Stack);
+	Bot->HandlePhaseChanged(EVTMatchPhase::Stack);
+	Theirs->AddItem(EVTItemKind::Can, 0.f, 200.f);
+	Mine->AddItem(EVTItemKind::Can, 0.f, 200.f);
+	if (!TestEqual(TEXT("Both towers have an item"), Theirs->GetItemCount() + Mine->GetItemCount(), 2)) return false;
+
+	UVTBotNav* Nav = World->GetSubsystem<UVTBotNav>();
+	Nav->BuildNow();
+	Bot->LookAround(Fighter);
+	TestTrue(TEXT("Does not know a tower behind a wall, nor counts its own"), Bot->KnownTowers.IsEmpty());
+	bool bJump = false;
+	const int32 Node = Bot->FindStrikeNode(Fighter, Theirs, bJump);
+	if (TestTrue(TEXT("Finds a spot to punch the tower from"), Node != INDEX_NONE))
+	{
+		TestTrue(TEXT("Close to the tower"), FVector::Dist2D(Nav->GetNodeFeet(Node), Theirs->GetActorLocation()) < 235.0);
+		TestFalse(TEXT("No jump needed on flat ground"), bJump);
+	}
+	Fighter->SetActorLocation(FVector(1200, 300, 92));
+	Bot->LookAround(Fighter);
+	TestTrue(TEXT("Knows the tower once it is in sight"), Bot->KnownTowers.Contains(Theirs));
+	TestFalse(TEXT("Never hunts its own tower"), Bot->KnownTowers.Contains(Mine));
+	return true;
+}
+
 #endif

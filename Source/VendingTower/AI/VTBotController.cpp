@@ -3,6 +3,7 @@
 #include "../Combat/VTVendingCharacter.h"
 #include "../Pawns/VTCranePawn.h"
 #include "../Pawns/VTGhostPawn.h"
+#include "../VTGameMode.h"
 #include "../VTGameState.h"
 #include "../VTPlayerController.h"
 #include "../VendingTower.h"
@@ -16,8 +17,6 @@ namespace
 	constexpr float ArriveRadius = 40.f;
 	constexpr double StuckSeconds = 0.9;
 	constexpr int32 MaxRepaths = 4;
-	constexpr int32 BotSkillDash = 0, BotSkillThrow = 1, BotSkillHook = 2;   // AVTVendingCharacter::GetSkillCooldown 순서
-	constexpr double ThrowFlySpeed = 2700.0;
 }
 
 AVTBotController::AVTBotController()
@@ -36,8 +35,7 @@ void AVTBotController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 	Spots.Reset();
 	Candidates.Reset();
 	bChoseSpots = bPlaced = false;
-	ThrowTarget.Reset();
-	NextLookAt = 0.0;
+	ResetFight();
 	if (UVTBotNav* Nav = GetWorld()->GetSubsystem<UVTBotNav>())
 	{
 		Nav->StartBuild();
@@ -146,7 +144,7 @@ void AVTBotController::TryDash(AVTVendingCharacter* Body)
 	// 앞이 한참 똑바로 비어 있을 때만: 돌진은 약 14m 를 멈추지 못하고 간다
 	const FVector To = Path[StepIndex].Feet - FeetOf(Body);
 	if (To.Size2D() < 1450.0 || FMath::Abs(To.Z) > 40.0 || !Body->CanUseSkill()
-		|| Body->GetSkillCooldownLeft(BotSkillDash) > 0.f) return;
+		|| Body->GetSkillCooldownLeft(SkillDash) > 0.f) return;
 	const FVector Dir = To.GetSafeNormal2D();
 	if (FVector::DotProduct(Body->GetVelocity().GetSafeNormal2D(), Dir) < 0.98) return;
 	SetControlRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
@@ -224,7 +222,7 @@ AVTBotController::EMove AVTBotController::TickMove(AVTVendingCharacter* Body)
 			bHookPulled = bTookOff = true;
 		}
 		else if (!bHookFired && bGround && Body->GetVelocity().Size2D() < 30.0
-			&& Body->GetSkillCooldownLeft(BotSkillHook) <= 0.f && Body->CanUseSkill())
+			&& Body->GetSkillCooldownLeft(SkillHook) <= 0.f && Body->CanUseSkill())
 		{
 			SetAimPoint(Step.Hook);
 			Body->HookPressed();
@@ -255,7 +253,7 @@ AVTBotController::EMove AVTBotController::TickMove(AVTVendingCharacter* Body)
 		{
 			if (Step.Move == EVTBotMove::Drop)
 			{
-				WalkToward(Body, Step.Feet);
+				WalkToward(Body, Step.Feet, 0.6f);
 				if (Distance < 60.0 && FMath::Abs(To.Z) < 60.0) bTookOff = true;
 			}
 			else
@@ -317,7 +315,13 @@ float AVTBotController::ScoreHidingSpot(const FVector& Anchor) const
 	}
 	const float Hidden = Blocked / 32.f;
 	const float High = FMath::Clamp(static_cast<float>(Anchor.Z / 400.0), 0.f, 1.f) * 0.1f;   // 지붕은 부수러 가기도 어렵다
-	return Hidden + High;
+	// 시작하자마자 보이는 자리는 피한다. 탑이 쌓였을 때의 높이로 본다
+	int32 Exposed = 0;
+	for (const FVector& Eye : SpawnEyes)
+	{
+		Exposed += !GetWorld()->LineTraceTestByChannel(Anchor + FVector(0.0, 0.0, 170.0), Eye, ECC_Visibility, Query);
+	}
+	return Hidden + High - (SpawnEyes.Num() > 0 ? 0.6f * Exposed / SpawnEyes.Num() : 0.f);
 }
 
 void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
@@ -348,6 +352,15 @@ void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
 				InTime.RemoveAtSwap(At, 1, EAllowShrinking::No);
 			}
 			if (Candidates.IsEmpty()) return;
+			SpawnEyes.Reset();
+			if (AVTGameMode* GM = GetWorld()->GetAuthGameMode<AVTGameMode>())
+			{
+				for (int32 Side = 0; Side < 6; ++Side)
+				{
+					FRotator Unused;
+					SpawnEyes.Add(GM->FindArenaSpawn(Side * 60.f, Unused) + FVector(0.0, 0.0, 60.0));
+				}
+			}
 		}
 		for (int32 Check = 0; Check < 6 && Candidates.Num() > 0; ++Check)
 		{
@@ -401,82 +414,6 @@ void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
 		StopMoving();
 		Spots.Reset();
 	}
-}
-
-// ---------------------------------------------------------------- 싸움: 돌아다니며 던지기
-
-AVTVendingCharacter* AVTBotController::FindVisibleOpponent(const AVTVendingCharacter* Fighter, float Range) const
-{
-	AVTVendingCharacter* Best = nullptr;
-	double Nearest = Range;
-	const FVector Eyes = Fighter->GetActorLocation() + FVector(0.0, 0.0, 60.0);
-	for (TActorIterator<AVTVendingCharacter> It(GetWorld()); It; ++It)
-	{
-		if (*It == Fighter || It->IsDead() || It->IsExplorer() || !VTMatch::IsPlayer(It->GetController())) continue;
-		const double Distance = FVector::Dist(Eyes, It->GetActorLocation());
-		if (Distance >= Nearest) continue;
-		FCollisionQueryParams Query(SCENE_QUERY_STAT(VTBotSee), false, Fighter);
-		Query.AddIgnoredActor(*It);
-		if (GetWorld()->LineTraceTestByChannel(Eyes, It->GetActorLocation() + FVector(0.0, 0.0, 30.0), ECC_Visibility, Query)) continue;
-		Best = *It;
-		Nearest = Distance;
-	}
-	return Best;
-}
-
-void AVTBotController::Patrol(AVTVendingCharacter* Fighter)
-{
-	const UVTBotNav* Nav = GetWorld()->GetSubsystem<UVTBotNav>();
-	const EMove Result = TickMove(Fighter);
-	if (Result == EMove::Moving || !Nav || !Nav->IsReady() || Nav->GetUsableNodes().IsEmpty()
-		|| !Fighter->GetCharacterMovement()->IsMovingOnGround()) return;
-	// 다음 갈 곳: 몇 군데 뽑아서 너무 가깝지 않은 곳
-	int32 Goal = INDEX_NONE;
-	for (int32 Try = 0; Try < 6; ++Try)
-	{
-		Goal = Nav->GetUsableNodes()[FMath::RandHelper(Nav->GetUsableNodes().Num())];
-		if (FVector::Dist2D(Nav->GetNodeFeet(Goal), Fighter->GetActorLocation()) > 900.0) break;
-	}
-	MoveToNode(Goal);
-}
-
-void AVTBotController::TickFight(AVTVendingCharacter* Fighter)
-{
-	if (Fighter->IsDead())
-	{
-		StopMoving();
-		ThrowTarget.Reset();
-		return;
-	}
-
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (AVTVendingCharacter* Target = ThrowTarget.Get())
-	{
-		// 던지는 동안 계속 겨눈다. 날아가는 시간만큼 앞을 본다
-		const double Distance = FVector::Dist(Fighter->GetActorLocation(), Target->GetActorLocation());
-		SetAimPoint(Target->GetActorLocation() + Target->GetVelocity() * (Distance / ThrowFlySpeed)
-			+ ThrowMiss * (Distance / 1000.0));
-		if (Fighter->ThrowReleaseAt > 0.0) return;
-		ThrowTarget.Reset();
-		LastProgressAt = StepStarted = Now;
-	}
-
-	const bool bWalking = !Path.IsValidIndex(StepIndex) || Path[StepIndex].Move == EVTBotMove::Walk;
-	if (bWalking && Now >= NextLookAt && Fighter->GetCharacterMovement()->IsMovingOnGround()
-		&& Fighter->CanUseSkill() && Fighter->GetSkillCooldownLeft(BotSkillThrow) <= 0.f)
-	{
-		NextLookAt = Now + 0.25;
-		if (AVTVendingCharacter* Target = FindVisibleOpponent(Fighter, ThrowRange))
-		{
-			ThrowTarget = Target;
-			ThrowMiss = FMath::VRand() * FMath::FRandRange(0.f, ThrowError);
-			SetAimPoint(Target->GetActorLocation());
-			Fighter->ThrowPressed();
-			if (UVTBotNav* Nav = GetWorld()->GetSubsystem<UVTBotNav>()) ++Nav->Throws;
-			return;
-		}
-	}
-	Patrol(Fighter);
 }
 
 // ---------------------------------------------------------------- 쌓기
