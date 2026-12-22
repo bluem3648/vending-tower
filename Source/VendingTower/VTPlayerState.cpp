@@ -8,6 +8,7 @@ void AVTPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AVTPlayerState, TowerHeight);
 	DOREPLIFETIME(AVTPlayerState, Tower);
 	DOREPLIFETIME(AVTPlayerState, TowerAnchor);
+	DOREPLIFETIME(AVTPlayerState, bStackedNothing);
 	DOREPLIFETIME(AVTPlayerState, bIsReady);
 	DOREPLIFETIME(AVTPlayerState, bIsHost);
 }
@@ -48,6 +49,7 @@ void AVTPlayerState::SetHost(bool bInHost)
 void AVTPlayerState::ResetTower()
 {
 	Tower = nullptr;
+	bStackedNothing = false;
 	TowerAnchor = FVector::ZeroVector;
 	SetTowerHeight(0.f);
 }

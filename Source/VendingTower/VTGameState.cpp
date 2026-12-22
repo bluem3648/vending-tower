@@ -18,6 +18,8 @@ void AVTGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AVTGameState, RoomName);
 	DOREPLIFETIME(AVTGameState, bQuickMatch);
 	DOREPLIFETIME(AVTGameState, MaxMatchPlayers);
+	DOREPLIFETIME(AVTGameState, BotCount);
+	DOREPLIFETIME(AVTGameState, BotLevel);
 	DOREPLIFETIME(AVTGameState, ExploreTime);
 	DOREPLIFETIME(AVTGameState, StackTime);
 	DOREPLIFETIME(AVTGameState, FightTime);

@@ -96,7 +96,12 @@ FString UVTSessionSubsystem::SanitizeRoomName(const FString& RawName, const FStr
 
 FString UVTSessionSubsystem::BuildListenOptions(const FVTRoomCreateOptions& Options) const
 {
-	FString Params = FString::Printf(TEXT("listen?Players=%d"), Options.GetEffectiveMaxPlayers());
+	const int32 Bots = Options.GetEffectiveBotCount();
+	FString Params = FString::Printf(TEXT("listen?Players=%d"), Options.GetEffectiveMaxPlayers() + Bots);
+	if (Bots > 0)
+	{
+		Params += FString::Printf(TEXT("?Bots=%d?BotLevel=%d"), Bots, static_cast<int32>(Options.BotLevel));
+	}
 	if (Options.bQuickMatch)
 	{
 		Params += TEXT("?Explore=10?Stack=8?Fight=60?Result=6");

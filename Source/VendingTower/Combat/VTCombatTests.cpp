@@ -170,6 +170,7 @@ bool FVTPracticeStackTest::RunTest(const FString& Parameters)
     }
     Mode->SkipPhase();
     Mode->SkipPhase();
+    for (TActorIterator<AVTTower> It(World); It; ++It) It->AddItem(EVTItemKind::Snack, 0.f, 200.f);
     Mode->SkipPhase();
     for (TActorIterator<AVTTower> It(World); It; ++It)
     {

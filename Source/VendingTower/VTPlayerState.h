@@ -31,6 +31,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
 	FVector TowerAnchor = FVector::ZeroVector;
 
+	/** 쌓기 단계에서 하나도 못 쌓아서 싸움 시작과 함께 탈락했는지 (결과 화면 표시용) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "VT")
+	bool bStackedNothing = false;
+
 	/** 대기실 준비 완료 여부 */
 	UPROPERTY(ReplicatedUsing = OnRep_RoomState, BlueprintReadOnly, Category = "VT|Room")
 	bool bIsReady = false;

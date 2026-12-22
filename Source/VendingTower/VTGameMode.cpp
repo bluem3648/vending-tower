@@ -81,6 +81,10 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	{
 		BotCount = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Bots")));
 	}
+	if (UGameplayStatics::HasOption(Options, TEXT("BotLevel")))
+	{
+		BotLevel = static_cast<EVTBotLevel>(FMath::Clamp(FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("BotLevel"))), 0, 2));
+	}
 	bWatchBot = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("WatchBot"))) != 0;
 	BotCount = FMath::Clamp(BotCount, 0, PlayersToStart - 1);   // 사람 자리는 하나 이상
 	if (UGameplayStatics::HasOption(Options, TEXT("AutoStart")))
@@ -95,6 +99,8 @@ void AVTGameMode::InitGameState()
 
 	if (AVTGameState* GS = GetVTGameState())
 	{
+		GS->BotCount = BotCount;
+		GS->BotLevel = BotLevel;
 		GS->SetRoomInfo(RoomName, bQuickMatch, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
 	}
 }
@@ -172,8 +178,10 @@ void AVTGameMode::SpawnBots()
 			PS->SetPlayerId(GameSession->GetNextPlayerID());   // 팀 색과 순서가 이 번호로 정해진다
 		}
 		PS->SetPlayerName(BotCount > 1 ? FString::Printf(TEXT("AI %d"), Index + 1) : FString(TEXT("AI")));
+		PS->SetIsABot(true);
 		PS->SetHost(false);
 		PS->SetReady(true);
+		Bot->SetLevel(BotLevel);
 		Bot->HandlePhaseChanged(GetCurrentPhase());
 		UE_LOG(LogVendingTower, Log, TEXT("[Match] AI 입장: %s"), *PS->GetPlayerName());
 	}
@@ -509,6 +517,10 @@ void AVTGameMode::StartFight()
 	{
 		SpawnPracticeTargets();
 	}
+	if (Players.Num() > 1)
+	{
+		EliminateEmptyTowers();
+	}
 }
 
 void AVTGameMode::SpawnPracticeTargets()
@@ -594,10 +606,38 @@ void AVTGameMode::HandleTowerCollapsed(AVTTower* CollapsedTower)
 	EliminatedPlayers.Add(const_cast<APlayerState*>(CollapsedPS));
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 탑 붕괴: %s 탈락"), *CollapsedPS->GetPlayerName());
 
+	CheckLastStanding();
+}
+
+void AVTGameMode::EliminateEmptyTowers()
+{
+	bool bAny = false;
+	for (const AController* PC : GetMatchPlayers())
+	{
+		AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
+		const AVTTower* Stack = PS ? Cast<AVTTower>(PS->Tower) : nullptr;
+		if (!Stack || Stack->GetItemCount() > 0)
+		{
+			continue;
+		}
+		PS->bStackedNothing = true;
+		PS->ForceNetUpdate();
+		EliminatedPlayers.Add(PS);
+		bAny = true;
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] 쌓은 물건 없음: %s 탈락"), *PS->GetPlayerName());
+	}
+	if (bAny)
+	{
+		CheckLastStanding();
+	}
+}
+
+void AVTGameMode::CheckLastStanding()
+{
 	// 탈락하지 않은 사람이 한 명만 남을 때까지 싸움은 계속된다 (1대1이면 바로, 1대1대1이면 두 번째 붕괴에서 끝)
 	APlayerState* LastStanding = nullptr;
 	int32 Survivors = 0;
-	for (APlayerState* PSBase : GS->PlayerArray)
+	for (APlayerState* PSBase : GetVTGameState()->PlayerArray)
 	{
 		const AVTPlayerState* PS = Cast<AVTPlayerState>(PSBase);
 		if (!PS || PS->IsOnlyASpectator() || IsEliminated(PS))
@@ -608,11 +648,11 @@ void AVTGameMode::HandleTowerCollapsed(AVTTower* CollapsedTower)
 		LastStanding = PSBase;
 	}
 
-	if (Survivors == 1)
+	if (Survivors <= 1)
 	{
-		EnterResult(LastStanding, true);
+		EnterResult(LastStanding, true);   // 아무도 못 쌓았으면 0명: 무승부
 	}
-	else if (Survivors > 1)
+	else
 	{
 		UE_LOG(LogVendingTower, Log, TEXT("[Match] 남은 플레이어 %d명, 싸움 계속"), Survivors);
 	}

@@ -93,6 +93,40 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	TrioSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
 	AddRow(Form, ModeRow, 8.f);
 
+	// 혼자: 상대와 AI 난이도
+	UVerticalBox* SoloBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SoloOptions"));
+	UVerticalBox* LevelBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LevelOptions"));
+	auto AddChoices = [this, &Tmp](UVerticalBox* Box, const TCHAR* Name, const FText& Title,
+		std::initializer_list<TPair<const TCHAR*, FText>> Choices, TArray<TObjectPtr<UButton>>& OutButtons)
+	{
+		UTextBlock* Label = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("%sLabel"), Name), Title, 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
+		Label->SetJustification(ETextJustify::Left);
+		AddRow(Box, Label, 14.f, HAlign_Left);
+		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("%sRow"), Name));
+		for (const TPair<const TCHAR*, FText>& Choice : Choices)
+		{
+			UHorizontalBoxSlot* ChoiceSlot = Row->AddChildToHorizontalBox(
+				MakePillButton(WidgetTree, Choice.Key, Choice.Value, Paper, Navy, 17, 46.f, 0.f, Tmp, TEXT("Bold"), 14.f, 18.f, 4.f));
+			ChoiceSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			ChoiceSlot->SetPadding(FMargin(OutButtons.Num() ? 10.f : 0.f, 0.f, 0.f, 0.f));
+			OutButtons.Add(Tmp);
+		}
+		AddRow(Box, Row, 8.f);
+	};
+	using FChoice = TPair<const TCHAR*, FText>;
+	AddChoices(SoloBox, TEXT("Bot"), LOCTEXT("Opponent", "상대"), {
+		FChoice(TEXT("PracticeButton"), LOCTEXT("Practice", "없음 (연습)")),
+		FChoice(TEXT("OneBotButton"), LOCTEXT("OneBot", "AI 1명")),
+		FChoice(TEXT("TwoBotsButton"), LOCTEXT("TwoBots", "AI 2명")) }, BotButtons);
+	AddChoices(LevelBox, TEXT("Level"), LOCTEXT("Level", "AI 난이도"), {
+		FChoice(TEXT("EasyButton"), LOCTEXT("Easy", "쉬움")),
+		FChoice(TEXT("MediumButton"), LOCTEXT("Medium", "보통")),
+		FChoice(TEXT("HardButton"), LOCTEXT("Hard", "어려움")) }, LevelButtons);
+	AddRow(SoloBox, LevelBox, 0.f);
+	AddRow(Form, SoloBox, 0.f);
+	SoloOptions = SoloBox;
+	LevelOptions = LevelBox;
+
 	// 경기 시간
 	UTextBlock* SpeedLabel = MakeCartoonText(WidgetTree, TEXT("SpeedLabel"), LOCTEXT("Speed", "경기 속도"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 	SpeedLabel->SetJustification(ETextJustify::Left);
@@ -174,6 +208,20 @@ void UVTCreateRoomWidget::NativeConstruct()
 	if (TrioButton)        { TrioButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleTrioClicked); TrioButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (NormalSpeedButton) { NormalSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleNormalSpeedClicked); NormalSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (QuickSpeedButton)  { QuickSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuickSpeedClicked); QuickSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
+	if (BotButtons.Num() == 3 && LevelButtons.Num() == 3)
+	{
+		BotButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandlePracticeClicked);
+		BotButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleOneBotClicked);
+		BotButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleTwoBotsClicked);
+		LevelButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleEasyClicked);
+		LevelButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleMediumClicked);
+		LevelButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleHardClicked);
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			BotButtons[Index]->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
+			LevelButtons[Index]->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
+		}
+	}
 	if (RoomNameInput)
 	{
 		RoomNameInput->OnTextChanged.AddUniqueDynamic(this, &ThisClass::HandleRoomNameChanged);
@@ -227,6 +275,21 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 	ApplyButtonColors(DuoButton, SelectedMaxPlayers == 2 ? Coral : Paper, SelectedMaxPlayers == 2 ? FLinearColor::White : Navy, 18.f, 3.5f);
 	ApplyButtonColors(TrioButton, SelectedMaxPlayers == 3 ? Mint : Paper, Navy, 18.f, 3.5f);
 
+	const bool bSolo = SelectedMaxPlayers == 1;
+	if (SoloOptions)  SoloOptions->SetVisibility(bSolo ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	if (LevelOptions) LevelOptions->SetVisibility(SelectedBots > 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	for (int32 Index = 0; Index < BotButtons.Num(); ++Index)
+	{
+		const bool bOn = Index == SelectedBots;
+		ApplyButtonColors(BotButtons[Index], bOn ? Sky : Paper, bOn ? FLinearColor::White : Navy, 18.f, 3.5f);
+	}
+	const FLinearColor LevelColors[] = { Mint, Honey, Coral };
+	for (int32 Index = 0; Index < LevelButtons.Num(); ++Index)
+	{
+		const bool bOn = Index == static_cast<int32>(SelectedLevel);
+		ApplyButtonColors(LevelButtons[Index], bOn ? LevelColors[Index] : Paper, bOn && Index == 2 ? FLinearColor::White : Navy, 18.f, 3.5f);
+	}
+
 	ApplyButtonColors(NormalSpeedButton, !bQuickMatch ? Honey : Paper, Navy, 18.f, 3.5f);
 	ApplyButtonColors(QuickSpeedButton, bQuickMatch ? Mint : Paper, Navy, 18.f, 3.5f);
 
@@ -242,7 +305,7 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 	if (SummaryPlayersText)
 	{
 		const FText SummaryText = SelectedMaxPlayers == 1
-			? LOCTEXT("SumSolo", "1명 연습")
+			? (SelectedBots == 0 ? LOCTEXT("SumSolo", "1명 연습") : FText::Format(LOCTEXT("SumBots", "나 vs AI {0}명"), FText::AsNumber(SelectedBots)))
 			: (SelectedMaxPlayers == 3 ? LOCTEXT("SumTrio", "최대 3명 (1:1:1)") : LOCTEXT("SumDuo", "최대 2명"));
 		SummaryPlayersText->SetText(SummaryText);
 	}
@@ -284,6 +347,8 @@ void UVTCreateRoomWidget::SetBusy(bool bInBusy)
 	if (SoloButton)        SoloButton->SetIsEnabled(!bBusy);
 	if (DuoButton)         DuoButton->SetIsEnabled(!bBusy);
 	if (TrioButton)        TrioButton->SetIsEnabled(!bBusy);
+	for (UButton* Button : BotButtons)   Button->SetIsEnabled(!bBusy);
+	for (UButton* Button : LevelButtons) Button->SetIsEnabled(!bBusy);
 	if (NormalSpeedButton) NormalSpeedButton->SetIsEnabled(!bBusy);
 	if (QuickSpeedButton)  QuickSpeedButton->SetIsEnabled(!bBusy);
 	if (RoomNameInput)     RoomNameInput->SetIsEnabled(!bBusy);
@@ -350,6 +415,27 @@ void UVTCreateRoomWidget::HandleSoloClicked()
 	RefreshOptionVisuals();
 }
 
+void UVTCreateRoomWidget::SelectBots(int32 Count)
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	SelectedBots = Count;
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::SelectLevel(EVTBotLevel Level)
+{
+	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
+	SelectedLevel = Level;
+	RefreshOptionVisuals();
+}
+
+void UVTCreateRoomWidget::HandlePracticeClicked() { SelectBots(0); }
+void UVTCreateRoomWidget::HandleOneBotClicked()   { SelectBots(1); }
+void UVTCreateRoomWidget::HandleTwoBotsClicked()  { SelectBots(2); }
+void UVTCreateRoomWidget::HandleEasyClicked()     { SelectLevel(EVTBotLevel::Easy); }
+void UVTCreateRoomWidget::HandleMediumClicked()   { SelectLevel(EVTBotLevel::Normal); }
+void UVTCreateRoomWidget::HandleHardClicked()     { SelectLevel(EVTBotLevel::Hard); }
+
 void UVTCreateRoomWidget::HandleNormalSpeedClicked()
 {
 	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
@@ -408,6 +494,8 @@ void UVTCreateRoomWidget::HandleCreateClicked()
 	Options.RoomName = RoomNameInput ? RoomNameInput->GetText().ToString() : FString();
 	Options.MaxPlayers = SelectedMaxPlayers;
 	Options.bSoloPractice = (SelectedMaxPlayers == 1);
+	Options.BotCount = SelectedMaxPlayers == 1 ? SelectedBots : 0;
+	Options.BotLevel = SelectedLevel;
 	Options.bQuickMatch = bQuickMatch;
 
 	SetBusy(true);

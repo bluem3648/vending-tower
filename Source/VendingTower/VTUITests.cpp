@@ -150,6 +150,10 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("RoomNameInput uses NanumSquare"), RoomInput->WidgetStyle.TextStyle.Font.FontObject.Get(), static_cast<const UObject*>(Nanum));
 	}
+	for (const TCHAR* Name : { TEXT("PracticeButton"), TEXT("OneBotButton"), TEXT("TwoBotsButton"), TEXT("EasyButton"), TEXT("MediumButton"), TEXT("HardButton") })
+	{
+		TestNotNull(Name, CreateRoom->WidgetTree->FindWidget(Name));
+	}
 	TestNotNull(TEXT("CreateRoom ConfirmButton"), CreateRoom->WidgetTree->FindWidget(TEXT("CreateConfirmButton")));
 	TestNotNull(TEXT("FindRoom ScrollBox"), FindRoom->WidgetTree->FindWidget(TEXT("RoomListScroll")));
 	TestNotNull(TEXT("FindRoom JoinButton"), FindRoom->WidgetTree->FindWidget(TEXT("FindJoinButton")));
@@ -334,14 +338,15 @@ bool FVTTowerCollapseEndsMatchTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// P1 leaves its tower empty; P2 stacks 2 snacks. Breaking P2's top item must keep Fight running,
+	// P1 stacks one snack, P2 two. Breaking P2's top item must keep Fight running,
 	// and breaking P2's final item must immediately award victory to P1.
+	P1Tower->AddItem(EVTItemKind::Snack, 0.f, 200.f);
 	P2Tower->AddItem(EVTItemKind::Snack, 0.f, 200.f);
 	P2Tower->AddItem(EVTItemKind::Snack, 0.f, 220.f);
 	TestEqual(TEXT("P2 has 2 items"), P2Tower->GetItemCount(), 2);
 
 	GM->SkipPhase();
-	TestEqual(TEXT("Entered Fight even when P1 has empty tower"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+	TestEqual(TEXT("Entered Fight"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
 	TestNull(TEXT("No winner at Fight start"), GS->WinnerPlayerState.Get());
 
 	P2Tower->ApplyDamageToTop(100.f, P1);
@@ -360,6 +365,23 @@ bool FVTTowerCollapseEndsMatchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Returned to WaitingForPlayers"), GM->GetCurrentPhase(), EVTMatchPhase::WaitingForPlayers);
 	TestNull(TEXT("Winner cleared"), GS->WinnerPlayerState.Get());
 	TestFalse(TEXT("Collapse flag cleared"), GS->bWonByCollapse);
+
+	// a player with nothing stacked has no tower to break: out as soon as the fight starts
+	GM->SkipPhase();
+	GM->SkipPhase();
+	Cast<AVTTower>(P2PS->Tower)->AddItem(EVTItemKind::Snack, 0.f, 200.f);
+	GM->SkipPhase();
+	TestEqual(TEXT("An empty tower ends a duel at once"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
+	TestEqual(TEXT("The one who stacked wins"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(P2PS));
+	TestTrue(TEXT("P1 is marked as having stacked nothing"), P1PS->bStackedNothing);
+	GM->SkipPhase();
+	TestFalse(TEXT("The mark is cleared in the room"), P1PS->bStackedNothing);
+
+	GM->SkipPhase();
+	GM->SkipPhase();
+	GM->SkipPhase();
+	TestEqual(TEXT("Two empty towers end it too"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
+	TestNull(TEXT("as a draw"), GS->WinnerPlayerState.Get());
 	return true;
 }
 
@@ -551,6 +573,10 @@ bool FVTThreePlayerMatchAndLogoutTest::RunTest(const FString& Parameters)
 	// 대기실 → 탐색 → 쌓기 → 싸움 진입
 	GM->SkipPhase();
 	GM->SkipPhase();
+	for (AVTPlayerState* PS : { PS0, PS1, PS2 })
+	{
+		if (AVTTower* Tower = Cast<AVTTower>(PS->Tower)) Tower->AddItem(EVTItemKind::Snack, 0.f, 200.f);
+	}
 	GM->SkipPhase();
 	TestEqual(TEXT("In Fight phase"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
 

@@ -265,6 +265,10 @@ void UVTResultWidget::ShowResult()
 			{
 				RankLabel = FText::Format(LOCTEXT("RankCollapseWinFmt", "{0}위 · 붕괴 승!"), FText::AsNumber(CurrentRank));
 			}
+			else if (PS->bStackedNothing)
+			{
+				RankLabel = FText::Format(LOCTEXT("RankNothingFmt", "{0}위 · 못 쌓음"), FText::AsNumber(CurrentRank));
+			}
 			else if (!bIsWinner && GS->bWonByCollapse && FMath::IsNearlyZero(PS->TowerHeight))
 			{
 				RankLabel = FText::Format(LOCTEXT("RankCollapsedFmt", "{0}위 · 탑 붕괴"), FText::AsNumber(CurrentRank));

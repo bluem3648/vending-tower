@@ -48,6 +48,14 @@ protected:
 	UFUNCTION() void HandleTrioClicked();
 	UFUNCTION() void HandleDuoClicked();
 	UFUNCTION() void HandleSoloClicked();
+	UFUNCTION() void HandlePracticeClicked();
+	UFUNCTION() void HandleOneBotClicked();
+	UFUNCTION() void HandleTwoBotsClicked();
+	UFUNCTION() void HandleEasyClicked();
+	UFUNCTION() void HandleMediumClicked();
+	UFUNCTION() void HandleHardClicked();
+	void SelectBots(int32 Count);
+	void SelectLevel(EVTBotLevel Level);
 	UFUNCTION() void HandleNormalSpeedClicked();
 	UFUNCTION() void HandleQuickSpeedClicked();
 	UFUNCTION() void HandleRoomNameChanged(const FText& NewText);
@@ -61,6 +69,11 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UButton> TrioButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> DuoButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> SoloButton;
+	/** 혼자를 골랐을 때만 보이는 칸: 상대(연습·AI 1명·AI 2명)와 AI 난이도 */
+	UPROPERTY(Transient) TObjectPtr<UWidget> SoloOptions;
+	UPROPERTY(Transient) TObjectPtr<UWidget> LevelOptions;
+	UPROPERTY(Transient) TArray<TObjectPtr<UButton>> BotButtons;
+	UPROPERTY(Transient) TArray<TObjectPtr<UButton>> LevelButtons;
 	UPROPERTY(Transient) TObjectPtr<UButton> NormalSpeedButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> QuickSpeedButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NetworkBadgeText;
@@ -74,6 +87,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UButton> CloseButton;
 
 	int32 SelectedMaxPlayers = 2;
+	int32 SelectedBots = 1;
+	EVTBotLevel SelectedLevel = EVTBotLevel::Normal;
 	bool bQuickMatch = false;
 	bool bBusy = false;
 	static constexpr int32 MaxRoomNameLength = 24;

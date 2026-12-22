@@ -12,6 +12,7 @@
 #include "../VTGameState.h"
 #include "../VTPlayerController.h"
 #include "../VTPlayerState.h"
+#include "../VTSessionSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -102,6 +103,34 @@ bool FVTBotIsAPlayerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("AI stays ready for the next match"), BotState->bIsReady);
 	TestFalse(TEXT("The human is not"), HumanState->bIsReady);
 	TestTrue(TEXT("A rematch can start"), GM->CanStartMatch());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTBotLevelTest, "VendingTower.Bot.Levels",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTBotLevelTest::RunTest(const FString& Parameters)
+{
+	AVTBotController* Bots[3];
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		Bots[Index] = NewObject<AVTBotController>();
+		Bots[Index]->SetLevel(static_cast<EVTBotLevel>(Index));
+	}
+	for (int32 Index = 1; Index < 3; ++Index)
+	{
+		TestTrue(TEXT("Stacks straighter"), Bots[Index]->DropError < Bots[Index - 1]->DropError);
+		TestTrue(TEXT("Throws straighter"), Bots[Index]->ThrowError < Bots[Index - 1]->ThrowError);
+		TestTrue(TEXT("Punches faster"), Bots[Index]->PunchPause < Bots[Index - 1]->PunchPause);
+		TestTrue(TEXT("Guards more"), Bots[Index]->GuardChance > Bots[Index - 1]->GuardChance);
+		TestTrue(TEXT("Sees farther"), Bots[Index]->TowerSight > Bots[Index - 1]->TowerSight);
+	}
+
+	FVTRoomCreateOptions Room;
+	Room.BotCount = 2;
+	TestEqual(TEXT("A duel room has no AI seats"), Room.GetEffectiveBotCount(), 0);
+	Room.MaxPlayers = 1;
+	TestEqual(TEXT("A solo room does"), Room.GetEffectiveBotCount(), 2);
 	return true;
 }
 

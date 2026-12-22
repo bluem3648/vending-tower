@@ -18,6 +18,15 @@ enum class EVTMatchPhase : uint8
 	Result            UMETA(DisplayName = "Result"),
 };
 
+/** AI 난이도. 블루프린트에서는 E_VT_BotLevel 로 보인다. */
+UENUM(BlueprintType, meta = (DisplayName = "E_VT_BotLevel"))
+enum class EVTBotLevel : uint8
+{
+	Easy   UMETA(DisplayName = "Easy"),
+	Normal UMETA(DisplayName = "Normal"),
+	Hard   UMETA(DisplayName = "Hard"),
+};
+
 /** 착지 판정. 블루프린트에서는 E_VT_LandingGrade 로 보인다. */
 UENUM(BlueprintType, meta = (DisplayName = "E_VT_LandingGrade"))
 enum class EVTLandingGrade : uint8

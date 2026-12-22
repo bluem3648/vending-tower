@@ -48,6 +48,13 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	int32 MaxMatchPlayers = 2;
 
+	/** MaxMatchPlayers 중 AI 자리 수와 난이도 */
+	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
+	int32 BotCount = 0;
+
+	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
+	EVTBotLevel BotLevel = EVTBotLevel::Normal;
+
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	float ExploreTime = 20.f;
 

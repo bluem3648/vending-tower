@@ -26,6 +26,23 @@ AVTBotController::AVTBotController()
 	bSetControlRotationFromPawnOrientation = false;   // 돌진 방향을 직접 정한다
 }
 
+void AVTBotController::SetLevel(EVTBotLevel Level)
+{
+	const AVTBotController* Normal = GetClass()->GetDefaultObject<AVTBotController>();   // 보통 = 기본값
+	const auto Pick = [Level](float Easy, float Mid, float Hard)
+	{
+		return Level == EVTBotLevel::Easy ? Easy : (Level == EVTBotLevel::Hard ? Hard : Mid);
+	};
+	DropError = Pick(35.f, Normal->DropError, 10.f);
+	DropThinkTime = Pick(0.9f, Normal->DropThinkTime, 0.15f);
+	ThrowError = Pick(150.f, Normal->ThrowError, 25.f);
+	PunchPause = Pick(1.f, Normal->PunchPause, 0.05f);
+	SkillPause = Pick(4.f, Normal->SkillPause, 0.6f);
+	GuardChance = Pick(0.1f, Normal->GuardChance, 0.6f);
+	LookInterval = Pick(0.6f, Normal->LookInterval, 0.18f);
+	TowerSight = Pick(1500.f, Normal->TowerSight, 3500.f);
+}
+
 void AVTBotController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 {
 	GameplayPhase = NewPhase;
@@ -433,6 +450,7 @@ void AVTBotController::TickStack(AVTCranePawn* Crane)
 		DropAfter = Now + DropThinkTime;
 		// 두 번 더해서 대부분 가운데 근처, 가끔 크게 빗나가게
 		DropMiss = 0.5f * DropError * (FMath::FRandRange(-1.f, 1.f) + FMath::FRandRange(-1.f, 1.f));
+		if (!GetOwnTower()) DropMiss = 0.f;   // 첫 물건은 가운데로: 하나도 못 쌓으면 바로 탈락이라
 		LastSide = 0.f;
 		return;
 	}

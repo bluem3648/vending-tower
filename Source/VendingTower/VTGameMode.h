@@ -48,6 +48,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot")
 	int32 BotCount = 0;
 
+	/** AI 난이도 (?BotLevel=0 쉬움, 1 보통, 2 어려움) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot")
+	EVTBotLevel BotLevel = EVTBotLevel::Normal;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot")
 	TSubclassOf<AVTBotController> BotControllerClass;
 
@@ -138,6 +142,11 @@ protected:
 	/** 싸움 중 탑이 완전히 무너진 플레이어는 탈락. 마지막 한 명만 남으면 그 사람이 이기고 결과로 (1대1이면 바로, 1대1대1이면 두 명이 탈락해야) */
 	UFUNCTION()
 	void HandleTowerCollapsed(AVTTower* CollapsedTower);
+
+	/** 하나도 못 쌓은 플레이어는 부서질 탑이 없으므로 싸움이 시작될 때 바로 탈락 */
+	void EliminateEmptyTowers();
+	/** 탈락하지 않은 사람이 한 명 이하면 결과로 */
+	void CheckLastStanding();
 
 	/** 이번 판에서 탑이 무너져 탈락한 플레이어 */
 	TArray<TWeakObjectPtr<APlayerState>> EliminatedPlayers;

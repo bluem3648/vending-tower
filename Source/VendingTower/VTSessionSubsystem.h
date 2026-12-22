@@ -5,6 +5,7 @@
 #include "Engine/EngineBaseTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Interfaces/OnlineSessionInterface.h"
+#include "VTTypes.h"
 #include "VTSessionSubsystem.generated.h"
 
 class FOnlineSessionSearch;
@@ -32,7 +33,19 @@ struct FVTRoomCreateOptions
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
 	bool bQuickMatch = false;
 
-	/** 실제 적용할 최대 인원 (1~3) */
+	/** 혼자(MaxPlayers=1)일 때 함께 싸울 AI 수 (0: 연습, 1~2: AI 대전) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT", meta = (ClampMin = "0", ClampMax = "2"))
+	int32 BotCount = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
+	EVTBotLevel BotLevel = EVTBotLevel::Normal;
+
+	int32 GetEffectiveBotCount() const
+	{
+		return GetEffectiveMaxPlayers() == 1 ? FMath::Clamp(BotCount, 0, 2) : 0;
+	}
+
+	/** 실제 적용할 사람 최대 인원 (1~3). AI 는 세지 않는다 */
 	int32 GetEffectiveMaxPlayers() const
 	{
 		return bSoloPractice ? 1 : FMath::Clamp(MaxPlayers, 1, 3);

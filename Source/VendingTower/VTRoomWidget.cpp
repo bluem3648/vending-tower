@@ -269,7 +269,8 @@ void UVTRoomWidget::UpdatePlayerSlot(FSlotWidgets& SlotWidgets, const AVTPlayerS
 	}
 	if (SlotWidgets.SubText)
 	{
-		SlotWidgets.SubText->SetText(bIsHostSlot ? LOCTEXT("HostDesc", "방을 만든 플레이어") : LOCTEXT("GuestDesc", "도전자"));
+		SlotWidgets.SubText->SetText(bIsHostSlot ? LOCTEXT("HostDesc", "방을 만든 플레이어")
+			: (PS->IsABot() ? LOCTEXT("BotDesc", "컴퓨터 상대") : LOCTEXT("GuestDesc", "도전자")));
 	}
 	if (SlotWidgets.StatusBadge && SlotWidgets.StatusText)
 	{
@@ -330,7 +331,10 @@ void UVTRoomWidget::RefreshRoom()
 	}
 	if (ModeBadgeText)
 	{
-		const FText ModeLabel = bSolo
+		const FText Levels[] = { LOCTEXT("Easy", "쉬움"), LOCTEXT("Medium", "보통"), LOCTEXT("Hard", "어려움") };
+		const FText ModeLabel = GS && GS->BotCount > 0
+			? FText::Format(LOCTEXT("BotMode", "AI 대전 · {0}"), Levels[FMath::Clamp(static_cast<int32>(GS->BotLevel), 0, 2)])
+			: bSolo
 			? LOCTEXT("Solo", "혼자 연습")
 			: (bTrio ? LOCTEXT("Trio", "1 : 1 : 1 난투") : LOCTEXT("Duo", "1 : 1 대전"));
 		ModeBadgeText->SetText(ModeLabel);

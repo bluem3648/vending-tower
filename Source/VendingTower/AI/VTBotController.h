@@ -28,13 +28,16 @@ public:
 	/** GameState 가 단계가 바뀔 때 부른다 */
 	void HandlePhaseChanged(EVTMatchPhase NewPhase);
 
+	/** 난이도. HP 와 공격력은 사람과 같고 실수·반응·막기만 달라진다 */
+	void SetLevel(EVTBotLevel Level);
+
 	/** 사람의 조준선 대신: 스킬과 탑 자리가 향하는 곳 */
 	FVector GetAimPoint() const { return AimPoint; }
 	void SetAimPoint(const FVector& NewAim) { AimPoint = NewAim; }
 
 	/** 물건을 떨어뜨릴 때 가운데에서 최대 이만큼 빗나간다(cm). 클수록 못한다 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
-	float DropError = 25.f;
+	float DropError = 20.f;
 
 	/** 물건이 준비된 뒤 떨어뜨리기까지 생각하는 시간(초) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
