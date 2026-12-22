@@ -15,6 +15,7 @@
 #include "../VTSessionSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -131,6 +132,60 @@ bool FVTBotLevelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A duel room has no AI seats"), Room.GetEffectiveBotCount(), 0);
 	Room.MaxPlayers = 1;
 	TestEqual(TEXT("A solo room does"), Room.GetEffectiveBotCount(), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTBotSpotTest, "VendingTower.Bot.SpotVariety",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTBotSpotTest::RunTest(const FString& Parameters)
+{
+	// 아홉 구역마다 바닥 자리 열 개와 지붕 자리 두 개. 한 구역만 유난히 잘 숨는다
+	const FBox2D Area(FVector2D(0, 0), FVector2D(6000, 6000));
+	TArray<AVTBotController::FSpot> Spots;
+	for (int32 Zone = 0; Zone < 9; ++Zone)
+	{
+		for (int32 Index = 0; Index < 12; ++Index)
+		{
+			const FVector Anchor(Zone % 3 * 2000 + 150 + Index * 150, Zone / 3 * 2000 + 1000, Index < 10 ? 0 : 400);
+			Spots.Add({ Anchor, 0, (Zone == 0 ? 0.9f : 0.6f) - 0.05f * (Index % 10) });
+		}
+	}
+	float Score[3] = {};
+	for (int32 Level = 0; Level < 3; ++Level)
+	{
+		AVTBotController* Bot = NewObject<AVTBotController>();
+		Bot->SetLevel(static_cast<EVTBotLevel>(Level));
+		int32 Zones[9] = {};
+		int32 High = 0;
+		for (int32 Try = 0; Try < 900; ++Try)
+		{
+			const AVTBotController::FSpot& Spot = Spots[Bot->ChooseSpot(Spots, Area, {}, {})];
+			++Zones[AVTBotController::ZoneOf(Spot.Anchor, Area)];
+			High += Spot.Anchor.Z > 150.0;
+			Score[Level] += Spot.Score / 900.f;
+		}
+		for (const int32 Used : Zones) TestTrue(TEXT("Every zone gets used and none is a habit"), Used > 40 && Used < 200);
+		TestTrue(TEXT("Roofs about a third of the time"), High > 220 && High < 410);
+	}
+	TestTrue(TEXT("Harder AI hides better"), Score[0] < Score[1] && Score[1] < Score[2]);
+
+	AVTBotController* Bot = NewObject<AVTBotController>();
+	const TArray<FVector> Taken = { FVector(1000, 1000, 0) };
+	UVTBotMemory* Memory = NewObject<UVTBotMemory>(NewObject<UGameInstance>(GEngine));
+	Memory->Remember(TEXT("A"), FVector(5000, 5000, 0));
+	bool bNear = false;
+	for (int32 Try = 0; Try < 300; ++Try)
+	{
+		const FVector Anchor = Spots[Bot->ChooseSpot(Spots, Area, Taken, Memory->GetRecent(TEXT("A")))].Anchor;
+		bNear |= FVector::Dist2D(Anchor, Taken[0]) < 900.0 || FVector::Dist2D(Anchor, FVector(5000, 5000, 0)) < 1200.0;
+	}
+	TestFalse(TEXT("Keeps away from the other AI and the last spot"), bNear);
+	TestEqual(TEXT("Each map has its own memory"), Memory->GetRecent(TEXT("B")).Num(), 0);
+	for (int32 Index = 0; Index < 9; ++Index) Memory->Remember(TEXT("A"), FVector(Index, 0, 0));
+	TestEqual(TEXT("Old spots are forgotten"), Memory->GetRecent(TEXT("A")).Num(), 6);
+	TestTrue(TEXT("Still picks when every spot is near an old one"), Bot->ChooseSpot({ Spots[0] }, Area, { Spots[0].Anchor }, { Spots[0].Anchor }) == 0);
+	TestEqual(TEXT("Nothing to pick"), Bot->ChooseSpot({}, Area, {}, {}), static_cast<int32>(INDEX_NONE));
 	return true;
 }
 

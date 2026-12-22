@@ -551,3 +551,10 @@ void UVTBotNav::LogStats() const
 	UE_LOG(LogVendingTower, Log, TEXT("[Bot] 이동 결과(성공/시도): 걷기 %d/%d 점프 %d/%d 내려가기 %d/%d 갈고리 %d/%d, 돌진 %d번 던지기 %d번"),
 		Tried[0] - Failed[0], Tried[0], Tried[1] - Failed[1], Tried[1], Tried[2] - Failed[2], Tried[2], Tried[3] - Failed[3], Tried[3], Dashes, Throws);
 }
+
+void UVTBotMemory::Remember(const FString& Map, const FVector& Anchor)
+{
+	TArray<FVector>& Spots = Recent.FindOrAdd(Map);
+	Spots.Add(Anchor);
+	if (Spots.Num() > 6) Spots.RemoveAt(0);   // AI 1명이면 여섯 판, 2명이면 세 판
+}

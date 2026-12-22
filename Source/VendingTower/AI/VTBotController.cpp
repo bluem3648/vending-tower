@@ -8,6 +8,7 @@
 #include "../VTPlayerController.h"
 #include "../VendingTower.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -17,6 +18,9 @@ namespace
 	constexpr float ArriveRadius = 40.f;
 	constexpr double StuckSeconds = 0.9;
 	constexpr int32 MaxRepaths = 4;
+	constexpr double HighSpotZ = 150.0;       // 이보다 높으면 지붕이나 구조물 위
+	constexpr double CrowdDistance = 900.0;   // 다른 AI 탑과 띄우는 거리
+	constexpr double PastDistance = 1200.0;   // 지난 판 자리와 띄우는 거리
 }
 
 AVTBotController::AVTBotController()
@@ -41,6 +45,8 @@ void AVTBotController::SetLevel(EVTBotLevel Level)
 	GuardChance = Pick(0.1f, Normal->GuardChance, 0.6f);
 	LookInterval = Pick(0.6f, Normal->LookInterval, 0.18f);
 	TowerSight = Pick(1500.f, Normal->TowerSight, 3500.f);
+	SpotChoice = Pick(1.f, Normal->SpotChoice, 0.12f);
+	SpotSlack = Pick(10.f, Normal->SpotSlack, 0.45f);
 }
 
 void AVTBotController::HandlePhaseChanged(EVTMatchPhase NewPhase)
@@ -341,6 +347,50 @@ float AVTBotController::ScoreHidingSpot(const FVector& Anchor) const
 	return Hidden + High - (SpawnEyes.Num() > 0 ? 0.6f * Exposed / SpawnEyes.Num() : 0.f);
 }
 
+int32 AVTBotController::ZoneOf(const FVector& Point, const FBox2D& Area)
+{
+	const FVector2D Size = Area.GetSize();
+	const auto Third = [](double At, double Length) { return FMath::Clamp(FMath::FloorToInt32(3.0 * At / FMath::Max(1.0, Length)), 0, 2); };
+	return Third(Point.X - Area.Min.X, Size.X) + 3 * Third(Point.Y - Area.Min.Y, Size.Y);
+}
+
+int32 AVTBotController::ChooseSpot(const TArray<FSpot>& From, const FBox2D& Area, const TArray<FVector>& Taken, const TArray<FVector>& Past) const
+{
+	if (From.IsEmpty()) return INDEX_NONE;
+	TArray<int32> Left;
+	float Best = -TNumericLimits<float>::Max();
+	for (int32 Index = 0; Index < From.Num(); ++Index)
+	{
+		Left.Add(Index);
+		Best = FMath::Max(Best, From[Index].Score);
+	}
+	// 조건에 맞는 자리가 하나도 없으면 그 조건은 넘어간다
+	const auto Keep = [&Left](TFunctionRef<bool(int32)> Wanted)
+	{
+		const TArray<int32> Kept = Left.FilterByPredicate([&Wanted](int32 Index) { return Wanted(Index); });
+		if (Kept.Num() > 0) Left = Kept;
+	};
+	const auto AwayFrom = [&From](const TArray<FVector>& Others, double Distance)
+	{
+		return [&From, &Others, Distance](int32 Index)
+		{
+			return !Others.ContainsByPredicate([&](const FVector& Other) { return FVector::Dist2D(Other, From[Index].Anchor) < Distance; });
+		};
+	};
+	Keep([&](int32 Index) { return From[Index].Score >= Best - SpotSlack; });
+	Keep(AwayFrom(Taken, CrowdDistance));
+	Keep(AwayFrom(Past, PastDistance));
+	const bool bHigh = FMath::FRand() < HighSpotChance;
+	Keep([&](int32 Index) { return (From[Index].Anchor.Z >= HighSpotZ) == bHigh; });
+
+	TArray<int32> Zones;
+	for (const int32 Index : Left) Zones.AddUnique(ZoneOf(From[Index].Anchor, Area));
+	const int32 Zone = Zones[FMath::RandHelper(Zones.Num())];
+	Keep([&](int32 Index) { return ZoneOf(From[Index].Anchor, Area) == Zone; });
+	Left.Sort([&From](int32 A, int32 B) { return From[A].Score > From[B].Score; });
+	return Left[FMath::RandHelper(FMath::Clamp(FMath::CeilToInt32(Left.Num() * SpotChoice), 1, Left.Num()))];
+}
+
 void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
 {
 	const UVTBotNav* Nav = GetWorld()->GetSubsystem<UVTBotNav>();
@@ -353,20 +403,29 @@ void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
 	{
 		if (Candidates.IsEmpty() && Spots.IsEmpty())
 		{
-			// 제시간에 갈 수 있는 곳들 중 무작위로
+			// 제시간에 갈 수 있는 곳들 중 무작위로. 구조물이 많은 쪽만 뽑히지 않게 구역마다, 높은 곳은 따로 뽑는다
 			if (!Ghost->GetCharacterMovement()->IsMovingOnGround()) return;
 			TArray<float> Seconds;
 			Nav->GetTravelTimes(FeetOf(Ghost), Seconds);
-			TArray<int32> InTime;
+			SpotArea = FBox2D(ForceInit);
+			for (const int32 Node : Nav->GetUsableNodes()) SpotArea += FVector2D(Nav->GetNodeFeet(Node));
+			TArray<int32> InTime[2][9];
 			for (const int32 Node : Nav->GetUsableNodes())
 			{
-				if (Seconds[Node] < (Left - 3.0) * 0.75) InTime.Add(Node);
+				const FVector& Feet = Nav->GetNodeFeet(Node);
+				if (Seconds[Node] < (Left - 3.0) * 0.75) InTime[Feet.Z >= HighSpotZ][ZoneOf(Feet, SpotArea)].Add(Node);
 			}
-			for (int32 Pick = 0; Pick < 160 && InTime.Num() > 0; ++Pick)
+			for (int32 High = 0; High < 2; ++High)
 			{
-				const int32 At = FMath::RandHelper(InTime.Num());
-				Candidates.Add(InTime[At]);
-				InTime.RemoveAtSwap(At, 1, EAllowShrinking::No);
+				for (TArray<int32>& Zone : InTime[High])
+				{
+					for (int32 Pick = 0; Pick < (High ? 8 : 16) && Zone.Num() > 0; ++Pick)
+					{
+						const int32 At = FMath::RandHelper(Zone.Num());
+						Candidates.Add(Zone[At]);
+						Zone.RemoveAtSwap(At, 1, EAllowShrinking::No);
+					}
+				}
 			}
 			if (Candidates.IsEmpty()) return;
 			SpawnEyes.Reset();
@@ -387,21 +446,14 @@ void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
 		}
 		if (Candidates.Num() > 0) return;
 		Spots.Sort([](const FSpot& A, const FSpot& B) { return A.Score > B.Score; });
-		// 늘 같은 구석이면 재미없으니 좋은 자리 중 아무 데나. 다른 AI 가 고른 자리 옆은 피한다
 		TArray<FVector> Taken;
 		for (TActorIterator<AVTBotController> It(GetWorld()); It; ++It)
 		{
 			if (*It != this && It->bChoseSpots && It->Spots.Num() > 0) Taken.Add(It->Spots[0].Anchor);
 		}
-		Spots.StableSort([&Taken](const FSpot& A, const FSpot& B)
-		{
-			const auto Crowded = [&Taken](const FSpot& Spot)
-			{
-				return Taken.ContainsByPredicate([&Spot](const FVector& Other) { return FVector::Dist2D(Other, Spot.Anchor) < 900.0; });
-			};
-			return !Crowded(A) && Crowded(B);
-		});
-		if (Spots.Num() > 1) Spots.Swap(0, FMath::RandHelper(FMath::Max(1, Spots.Num() / 4)));
+		const UVTBotMemory* Memory = UGameInstance::GetSubsystem<UVTBotMemory>(GetGameInstance());
+		const int32 Chosen = ChooseSpot(Spots, SpotArea, Taken, Memory ? Memory->GetRecent(GetWorld()->GetMapName()) : TArray<FVector>());
+		if (Chosen > 0) Spots.Swap(0, Chosen);
 		bChoseSpots = true;
 		if (Spots.Num() > 0) MoveToNode(Spots[0].Node);
 		return;
@@ -412,8 +464,10 @@ void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
 	if (Result == EMove::Arrived)
 	{
 		bPlaced = Ghost->PickAnchor(Spots[0].Anchor);
-		UE_LOG(LogVendingTower, Log, TEXT("[Bot] %s: 숨김 자리 %s %s (%.1f초 걸림)"), *GetNameSafe(this),
-			*Spots[0].Anchor.ToCompactString(), bPlaced ? TEXT("확정") : TEXT("거절됨"), Now - PhaseStarted);
+		UE_LOG(LogVendingTower, Log, TEXT("[Bot] %s: 숨김 자리 %s %s (%.1f초 걸림, 점수 %.2f)"), *GetNameSafe(this),
+			*Spots[0].Anchor.ToCompactString(), bPlaced ? TEXT("확정") : TEXT("거절됨"), Now - PhaseStarted, Spots[0].Score);
+		UVTBotMemory* Memory = UGameInstance::GetSubsystem<UVTBotMemory>(GetGameInstance());
+		if (bPlaced && Memory) Memory->Remember(GetWorld()->GetMapName(), Spots[0].Anchor);
 	}
 	if (Result == EMove::Failed || (Result == EMove::Arrived && !bPlaced))
 	{

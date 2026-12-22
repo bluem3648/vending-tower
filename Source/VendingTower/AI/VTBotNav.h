@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "VTBotNav.generated.h"
 
@@ -21,6 +22,20 @@ struct FVTBotStep
 	EVTBotMove Move = EVTBotMove::Walk;
 	int32 Node = INDEX_NONE;
 	int32 From = INDEX_NONE;
+};
+
+/** AI 들이 최근 판에 탑을 쌓은 자리. 방을 새로 만들어도 게임을 끌 때까지 남는다 */
+UCLASS()
+class VENDINGTOWER_API UVTBotMemory : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	void Remember(const FString& Map, const FVector& Anchor);
+	TArray<FVector> GetRecent(const FString& Map) const { return Recent.FindRef(Map); }
+
+private:
+	TMap<FString, TArray<FVector>> Recent;
 };
 
 /**

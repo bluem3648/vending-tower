@@ -71,8 +71,21 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
 	float TowerSight = 2500.f;
 
+	/** 탑 자리를 고를 때 그 구역에서 잘 숨는 순서로 앞쪽 얼마까지 볼지. 1이면 눈에 띄는 자리도 고른다 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0", ClampMax = "1"))
+	float SpotChoice = 0.35f;
+
+	/** 가장 잘 숨는 자리보다 점수가 이만큼 넘게 낮은 자리는 고르지 않는다. 클수록 여러 구역을 쓴다 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
+	float SpotSlack = 0.6f;
+
+	/** 지붕이나 구조물 위에 쌓을 확률 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0", ClampMax = "1"))
+	float HighSpotChance = 0.35f;
+
 protected:
 	friend class FVTBotMoveTest;
+	friend class FVTBotSpotTest;
 
 	void TickStack(AVTCranePawn* Crane);
 
@@ -106,7 +119,12 @@ protected:
 	float ScoreHidingSpot(const FVector& Anchor) const;
 	TArray<FVector> SpawnEyes;   // 싸움이 시작되는 가운데 자리들의 눈높이
 	struct FSpot { FVector Anchor; int32 Node; float Score; };
+	/** 맵을 가로세로 셋으로 나눈 아홉 구역 */
+	static int32 ZoneOf(const FVector& Point, const FBox2D& Area);
+	/** 높이와 구역을 먼저 무작위로 정하고 그 안에서 잘 숨는 자리를 고른다. Taken: 이번 판 다른 AI, Past: 지난 판들 */
+	int32 ChooseSpot(const TArray<FSpot>& From, const FBox2D& Area, const TArray<FVector>& Taken, const TArray<FVector>& Past) const;
 	TArray<FSpot> Spots;
+	FBox2D SpotArea = FBox2D(ForceInit);
 	TArray<int32> Candidates;
 	bool bChoseSpots = false;
 	bool bPlaced = false;
