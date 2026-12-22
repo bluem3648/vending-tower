@@ -62,7 +62,14 @@ def custom(m, x, y, code, out, inputs):
     return e
 
 
-def materials():
+def world_instance(name):
+    return ART + "/Surfaces/MI_VT_World_" + name.replace("_", "").replace("Containeropen", "ContainerOpen")
+
+
+def materials(rebuild=True):
+    """rebuild=False only makes what is missing and leaves shared assets alone."""
+    if not rebuild and eal.does_asset_exist(ART + "/M_VT_World"):
+        return instances(unreal.load_asset(ART + "/M_VT_World"), unreal.load_asset(ART + "/M_VT_Glass"), False)
     MP = unreal.MaterialProperty
     m = asset(ART + "/M_VT_World", unreal.Material, unreal.MaterialFactoryNew())
     mel.delete_all_material_expressions(m)
@@ -97,10 +104,16 @@ def materials():
     mel.recompile_material(g)
     eal.save_loaded_asset(g)
 
+    return instances(m, g, True)
+
+
+def instances(m, g, rebuild):
     out = {"Glass": g}
     for name, (t, metres, rgb) in SURFACES.items():
-        mi = asset(ART + "/Surfaces/MI_VT_World_" + name.replace("_", "").replace("Containeropen", "ContainerOpen"),
-                   unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        if not rebuild and eal.does_asset_exist(world_instance(name)):
+            out[name] = unreal.load_asset(world_instance(name))
+            continue
+        mi = asset(world_instance(name), unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         mel.set_material_instance_parent(mi, m)
         for p, k in (("BaseColor", "D"), ("RoughnessMap", "R"), ("Normal", "N")):
             mel.set_material_instance_texture_parameter_value(mi, p, unreal.load_asset(TEX + t + "_" + k))
@@ -111,7 +124,7 @@ def materials():
     return out
 
 
-def furniture():
+def furniture(rebuild=True):
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
 
@@ -131,6 +144,9 @@ def furniture():
         if not f.endswith(".fbx"):
             continue
         key = f[len("SM_VT_Prop_"):-4]
+        if not rebuild and eal.does_asset_exist(ART + "/Props/" + f[:-4]):
+            out[key.lower()] = unreal.load_asset(ART + "/Props/" + f[:-4])
+            continue
         o = unreal.FbxImportUI()
         o.import_materials = o.import_textures = o.automated_import_should_detect_type = False
         o.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH

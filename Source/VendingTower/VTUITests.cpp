@@ -151,7 +151,7 @@ bool FVTWidgetLayoutsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("RoomNameInput uses NanumSquare"), RoomInput->WidgetStyle.TextStyle.Font.FontObject.Get(), static_cast<const UObject*>(Nanum));
 	}
 	for (const TCHAR* Name : { TEXT("PracticeButton"), TEXT("OneBotButton"), TEXT("TwoBotsButton"), TEXT("EasyButton"), TEXT("MediumButton"), TEXT("HardButton"),
-		TEXT("BasicMapButton"), TEXT("WideMapButton") })
+		TEXT("BasicMapButton"), TEXT("WideMapButton"), TEXT("SubwayMapButton") })
 	{
 		TestNotNull(Name, CreateRoom->WidgetTree->FindWidget(Name));
 	}

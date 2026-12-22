@@ -47,6 +47,9 @@ public:
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
     void ApplyDamageToTop(float Amount, AController* InstigatorController, bool bHeavy = false);
 
+    /** 맵의 위험 요소(지나가는 열차)가 맨 위 물건에 주는 피해. 싸움 단계에서만 듣는다 */
+    void ApplyHazardDamage(float Amount, const FVector& Push);
+
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="VT|Items")
     EVTItemKind RollNextItemKind() const;
 
@@ -105,6 +108,7 @@ private:
     /** On bumps or a slope the plate reaches down to the ground under it, so the tower does not float. Every machine. */
     void ExtendBaseToFloor();
     void RecalculateHeight();
+    void DamageTop(float Amount, const FVector& Push, bool bHeavy);
 
     UFUNCTION()
     void OnRep_TowerHeight();

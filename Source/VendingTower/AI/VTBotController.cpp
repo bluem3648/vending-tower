@@ -6,6 +6,7 @@
 #include "../VTGameMode.h"
 #include "../VTGameState.h"
 #include "../VTPlayerController.h"
+#include "../VTSubwayTrain.h"
 #include "../VendingTower.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
@@ -331,13 +332,14 @@ float AVTBotController::ScoreHidingSpot(const FVector& Anchor) const
 	for (int32 Side = 0; Side < 16; ++Side)
 	{
 		const FVector Out = Anchor + FRotator(0.0, Side * 22.5, 0.0).Vector() * 1400.0;
+		const double Floor = Anchor.Z - HeightAboveFloor(Anchor.Z);
 		for (const double EyeZ : { 150.0, 600.0 })
 		{
-			Blocked += GetWorld()->LineTraceTestByChannel(Top, FVector(Out.X, Out.Y, EyeZ), ECC_Visibility, Query);
+			Blocked += GetWorld()->LineTraceTestByChannel(Top, FVector(Out.X, Out.Y, Floor + EyeZ), ECC_Visibility, Query);
 		}
 	}
 	const float Hidden = Blocked / 32.f;
-	const float High = FMath::Clamp(static_cast<float>(Anchor.Z / 400.0), 0.f, 1.f) * 0.1f;   // 지붕은 부수러 가기도 어렵다
+	const float High = FMath::Clamp(static_cast<float>(HeightAboveFloor(Anchor.Z) / 400.0), 0.f, 1.f) * 0.1f;   // 지붕은 부수러 가기도 어렵다
 	// 시작하자마자 보이는 자리는 피한다. 탑이 쌓였을 때의 높이로 본다
 	int32 Exposed = 0;
 	for (const FVector& Eye : SpawnEyes)
@@ -345,6 +347,16 @@ float AVTBotController::ScoreHidingSpot(const FVector& Anchor) const
 		Exposed += !GetWorld()->LineTraceTestByChannel(Anchor + FVector(0.0, 0.0, 170.0), Eye, ECC_Visibility, Query);
 	}
 	return Hidden + High - (SpawnEyes.Num() > 0 ? 0.6f * Exposed / SpawnEyes.Num() : 0.f);
+}
+
+double AVTBotController::HeightAboveFloor(double Z) const
+{
+	double Floor = 0.0;
+	for (const double Level : FloorLevels)
+	{
+		if (Level <= Z + 60.0) Floor = Level;
+	}
+	return FMath::Max(0.0, Z - Floor);
 }
 
 int32 AVTBotController::ZoneOf(const FVector& Point, const FBox2D& Area)
@@ -381,7 +393,7 @@ int32 AVTBotController::ChooseSpot(const TArray<FSpot>& From, const FBox2D& Area
 	Keep(AwayFrom(Taken, CrowdDistance));
 	Keep(AwayFrom(Past, PastDistance));
 	const bool bHigh = FMath::FRand() < HighSpotChance;
-	Keep([&](int32 Index) { return (From[Index].Anchor.Z >= HighSpotZ) == bHigh; });
+	Keep([&](int32 Index) { return (HeightAboveFloor(From[Index].Anchor.Z) >= HighSpotZ) == bHigh; });
 
 	TArray<int32> Zones;
 	for (const int32 Index : Left) Zones.AddUnique(ZoneOf(From[Index].Anchor, Area));
@@ -408,12 +420,26 @@ void AVTBotController::TickExplore(AVTGhostPawn* Ghost)
 			TArray<float> Seconds;
 			Nav->GetTravelTimes(FeetOf(Ghost), Seconds);
 			SpotArea = FBox2D(ForceInit);
-			for (const int32 Node : Nav->GetUsableNodes()) SpotArea += FVector2D(Nav->GetNodeFeet(Node));
+			// 층이 여럿인 맵: 걸어다닐 자리의 5분의 1 이상이 모인 높이를 한 층의 바닥으로 본다
+			TMap<int32, int32> Levels;
+			for (const int32 Node : Nav->GetUsableNodes())
+			{
+				const FVector& Feet = Nav->GetNodeFeet(Node);
+				SpotArea += FVector2D(Feet);
+				++Levels.FindOrAdd(FMath::RoundToInt32(Feet.Z / 50.0));
+			}
+			FloorLevels.Reset();
+			for (const auto& Level : Levels)
+			{
+				if (Level.Value * 5 >= Nav->GetUsableNodes().Num()) FloorLevels.Add(Level.Key * 50.0);
+			}
+			FloorLevels.Sort();
 			TArray<int32> InTime[2][9];
 			for (const int32 Node : Nav->GetUsableNodes())
 			{
 				const FVector& Feet = Nav->GetNodeFeet(Node);
-				if (Seconds[Node] < (Left - 3.0) * 0.75) InTime[Feet.Z >= HighSpotZ][ZoneOf(Feet, SpotArea)].Add(Node);
+				if (AVTSubwayTrain::IsOnTrack(GetWorld(), Feet)) continue;   // 열차가 지나가는 선로에는 쌓지 않는다
+				if (Seconds[Node] < (Left - 3.0) * 0.75) InTime[HeightAboveFloor(Feet.Z) >= HighSpotZ][ZoneOf(Feet, SpotArea)].Add(Node);
 			}
 			for (int32 High = 0; High < 2; ++High)
 			{

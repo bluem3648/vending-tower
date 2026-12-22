@@ -204,7 +204,7 @@ void AVTPlayerController::BeginPlay()
 	{
 		EnsureWidgets();
 		VTUserSettings::ApplyAudio(this);
-		VTAudio::PlayAmbience(this, TEXT("AMB_VT_Arena"), 0.18f);
+		VTAudio::PlayAmbience(this, GetWorld()->GetMapName().EndsWith(TEXT("L_Arena_Subway")) ? TEXT("AMB_VT_Subway") : TEXT("AMB_VT_Arena"), 0.18f);
 
 		const AVTGameState* GS = GetWorld() ? GetWorld()->GetGameState<AVTGameState>() : nullptr;
 		const EVTMatchPhase InitialPhase = GS ? GS->CurrentPhase : EVTMatchPhase::WaitingForPlayers;

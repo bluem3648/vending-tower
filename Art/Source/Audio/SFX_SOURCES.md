@@ -16,3 +16,7 @@
 - 천과 공기 · [Nox_Sound — Jacket Whoosh](https://freesound.org/people/Nox_Sound/sounds/495390/) · [qubodup — Swipe Whoosh](https://freesound.org/people/qubodup/sounds/60007/)
 - 모터 · [colinpoh — Motor - Water Pump, Small Fountain](https://freesound.org/people/colinpoh/sounds/146347/)
 - 광장 환경음 · [simgo — Soft City Park Ambience](https://freesound.org/people/simgo/sounds/380687/)
+
+지하철역 소리(`AMB_VT_Subway`, `SFX_VT_Train_*`)는 `build_subway_audio.py`로 만들었습니다. 지나가는 열차 소리에만 아래 CC0 녹음을 섞었습니다.
+
+- 전동차 모터 · [Tokyo Metropolitan Government Bureau of Transportation 5300 vvvf](https://commons.wikimedia.org/wiki/File:Tokyo_Metropolitan_Government_Bureau_of_Transportation_5300_vvvf.ogg)

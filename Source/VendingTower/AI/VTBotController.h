@@ -117,6 +117,7 @@ protected:
 	// ---- 탐색: 숨길 자리 ----
 	void TickExplore(AVTGhostPawn* Ghost);
 	float ScoreHidingSpot(const FVector& Anchor) const;
+	double HeightAboveFloor(double Z) const;
 	TArray<FVector> SpawnEyes;   // 싸움이 시작되는 가운데 자리들의 눈높이
 	struct FSpot { FVector Anchor; int32 Node; float Score; };
 	/** 맵을 가로세로 셋으로 나눈 아홉 구역 */
@@ -125,6 +126,7 @@ protected:
 	int32 ChooseSpot(const TArray<FSpot>& From, const FBox2D& Area, const TArray<FVector>& Taken, const TArray<FVector>& Past) const;
 	TArray<FSpot> Spots;
 	FBox2D SpotArea = FBox2D(ForceInit);
+	TArray<double> FloorLevels;   // 층마다 바닥 높이, 낮은 층부터
 	TArray<int32> Candidates;
 	bool bChoseSpots = false;
 	bool bPlaced = false;

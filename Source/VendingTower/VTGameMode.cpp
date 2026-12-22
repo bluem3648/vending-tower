@@ -9,6 +9,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/TriggerBox.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameSession.h"
@@ -882,6 +883,12 @@ APawn* AVTGameMode::SwapPawn(AController* PC, TSubclassOf<APawn> Class, const FV
 
 FVector AVTGameMode::FindArenaSpawn(float AngleDeg, FRotator& OutRotation) const
 {
+	// a map with a ceiling (subway station) marks its bounds, so the search starts below the ceiling
+	double Top = 3000.0;
+	for (TActorIterator<ATriggerBox> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("VTIndoorArena"))) Top = 400.0;
+	}
 	// rings around the centre; skip spots on top of props or other fighters
 	for (const float Radius : { 350.f, 550.f, 250.f, 750.f })
 	{
@@ -891,7 +898,7 @@ FVector AVTGameMode::FindArenaSpawn(float AngleDeg, FRotator& OutRotation) const
 			const FVector Spot(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.0);
 			FHitResult Hit;
 			const FCollisionQueryParams Params(SCENE_QUERY_STAT(VTArenaSpawn), false);
-			if (GetWorld()->LineTraceSingleByChannel(Hit, Spot + FVector(0, 0, 3000), Spot - FVector(0, 0, 1000), ECC_WorldStatic, Params)
+			if (GetWorld()->LineTraceSingleByChannel(Hit, Spot + FVector(0, 0, Top), Spot - FVector(0, 0, 1000), ECC_WorldStatic, Params)
 				&& Hit.ImpactPoint.Z < 60.0)
 			{
 				OutRotation = FRotator(0.f, (-Spot).Rotation().Yaw, 0.f);

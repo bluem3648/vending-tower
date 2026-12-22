@@ -43,6 +43,7 @@ const TArray<FVTArenaInfo>& UVTSessionSubsystem::GetArenas()
 	static const TArray<FVTArenaInfo> Arenas = {
 		{ NSLOCTEXT("VTSession", "ArenaBasic", "기본 맵"), TEXT("/Game/VendingTower/Maps/L_Arena") },
 		{ NSLOCTEXT("VTSession", "ArenaWide", "넓은 맵"), TEXT("/Game/VendingTower/Maps/L_Arena_Wide") },
+		{ NSLOCTEXT("VTSession", "ArenaSubway", "지하철역"), TEXT("/Game/VendingTower/Maps/L_Arena_Subway") },
 	};
 	return Arenas;
 }

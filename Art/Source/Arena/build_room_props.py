@@ -1,11 +1,11 @@
-"""Export the furniture that fills the rooms of L_Arena_Wide (Blender 5.3, headless).
+"""Export the furniture that fills the rooms of L_Arena_Wide and L_Arena_Subway (Blender 5.3, headless).
 
   & "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --factory-startup --python Art/Source/Arena/build_room_props.py
 
 Reads Props/meshy/<key>.glb (made with Meshy, not in git) and writes Export/Room/SM_VT_Prop_<Key>.fbx + T_VT_Prop_<Key>_BaseColor.png.
 Real size, pivot at the bottom centre, front toward +Y in Unreal.
 """
-import bpy, os
+import bpy, os, sys
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,9 +14,16 @@ os.makedirs(OUT, exist_ok=True)
 # key: height in cm, depth in cm (None keeps the model's own proportion)
 SIZE = {"snackshelf": (200, None), "boxes": (120, None), "fridge": (200, None), "counter": (160, None), "table": (75, None),
         "drum": (90, None), "lockers": (170, 60), "desk": (100, None), "sofa": (90, None), "cone": (70, None), "paint": (50, None),
-        "plant": (70, None), "rack": (260, 90), "busseat": (120, None), "trash": (90, None)}
+        "plant": (70, None), "rack": (260, 90), "busseat": (120, None), "trash": (90, None),
+        # subway station
+        "infokiosk": (170, None), "ticketmachine": (200, None), "metalbench": (110, None), "arcade": (185, None), "claw": (200, None),
+        "clothes": (165, None), "bookshelf": (230, None), "bakery": (120, 80), "cafe": (125, 80), "flowers": (150, None), "toilet": (85, None),
+        "sink": (30, 60), "generator": (190, None), "cosmetics": (130, 28), "foodcart": (230, 150)}
+ONLY = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else SIZE      # "-- toilet sink" rebuilds just those
 
 for key, (height, depth) in SIZE.items():
+    if key not in ONLY:
+        continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, "Props", "meshy", key + ".glb"))
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]

@@ -56,6 +56,7 @@ protected:
 	UFUNCTION() void HandleHardClicked();
 	UFUNCTION() void HandleBasicMapClicked();
 	UFUNCTION() void HandleWideMapClicked();
+	UFUNCTION() void HandleSubwayMapClicked();
 	void SelectArena(int32 Index);
 	void SelectBots(int32 Count);
 	void SelectLevel(EVTBotLevel Level);

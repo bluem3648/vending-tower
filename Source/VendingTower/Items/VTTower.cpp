@@ -305,14 +305,25 @@ void AVTTower::ApplyDamageToTop(float Amount, AController* InstigatorController,
     const AController* Attacker = InstigatorController;
     if (!VTMatch::IsPlayer(Attacker) || Attacker == GetOwner() || VTMatch::GetPhase(Attacker) != EVTMatchPhase::Fight) return;
 
+    const APawn* Pawn = Attacker->GetPawn();
+    DamageTop(Amount, Pawn ? GetActorLocation() - Pawn->GetActorLocation() : FVector::ForwardVector, bHeavy);
+}
+
+void AVTTower::ApplyHazardDamage(float Amount, const FVector& Push)
+{
+    if (!HasAuthority() || !FMath::IsFinite(Amount) || Amount <= 0.f || VTMatch::GetPhase(Cast<AController>(GetOwner())) != EVTMatchPhase::Fight) return;
+    DamageTop(Amount, Push, true);
+}
+
+void AVTTower::DamageTop(float Amount, const FVector& Push, bool bHeavy)
+{
     AVTStackItem* Top = GetTopItem();
     if (!IsValid(Top)) return;
 
     if (!Top->ApplyStackDamage(Amount))
     {
         Top->OnRep_CurrentHP();
-        const APawn* Pawn = Attacker->GetPawn();
-        FVector Direction = Pawn ? (Top->GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D() : FVector::ForwardVector;
+        FVector Direction = Push.GetSafeNormal2D();
         if (Direction.IsNearlyZero()) Direction = FVector::ForwardVector;
         Top->MulticastImpact(Direction, bHeavy);
         return;

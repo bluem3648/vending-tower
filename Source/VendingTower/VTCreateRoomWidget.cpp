@@ -130,7 +130,8 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	// 맵
 	AddChoices(Form, TEXT("Map"), LOCTEXT("Map", "맵"), {
 		FChoice(TEXT("BasicMapButton"), UVTSessionSubsystem::GetArenaName(0)),
-		FChoice(TEXT("WideMapButton"), UVTSessionSubsystem::GetArenaName(1)) }, MapButtons);
+		FChoice(TEXT("WideMapButton"), UVTSessionSubsystem::GetArenaName(1)),
+		FChoice(TEXT("SubwayMapButton"), UVTSessionSubsystem::GetArenaName(2)) }, MapButtons);
 
 	// 경기 시간
 	UTextBlock* SpeedLabel = MakeCartoonText(WidgetTree, TEXT("SpeedLabel"), LOCTEXT("Speed", "경기 속도"), 19, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
@@ -227,10 +228,11 @@ void UVTCreateRoomWidget::NativeConstruct()
 			LevelButtons[Index]->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
 		}
 	}
-	if (MapButtons.Num() == 2)
+	if (MapButtons.Num() == 3)
 	{
 		MapButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleBasicMapClicked);
 		MapButtons[1]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleWideMapClicked);
+		MapButtons[2]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSubwayMapClicked);
 		for (UButton* Button : MapButtons) Button->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered);
 	}
 	if (RoomNameInput)
@@ -456,6 +458,7 @@ void UVTCreateRoomWidget::SelectArena(int32 Index)
 
 void UVTCreateRoomWidget::HandleBasicMapClicked() { SelectArena(0); }
 void UVTCreateRoomWidget::HandleWideMapClicked()  { SelectArena(1); }
+void UVTCreateRoomWidget::HandleSubwayMapClicked() { SelectArena(2); }
 void UVTCreateRoomWidget::HandlePracticeClicked() { SelectBots(0); }
 void UVTCreateRoomWidget::HandleOneBotClicked()   { SelectBots(1); }
 void UVTCreateRoomWidget::HandleTwoBotsClicked()  { SelectBots(2); }

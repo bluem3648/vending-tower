@@ -13,6 +13,7 @@
 #include "../VTPlayerController.h"
 #include "../VTPlayerState.h"
 #include "../VTSessionSubsystem.h"
+#include "../VTSubwayTrain.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -104,6 +105,76 @@ bool FVTBotIsAPlayerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("AI stays ready for the next match"), BotState->bIsReady);
 	TestFalse(TEXT("The human is not"), HumanState->bIsReady);
 	TestTrue(TEXT("A rematch can start"), GM->CanStartMatch());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTSubwayTrainTest, "VendingTower.Subway.Train",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTSubwayTrainTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	World->InitializeActorsForPlay(FURL());
+	AVTGameMode* GM = World->SpawnActor<AVTGameMode>();
+	AVTGameState* GS = World->SpawnActor<AVTGameState>();
+	GM->GameState = GS;
+	World->SetGameState(GS);
+	GM->PlayersToStart = 2;
+	AVTBotController* Bots[2];
+	AVTPlayerState* States[2];
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		Bots[Index] = World->SpawnActor<AVTBotController>();
+		States[Index] = World->SpawnActor<AVTPlayerState>();
+		States[Index]->SetPlayerId(Index + 1);
+		States[Index]->SetOwner(Bots[Index]);
+		Bots[Index]->PlayerState = States[Index];
+		States[Index]->SetHost(Index == 0);
+		States[Index]->SetReady(true);
+		GS->AddPlayerState(States[Index]);
+	}
+	GM->SkipPhase();
+	GM->SkipPhase();
+	AVTTower* Towers[2] = { Cast<AVTTower>(States[0]->Tower), Cast<AVTTower>(States[1]->Tower) };
+	if (!TestNotNull(TEXT("First tower"), Towers[0]) || !TestNotNull(TEXT("Second tower"), Towers[1])) return false;
+	for (AVTTower* Tower : Towers) Tower->AddItem(EVTItemKind::Can, 0.f, 300.f);
+
+	// 탑과 캐릭터를 하나는 선로 위에, 하나는 승강장에 둔다
+	World->TimeSeconds = 100.0;      // 이미 출발한 열차를 만들 수 있게
+	AVTSubwayTrain* Train = World->SpawnActor<AVTSubwayTrain>(FVector(0.0, 925.0, -110.0), FRotator::ZeroRotator);
+	Towers[0]->SetActorLocation(FVector(300.0, 925.0, -110.0));
+	Towers[1]->SetActorLocation(FVector(300.0, 500.0, 0.0));
+	TestTrue(TEXT("The lane is known"), AVTSubwayTrain::IsOnTrack(World, FVector(-2000.0, 900.0, 0.0)));
+	TestFalse(TEXT("The platform is safe"), AVTSubwayTrain::IsOnTrack(World, FVector(-2000.0, 650.0, 0.0)));
+
+	const float TowerBefore = Towers[0]->GetTopItem()->GetCurrentHP();
+	Train->SchedulePass(-Train->TravelHalf / Train->Speed);      // 지금 한가운데
+	Train->Tick(0.f);
+	TestEqual(TEXT("No damage while stacking"), Towers[0]->GetTopItem()->GetCurrentHP(), TowerBefore);
+
+	GM->SkipPhase();
+	AVTVendingCharacter* OnTrack = Cast<AVTVendingCharacter>(Bots[0]->GetPawn());
+	AVTVendingCharacter* OnPlatform = Cast<AVTVendingCharacter>(Bots[1]->GetPawn());
+	if (!TestNotNull(TEXT("First fighter"), OnTrack) || !TestNotNull(TEXT("Second fighter"), OnPlatform)) return false;
+	OnTrack->SetActorLocation(FVector(-500.0, 950.0, -10.0));
+	OnPlatform->SetActorLocation(FVector(-500.0, 600.0, 100.0));
+	const float Full = OnTrack->GetHealth();
+	double X = 0.0;
+	Train->SchedulePass(-Train->TravelHalf / Train->Speed);
+	TestTrue(TEXT("The train is passing"), Train->GetTrainOffset(X) && FMath::Abs(X) < 100.0);
+	Train->Tick(0.f);
+	Train->Tick(0.f);
+	TestEqual(TEXT("Hit once by a pass"), OnTrack->GetHealth(), Full - Train->FighterDamage);
+	TestEqual(TEXT("The platform is not hit"), OnPlatform->GetHealth(), Full);
+	TestTrue(TEXT("A tower on the track is damaged"), !IsValid(Towers[0]->GetTopItem()) || Towers[0]->GetTopItem()->GetCurrentHP() < TowerBefore);
+	TestEqual(TEXT("A tower on the platform is not"), Towers[1]->GetTopItem()->GetCurrentHP(), TowerBefore);
 	return true;
 }
 
