@@ -225,6 +225,8 @@ private:
     friend class UVTVendingMovementComponent;
     friend class AVTThrownItem;
     friend class AVTGrappleHook;
+    friend class AVTBotController;
+    friend class FVTBotMoveTest;
 
     bool IsInResultPhase() const;
 

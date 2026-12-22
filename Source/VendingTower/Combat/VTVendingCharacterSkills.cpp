@@ -8,6 +8,7 @@
 #include "../Items/VTStackItem.h"
 #include "../Items/VTTower.h"
 #include "../VTAudio.h"
+#include "../VendingTower.h"
 #include "../AI/VTBotController.h"
 #include "../VTGameMode.h"
 #include "../VTPlayerController.h"
@@ -64,6 +65,8 @@ void AVTVendingCharacter::ApplyFighterDamage(float Amount, AVTVendingCharacter* 
 
     Health = FMath::Max(0.f, Health - Amount);
     ForceNetUpdate();
+    UE_LOG(LogVendingTower, Verbose, TEXT("[Fight] %s -> %s: %.0f (남은 HP %.0f)"),
+        *GetNameSafe(Source ? Source->GetController() : nullptr), *GetNameSafe(GetController()), Amount, Health);
     // the attacker's own camera shakes a little: the hit landed (skills hit harder)
     if (IsValid(Source) && Source != this)
     {

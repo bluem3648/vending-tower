@@ -391,6 +391,24 @@ void AVTGhostPawn::Server_ConfirmAnchor_Implementation(FVector_NetQuantize10 Loc
     }
 }
 
+bool AVTGhostPawn::CanTowerStandAt(const FVector& Floor, FVector& OutAnchor) const
+{
+    FHitResult Hit;
+    return TraceFloor(Floor + FVector::UpVector * 30.0, Floor - FVector::UpVector * 60.0, Hit) && ResolveAnchor(Hit, OutAnchor);
+}
+
+bool AVTGhostPawn::PickAnchor(const FVector& Floor)
+{
+    FHitResult Hit;
+    FVector Anchor;
+    if (!TraceFloor(Floor + FVector::UpVector * 30.0, Floor - FVector::UpVector * 60.0, Hit) || !ValidateAnchor(Hit.ImpactPoint, Anchor))
+    {
+        return false;
+    }
+    ConfirmedAnchor = Anchor;
+    return true;
+}
+
 FVector AVTGhostPawn::GetTowerAnchor_Implementation() const
 {
     if (ConfirmedAnchor.IsSet())

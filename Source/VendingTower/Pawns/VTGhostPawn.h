@@ -27,6 +27,11 @@ public:
 
     virtual FVector GetTowerAnchor_Implementation() const override;
 
+    /** AI, server: could a tower stand at this floor point? Same rules as for a player, except how close the explorer is. */
+    bool CanTowerStandAt(const FVector& Floor, FVector& OutAnchor) const;
+    /** AI, server: picks this floor point, checked exactly like a player's click. */
+    bool PickAnchor(const FVector& Floor);
+
 protected:
     virtual void BeginPlay() override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;

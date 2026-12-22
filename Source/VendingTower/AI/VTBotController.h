@@ -2,10 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "AIController.h"
+#include "VTBotNav.h"
 #include "../VTTypes.h"
 #include "VTBotController.generated.h"
 
 class AVTCranePawn;
+class AVTGhostPawn;
+class AVTVendingCharacter;
 
 /**
  * AI 플레이어. 서버에만 있고 PlayerState 를 가져서 사람과 똑같이 한 명으로 센다
@@ -36,8 +39,61 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
 	float DropThinkTime = 0.35f;
 
+	/** 던지기 조준이 거리 10m 마다 빗나가는 정도(cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
+	float ThrowError = 60.f;
+
+	/** 이 거리 안에서 보이는 상대에게 던진다(cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot", meta = (ClampMin = "0"))
+	float ThrowRange = 1800.f;
+
 protected:
+	friend class FVTBotMoveTest;
+
 	void TickStack(AVTCranePawn* Crane);
+
+	// ---- 이동 ----
+	enum class EMove : uint8 { Idle, Moving, Arrived, Failed };
+	bool MoveToNode(int32 Node);
+	void StopMoving();
+	EMove TickMove(AVTVendingCharacter* Body);
+	void WalkToward(AVTVendingCharacter* Body, const FVector& Target, float Scale = 1.f);
+	void TryDash(AVTVendingCharacter* Body);
+	void FinishStep(bool bSuccess);
+	/** 막혔을 때 같은 목적지로 다시 길을 찾는다 */
+	bool Repath(const AVTVendingCharacter* Body);
+	static FVector FeetOf(const ACharacter* Body);
+
+	TArray<FVTBotStep> Path;
+	int32 StepIndex = 0;
+	int32 GoalNode = INDEX_NONE;
+	int32 Repaths = 0;
+	double StepStarted = 0.0;
+	double LastProgressAt = 0.0;
+	double BestDistance = 0.0;
+	bool bTookOff = false;       // 이번 걸음에서 발이 떨어졌다
+	bool bSecondJump = false;
+	bool bHookFired = false;
+	bool bHookPulled = false;
+	double LandedAt = -1.0;
+
+	// ---- 탐색: 숨길 자리 ----
+	void TickExplore(AVTGhostPawn* Ghost);
+	float ScoreHidingSpot(const FVector& Anchor) const;
+	struct FSpot { FVector Anchor; int32 Node; float Score; };
+	TArray<FSpot> Spots;
+	TArray<int32> Candidates;
+	bool bChoseSpots = false;
+	bool bPlaced = false;
+	double PhaseStarted = 0.0;
+
+	// ---- 싸움: 돌아다니며 던지기 ----
+	void TickFight(AVTVendingCharacter* Fighter);
+	void Patrol(AVTVendingCharacter* Fighter);
+	AVTVendingCharacter* FindVisibleOpponent(const AVTVendingCharacter* Fighter, float Range) const;
+	double NextLookAt = 0.0;
+	FVector ThrowMiss = FVector::ZeroVector;
+	TWeakObjectPtr<AVTVendingCharacter> ThrowTarget;
 
 	EVTMatchPhase GameplayPhase = EVTMatchPhase::WaitingForPlayers;
 	FVector AimPoint = FVector::ZeroVector;

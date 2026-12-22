@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "VTBotController.h"
+#include "VTBotNav.h"
 
 #include "../Combat/VTVendingCharacter.h"
 #include "../Items/VTStackItem.h"
@@ -11,6 +12,7 @@
 #include "../VTGameState.h"
 #include "../VTPlayerController.h"
 #include "../VTPlayerState.h"
+#include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
@@ -100,6 +102,57 @@ bool FVTBotIsAPlayerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("AI stays ready for the next match"), BotState->bIsReady);
 	TestFalse(TEXT("The human is not"), HumanState->bIsReady);
 	TestTrue(TEXT("A rematch can start"), GM->CanStartMatch());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTBotNavTest, "VendingTower.Bot.Paths",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTBotNavTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	World->InitializeActorsForPlay(FURL());
+	auto AddBox = [World](const FVector& Centre, const FVector& Size)
+	{
+		AActor* Actor = World->SpawnActor<AActor>();
+		UBoxComponent* Box = NewObject<UBoxComponent>(Actor);
+		Box->SetBoxExtent(Size * 0.5);
+		Box->SetCollisionProfileName(TEXT("BlockAll"));
+		Actor->SetRootComponent(Box);
+		Box->RegisterComponent();
+		Actor->SetActorLocation(Centre);
+	};
+	AddBox(FVector(0, 0, -10), FVector(5000, 5000, 20));
+	AddBox(FVector(0, 0, 200), FVector(40, 2000, 400));          // 돌아가야 하는 벽
+	AddBox(FVector(1500, 1500, 110), FVector(400, 400, 220));    // 2단 점프로 오르는 상자
+	AddBox(FVector(-1500, 1500, 250), FVector(600, 600, 500));   // 갈고리로만 가는 지붕
+	AddBox(FVector(1500, -1500, 600), FVector(500, 500, 1200));  // 갈고리도 안 닿는 탑
+
+	UVTBotNav* Nav = World->GetSubsystem<UVTBotNav>();
+	if (!TestNotNull(TEXT("Nav"), Nav)) return false;
+	Nav->BuildNow();
+	const FVector Start(-600, 0, 0);
+	auto Count = [&](const FVector& Goal, EVTBotMove Move)
+	{
+		TArray<FVTBotStep> Path;
+		const int32 Node = Nav->FindNode(Goal, 120.f);
+		if (Node == INDEX_NONE || !Nav->FindPath(Start, Node, Path)) return -1;
+		int32 Found = 0;
+		for (const FVTBotStep& Step : Path) Found += Step.Move == Move;
+		return Found;
+	};
+	TestTrue(TEXT("Walks around the wall"), Count(FVector(600, 0, 0), EVTBotMove::Walk) >= 2);
+	TestEqual(TEXT("No jump on flat ground"), Count(FVector(600, 0, 0), EVTBotMove::Jump), 0);
+	TestEqual(TEXT("Jumps onto the box"), Count(FVector(1500, 1500, 220), EVTBotMove::Jump), 1);
+	TestEqual(TEXT("Hooks onto the roof"), Count(FVector(-1500, 1500, 500), EVTBotMove::Hook), 1);
+	TestEqual(TEXT("Nothing leads to the high tower"), Count(FVector(1500, -1500, 1200), EVTBotMove::Hook), -1);
 	return true;
 }
 

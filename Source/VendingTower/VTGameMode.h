@@ -51,6 +51,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Bot")
 	TSubclassOf<AVTBotController> BotControllerClass;
 
+	/** true 면 사람 화면이 첫 AI 를 따라다닌다 (테스트용, ?WatchBot=1) */
+	bool bWatchBot = false;
+	void WatchBot();
+
 	/** true 면 인원이 차면 대기실을 건너뛰고 바로 시작 (?AutoStart=1 로 켤 수 있음) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
 	bool bAutoStartWhenFull = false;

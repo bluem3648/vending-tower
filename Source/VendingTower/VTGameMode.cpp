@@ -81,6 +81,7 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	{
 		BotCount = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("Bots")));
 	}
+	bWatchBot = FCString::Atoi(*UGameplayStatics::ParseOption(Options, TEXT("WatchBot"))) != 0;
 	BotCount = FMath::Clamp(BotCount, 0, PlayersToStart - 1);   // 사람 자리는 하나 이상
 	if (UGameplayStatics::HasOption(Options, TEXT("AutoStart")))
 	{
@@ -337,12 +338,27 @@ void AVTGameMode::SetPhase(EVTMatchPhase Phase, float Duration, void (AVTGameMod
 	{
 		GS->SetPhase(Phase, Duration);
 	}
+	if (bWatchBot)
+	{
+		FTimerHandle Unused;
+		GetWorldTimerManager().SetTimer(Unused, this, &AVTGameMode::WatchBot, 0.2f, false);
+	}
 
 	PendingNext = Next;
 	GetWorldTimerManager().ClearTimer(PhaseTimer);
 	if (Next)
 	{
 		GetWorldTimerManager().SetTimer(PhaseTimer, FTimerDelegate::CreateUObject(this, Next), FMath::Max(Duration, 0.01f), false);
+	}
+}
+
+void AVTGameMode::WatchBot()
+{
+	const TActorIterator<AVTBotController> Bot(GetWorld());
+	APlayerController* Human = GetWorld()->GetFirstPlayerController();
+	if (Bot && Human && Bot->GetPawn())
+	{
+		Human->SetViewTarget(Bot->GetPawn());
 	}
 }
 
@@ -646,6 +662,10 @@ void AVTGameMode::EnterResult(APlayerState* ForcedWinner, bool bByCollapse)
 	GS->ForceNetUpdate();
 	UE_LOG(LogVendingTower, Log, TEXT("[Match] 결과: %s"), Winner ? *FString::Printf(TEXT("%s 승리"), *Winner->GetPlayerName()) : TEXT("무승부"));
 
+	if (const UVTBotNav* Nav = GetWorld()->GetSubsystem<UVTBotNav>(); Nav && Nav->IsReady())
+	{
+		Nav->LogStats();
+	}
 	SetPhase(EVTMatchPhase::Result, ResultDuration, &AVTGameMode::FinishMatch);
 }
 
