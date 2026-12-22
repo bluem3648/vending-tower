@@ -121,9 +121,9 @@ void AVTHUD::DrawHUD()
         DrawText(Text, FLinearColor(1.f, 0.85f, 0.3f), (Canvas->ClipX - TW) * 0.5f, Canvas->ClipY * 0.4f, Big, 2.f);
         return;
     }
-    if (Phase != EVTMatchPhase::Fight || !Me || Me->IsDead()) return;
+    if ((Phase != EVTMatchPhase::Fight && Phase != EVTMatchPhase::Explore) || !Me || Me->IsDead()) return;
 
-    // crosshair: the throw and the hook go where this points
+    // crosshair: the throw and the hook go where this points, and the tower while exploring
     const float CX = Canvas->ClipX * 0.5f;
     const float CY = Canvas->ClipY * CrosshairHeight;
     const FLinearColor Shadow(0.f, 0.f, 0.f, 0.7f);
@@ -139,7 +139,7 @@ void AVTHUD::DrawHUD()
     }
     DrawRect(White, CX - 1.f, CY - 1.f, 2.f, 2.f);
     // the skill slots and my HP plate are in the UMG HUD (UVTHUDWidget, bottom left)
-    DrawEmoteSlots(Me->GetEmoteIndex());
+    if (Phase == EVTMatchPhase::Fight) DrawEmoteSlots(Me->GetEmoteIndex());
 }
 
 void AVTHUD::DrawEmoteSlots(int32 Playing)

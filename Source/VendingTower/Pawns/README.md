@@ -6,14 +6,14 @@ UE 5.8에서 Items와 Pawns를 함께 빌드한 뒤 `BP_VT_GhostPawn`의 부모�
 
 - `BP_VT_PlayerController`의 네이티브 부모는 `AVTPlayerController`다. GameState가 단계 변경을 각 컨트롤러에 전달한다.
 - 클래스 기본값의 `PhaseMappings`에서 Explore에 `IMC_VT_Ghost`, Stack에 `IMC_VT_Crane`을 연결한다.
-- `MoveAction`, `LookAction`, `MouseLookAction`에는 템플릿의 Axis2D 액션을 연결한다. 이동은 X가 좌우, Y가 전후다. `FlyUpDownAction`은 Axis1D이며 Space를 +1, Ctrl을 −1로 매핑한다.
+- `MoveAction`, `LookAction`, `MouseLookAction`에는 템플릿의 Axis2D 액션을 연결한다. 이동은 X가 좌우, Y가 전후다. 탐색 단계에는 `JumpAction`(Space), `DashAction`(Shift), `HookAction`(Q)도 매핑한다.
 - `ConfirmAction`에는 좌클릭, `DropAction`에는 좌클릭 또는 Space를 매핑한 Boolean 액션을 연결한다. 같은 입력을 처리하는 BP 이벤트와 템플릿 매핑 추가 로직은 제거한다.
 
 ## 고스트
 
-- 바닥 액터에 `Buildable` Actor Tag를 붙이고 Visibility 트레이스를 Block하도록 설정한다. 폰 스폰 위치를 중심으로 `ExploreHalfExtent`만큼 이동과 설치가 가능하다. 스폰 위치에서 설치 가능한 바닥까지의 높이 차이와 맵 크기를 기준으로 범위와 `FloorTraceDistance`를 조정한다.
-- 기본 구와 원판 대신 실루엣 메시나 프리뷰 메시를 지정할 수 있다. 프리뷰 머티리얼은 벡터 파라미터 `Color`로 색을 받는다. 바닥 지점에 보이는 원판의 기본 지름은 100cm다. BP 시각 컴포넌트는 BeginPlay 전에 구성하고 충돌을 끈다.
-- 서버 GameMode에서 고스트를 제거하기 전에 `GetTowerAnchor`를 읽어 해당 월드 좌표에 Yaw 0으로 탑을 스폰한다. 저장된 확정 위치, 마지막 유효 후보, 고스트 스폰 위치 순으로 사용한다.
+- `AVTVendingCharacter`를 상속해 싸움과 똑같이 움직인다. 조준선이 가리키는 곳이 탑 자리이고, 몸에서 `PlaceRange`(5m) 안이어야 한다. `Buildable` 태그는 필요 없다. 이동 범위는 맵의 `VTExploreBounds` 트리거 박스를 쓴다.
+- 원판 대신 프리뷰 메시를 지정할 수 있다. 프리뷰 머티리얼은 벡터 파라미터 `Color`로 색을 받는다. 바닥 지점에 보이는 원판의 기본 지름은 100cm다. BP 시각 컴포넌트는 BeginPlay 전에 구성하고 충돌을 끈다.
+- 서버 GameMode에서 고스트를 제거하기 전에 `GetTowerAnchor`를 읽어 해당 월드 좌표에 Yaw 0으로 탑을 스폰한다. 저장된 확정 위치, 마지막 유효 후보, 마지막으로 서 있던 바닥 순으로 사용한다.
 
 ## 크레인
 
@@ -25,5 +25,5 @@ UE 5.8에서 Items와 Pawns를 함께 빌드한 뒤 `BP_VT_GhostPawn`의 부모�
 ## 확인
 
 - UE 자동화에서 `VendingTower.Pawns.Ghost.AnchorValidation`을 실행한다.
-- 2인 리슨 서버 PIE에서 호스트와 원격 클라이언트 모두 자기 고스트만 보이는지 확인한다. 태그가 없거나 경사진 바닥의 원판은 빨간색이어야 한다. 평지에서 후보와 재확정을 각각 확인하고 Stack 전환 시 탑이 해당 위치에 생기는지 본다.
+- 2인 리슨 서버 PIE에서 호스트와 원격 클라이언트 모두 자기 고스트만 보이는지 확인한다. 좁은 틈이나 가파른 곳의 원판은 빨간색이어야 한다. 평지에서 후보와 재확정을 각각 확인하고 Stack 전환 시 탑이 해당 위치에 생기는지 본다.
 - Stack에서 드롭 한 번당 아이템이 한 번만 생성되고, 매달린 아이템이 숨었다가 장전 후 돌아오는지 확인한다. 탑이 높아지면 두 창에서 크레인과 카메라도 상승해야 한다. 다른 플레이어의 탑을 연결한 크레인과 Stack이 아닌 단계의 드롭 요청은 서버가 거절해야 한다.

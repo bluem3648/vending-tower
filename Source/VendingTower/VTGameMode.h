@@ -28,7 +28,7 @@ public:
 
 	// ---- 튜닝 값 (00-공통-규칙 6장) ----
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
-	float ExploreDuration = 10.f;
+	float ExploreDuration = 20.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VT|Timing")
 	float StackDuration = 10.f;

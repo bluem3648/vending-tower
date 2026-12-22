@@ -5,6 +5,8 @@
 
 #include "VTHitPopup.h"
 #include "VTSkillActors.h"
+#include "../Items/VTStackItem.h"
+#include "../Items/VTTower.h"
 #include "../VTAudio.h"
 #include "../VTGameMode.h"
 #include "../VTPlayerController.h"
@@ -194,7 +196,7 @@ void AVTVendingCharacter::HookPressed() { TrySkill(SkillHook); }
 
 void AVTVendingCharacter::TrySkill(uint8 Skill)
 {
-    if (!CanUseSkill() || GetSkillCooldownLeft(Skill) > 0.f) return;
+    if (!CanUseSkill() || GetSkillCooldownLeft(Skill) > 0.f || (Skill == SkillThrow && IsExplorer())) return;
     StopEmote();
     const FVector Aim = GetAimPoint();
     if (Skill != SkillDash) FaceAim(Aim);   // turn to the crosshair right away on this machine
@@ -235,7 +237,8 @@ void AVTVendingCharacter::FaceAim(const FVector& AimPoint)
 
 void AVTVendingCharacter::ServerSkill_Implementation(uint8 Skill, FVector_NetQuantize AimPoint)
 {
-    if (Skill > SkillHook || !CanUseSkill() || GetSkillCooldownLeft(Skill) > 0.f || FVector(AimPoint).ContainsNaN()) return;
+    if (Skill > SkillHook || !CanUseSkill() || GetSkillCooldownLeft(Skill) > 0.f || FVector(AimPoint).ContainsNaN()
+        || (Skill == SkillThrow && IsExplorer())) return;
     EmoteIndex = 0;
     MulticastSkill(Skill, AimPoint);
 }
@@ -244,7 +247,7 @@ void AVTVendingCharacter::MulticastSkill_Implementation(uint8 Skill, FVector_Net
 {
     const double Now = GetWorld()->GetTimeSeconds();
     UCharacterMovementComponent* Movement = GetCharacterMovement();
-    const bool bClient = GetNetMode() != NM_DedicatedServer;
+    const bool bClient = ShowsEffectsHere();
 
     if (Skill == SkillDash)
     {
@@ -376,7 +379,7 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
         }
         SetActorRotation(FRotator(0.f, DashDir.Rotation().Yaw, 0.f));
 
-        if (GetNetMode() != NM_DedicatedServer)
+        if (ShowsEffectsHere())
         {
             if (!AuraMaterial && DashAura->GetMaterial(0))
             {
@@ -410,12 +413,15 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
             }
         }
 
-        if (HasAuthority())
+        if (HasAuthority() && !IsExplorer())
         {
             TArray<FOverlapResult> Overlaps;
             const FCollisionQueryParams Query(SCENE_QUERY_STAT(VTDash), false, this);
+            FCollisionObjectQueryParams Targets(ECC_Pawn);
+            Targets.AddObjectTypesToQuery(ECC_WorldStatic);    // stacked items
+            Targets.AddObjectTypesToQuery(ECC_WorldDynamic);
             GetWorld()->OverlapMultiByObjectType(Overlaps, GetActorLocation() + DashDir * 40.f, FQuat::Identity,
-                FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(85.f), Query);
+                Targets, FCollisionShape::MakeSphere(85.f), Query);
             for (const FOverlapResult& Overlap : Overlaps)
             {
                 AVTVendingCharacter* Other = Cast<AVTVendingCharacter>(Overlap.GetActor());
@@ -434,6 +440,26 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
                 }
                 MulticastEndDash();
                 break;
+            }
+            // ran into a tower: its top item takes the hit
+            for (const FOverlapResult& Overlap : Overlaps)
+            {
+                const AVTStackItem* Item = bDashing ? Cast<AVTStackItem>(Overlap.GetActor()) : nullptr;
+                AVTTower* Tower = Item ? Cast<AVTTower>(Item->GetOwner()) : nullptr;
+                if (!Tower) continue;
+                FHitResult Wall;
+                const FVector ItemCenter = Item->GetComponentsBoundingBox().GetCenter();
+                if (GetWorld()->LineTraceSingleByChannel(Wall, GetActorLocation(), ItemCenter, ECC_Visibility, Query)
+                    && Wall.GetActor() != Tower && (!Wall.GetActor() || Wall.GetActor()->GetOwner() != Tower))
+                {
+                    continue;   // behind a wall
+                }
+                if (HitTowerWithSkill(Tower, DashDamage))
+                {
+                    MulticastHitStop(HeavyHitStopDuration);
+                    MulticastEndDash();
+                    break;
+                }
             }
         }
         if (bDashing && Now >= DashUntil)
@@ -479,6 +505,16 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
             SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
         }
     }
+}
+
+bool AVTVendingCharacter::HitTowerWithSkill(AVTTower* Tower, float Damage)
+{
+    AVTPlayerController* Attacker = GetFightController();
+    if (!HasAuthority() || !Attacker || IsExplorer() || !IsValid(Tower) || Tower->GetOwner() == Attacker || !Tower->GetTopItem()) return false;
+    Tower->ApplyDamageToTop(Damage, Attacker, true);
+    Attacker->MarkTowerHit(Tower);
+    ClientHitConfirm(0.85f);
+    return true;
 }
 
 void AVTVendingCharacter::EndDash()

@@ -1,5 +1,6 @@
 #include "VTAudio.h"
 
+#include "Combat/VTVendingCharacter.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -194,6 +195,14 @@ namespace VTAudio
 
 	void PlayAt(const UObject* WorldContext, FName SoundName, const FVector& Location, float Volume, float Pitch)
 	{
+		// 탐색 중인 남의 소리(발소리·갈고리)가 호스트에게 들리면 위치가 드러난다
+		const AActor* Source = Cast<AActor>(WorldContext);
+		const AVTVendingCharacter* Character = Cast<AVTVendingCharacter>(Source);
+		if (!Character && Source) Character = Cast<AVTVendingCharacter>(Source->GetOwner());
+		if (Character && Character->IsExplorer() && !Character->ShowsEffectsHere())
+		{
+			return;
+		}
 		if (UVTAudioSubsystem* Sub = GetSubsystemFromContext(WorldContext))
 		{
 			Sub->PlayAt(SoundName, Location, Volume, Pitch);

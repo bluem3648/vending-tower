@@ -268,7 +268,7 @@ void AVTVendingCharacter::StartJump()
 
 bool AVTVendingCharacter::CanEmote() const
 {
-    return GetFightController() && !bDead && !IsHitStunned() && !IsAttackLocked() && !bIsGuarding && !bDashing && !bHookPulling
+    return GetFightController() && !IsExplorer() && !bDead && !IsHitStunned() && !IsAttackLocked() && !bIsGuarding && !bDashing && !bHookPulling
         && !IsInResultPhase() && !GetCharacterMovement()->IsFalling();
 }
 
@@ -383,7 +383,7 @@ void AVTVendingCharacter::ServerSetGuarding_Implementation(bool bNewGuarding)
     {
         return;
     }
-    const bool bAllowed = bNewGuarding && GetFightController() != nullptr && !bDead && !bDashing;
+    const bool bAllowed = bNewGuarding && GetFightController() != nullptr && !IsExplorer() && !bDead && !bDashing;
     if (bAllowed)
     {
         EmoteIndex = 0;
@@ -459,7 +459,13 @@ void AVTVendingCharacter::UpdateGuardMovement()
 AVTPlayerController* AVTVendingCharacter::GetFightController() const
 {
     AVTPlayerController* PC = Cast<AVTPlayerController>(GetController());
-    return IsValid(PC) && PC->GetPawn() == this && PC->GetGameplayPhase() == EVTMatchPhase::Fight ? PC : nullptr;
+    const EVTMatchPhase ActivePhase = IsExplorer() ? EVTMatchPhase::Explore : EVTMatchPhase::Fight;
+    return IsValid(PC) && PC->GetPawn() == this && PC->GetGameplayPhase() == ActivePhase ? PC : nullptr;
+}
+
+bool AVTVendingCharacter::ShowsEffectsHere() const
+{
+    return GetNetMode() != NM_DedicatedServer && (!IsExplorer() || IsLocallyControlled());
 }
 
 bool AVTVendingCharacter::IsInResultPhase() const
@@ -509,7 +515,7 @@ void AVTVendingCharacter::ServerAttack_Implementation(EVTAttackType AttackType)
     AVTPlayerController* Attacker = GetFightController();
     const FVTAttackSettings* Attack = GetAttackSettings(AttackType);
     EmoteIndex = 0;   // any attack press ends the emote
-    if (!HasAuthority() || !Attacker || !Attack || IsHitStunned() || PendingAttacker.IsValid() || bIsGuarding)
+    if (!HasAuthority() || !Attacker || !Attack || IsExplorer() || IsHitStunned() || PendingAttacker.IsValid() || bIsGuarding)
     {
         return;
     }
@@ -1145,7 +1151,7 @@ void AVTVendingCharacter::UpdateArtAnim()
 
 void AVTVendingCharacter::UpdateTeamMaterial()
 {
-    if (bTeamMaterialSet || TeamMaterials.Num() == 0 || !GetMesh()->GetSkeletalMeshAsset())
+    if (bTeamMaterialSet || IsExplorer() || TeamMaterials.Num() == 0 || !GetMesh()->GetSkeletalMeshAsset())
     {
         return;
     }

@@ -3,12 +3,15 @@
 #include "VTVendingCharacter.h"
 #include "../VTAudio.h"
 #include "../Items/VTItemRules.h"
+#include "../Items/VTStackItem.h"
+#include "../Items/VTTower.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -118,6 +121,14 @@ void AVTThrownItem::OnHit(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveCo
             }
         }
     }
+    else if (const AVTStackItem* Item = Cast<AVTStackItem>(OtherActor))
+    {
+        AVTTower* Tower = Cast<AVTTower>(Item->GetOwner());
+        if (Tower && Thrower && Thrower->HitTowerWithSkill(Tower, Damage))
+        {
+            Thrower->MulticastHitStop(Thrower->HitStopDuration);
+        }
+    }
     VTAudio::PlayAt(this, TEXT("SFX_VT_Hit_Tower_Can"), Hit.ImpactPoint, 0.9f, FMath::FRandRange(0.9f, 1.1f));
     SetLifeSpan(0.05f);
     Movement->StopMovementImmediately();
@@ -170,6 +181,20 @@ AVTGrappleHook::AVTGrappleHook()
 
 void AVTGrappleHook::Launch(const FVector& Velocity, float MaxFlightTime)
 {
+    if (const AVTVendingCharacter* Explorer = Cast<AVTVendingCharacter>(GetOwner()); Explorer && Explorer->IsExplorer())
+    {
+        // picking a tower spot is secret: nobody else sees this hook, and it flies through the other explorers
+        bOnlyRelevantToOwner = true;
+        for (UStaticMeshComponent* Part : { Head.Get(), Cable.Get() })
+        {
+            Part->SetOnlyOwnerSee(true);
+            Part->SetCastShadow(false);
+        }
+        for (TActorIterator<AVTVendingCharacter> It(GetWorld()); It; ++It)
+        {
+            Collision->IgnoreActorWhenMoving(*It, true);
+        }
+    }
     if (AActor* Thrower = GetOwner())
     {
         Collision->IgnoreActorWhenMoving(Thrower, true);

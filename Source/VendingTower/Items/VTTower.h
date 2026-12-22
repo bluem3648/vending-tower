@@ -99,6 +99,8 @@ private:
     void RefreshOwnerPlayerState();
     /** The plate under the stack takes the look of the floor it stands on. Cosmetic, every machine. */
     void MatchBaseToFloor();
+    /** On bumps or a slope the plate reaches down to the ground under it, so the tower does not float. Every machine. */
+    void ExtendBaseToFloor();
     void RecalculateHeight();
 
     UFUNCTION()

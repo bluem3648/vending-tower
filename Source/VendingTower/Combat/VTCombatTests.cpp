@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "VTVendingCharacter.h"
+#include "VTSkillActors.h"
 #include "../VTPlayerController.h"
 #include "../VTGameMode.h"
 #include "../VTGameState.h"
@@ -211,7 +212,36 @@ bool FVTPracticeStackTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("One hit per player, even through multiple cans"),
             Stack->GetTopItem()->GetCurrentHP(), Index ? 25.f : 35.f);
     }
-    for (int32 Remaining = 4; Remaining >= 0; --Remaining)
+    auto* Skilled = Cast<AVTVendingCharacter>(Players[0]->GetPawn());
+    TestTrue(TEXT("Skills hit towers"), Skilled->HitTowerWithSkill(Stack, Skilled->DashDamage));
+    TestEqual(TEXT("Skill damage goes to the top can"), Stack->GetTopItem()->GetCurrentHP(), 25.f - Skilled->DashDamage);
+    AVTTower* OwnTower = nullptr;
+    for (TActorIterator<AVTTower> It(World); It; ++It)
+    {
+        if (It->GetOwner() == Players[0]) OwnTower = *It;
+    }
+    TestFalse(TEXT("Skills spare my own tower"), Skilled->HitTowerWithSkill(OwnTower, Skilled->DashDamage));
+    // dash into the stack: the damaged top can breaks, and only once
+    Skilled->SetActorLocationAndRotation(Stack->GetActorLocation() + FVector(-120, 0, 91), FRotator::ZeroRotator);
+    Skilled->DashDir = FVector::ForwardVector;
+    Skilled->DashUntil = World->GetTimeSeconds() + 1.0;
+    Skilled->bDashing = true;
+    Skilled->UpdateSkills(.016f);
+    TestEqual(TEXT("Dash breaks the damaged top can"), Stack->GetItemCount(), 4);
+    TestFalse(TEXT("Hitting a tower ends the dash"), Skilled->bDashing);
+    Skilled->UpdateSkills(.016f);
+    TestEqual(TEXT("One dash, one hit"), Stack->GetTopItem()->GetCurrentHP(), 45.f);
+    // a thrown item
+    FActorSpawnParameters ThrowSpawn;
+    ThrowSpawn.Owner = Skilled;
+    ThrowSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Thrown = World->SpawnActor<AVTThrownItem>(Stack->GetActorLocation() + FVector(-300, 0, 60), FRotator::ZeroRotator, ThrowSpawn);
+    if (!TestNotNull(TEXT("Thrown item"), Thrown)) return false;
+    Thrown->Launch(FVector(2700, 0, 0), Skilled->ThrowDamage);
+    // projectiles do not fly by themselves in this world: sweep it, so the real collision still decides the hit
+    Thrown->SetActorLocation(Stack->GetActorLocation() + FVector(100, 0, 60), true);
+    TestEqual(TEXT("Thrown item damages the top can"), Stack->GetTopItem()->GetCurrentHP(), 45.f - Skilled->ThrowDamage);
+    for (int32 Remaining = 3; Remaining >= 0; --Remaining)
     {
         Stack->ApplyDamageToTop(100.f, Players[0]);
         TestEqual(TEXT("One can breaks"), Stack->GetItemCount(), Remaining);

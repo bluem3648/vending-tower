@@ -249,8 +249,8 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 	if (SummaryTimeText)
 	{
 		SummaryTimeText->SetText(bQuickMatch
-			? LOCTEXT("SumQuick", "탐색 5초 · 쌓기 8초 · 싸움 1분")
-			: LOCTEXT("SumNormal", "탐색 10초 · 쌓기 10초 · 싸움 3분"));
+			? LOCTEXT("SumQuick", "탐색 10초 · 쌓기 8초 · 싸움 1분")
+			: LOCTEXT("SumNormal", "탐색 20초 · 쌓기 10초 · 싸움 3분"));
 	}
 }
 

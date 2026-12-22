@@ -2,24 +2,27 @@
 
 #include "CoreMinimal.h"
 #include "Engine/NetSerialization.h"
-#include "GameFramework/DefaultPawn.h"
+#include "../Combat/VTVendingCharacter.h"
 #include "Misc/Optional.h"
 #include "../VTTowerAnchorProvider.h"
 #include "VTGhostPawn.generated.h"
 
-class UCameraComponent;
-class USkeletalMeshComponent;
 class UMaterialInstanceDynamic;
-class USpringArmComponent;
-struct FInputActionValue;
+class UMaterialInterface;
+class UStaticMeshComponent;
 
+/**
+ * Explore phase: our character, see-through grey. It walks, jumps, dashes and hooks exactly like in the fight,
+ * so a tower can only go where a fighter can get to. The tower goes where the crosshair points, close by.
+ */
 UCLASS()
-class VENDINGTOWER_API AVTGhostPawn : public ADefaultPawn, public IVTTowerAnchorProvider
+class VENDINGTOWER_API AVTGhostPawn : public AVTVendingCharacter, public IVTTowerAnchorProvider
 {
     GENERATED_BODY()
 
 public:
-    AVTGhostPawn();
+    AVTGhostPawn(const FObjectInitializer& ObjectInitializer);
+    virtual bool IsExplorer() const override { return true; }
     virtual void Tick(float DeltaSeconds) override;
 
     virtual FVector GetTowerAnchor_Implementation() const override;
@@ -28,18 +31,8 @@ protected:
     virtual void BeginPlay() override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Camera")
-    TObjectPtr<USpringArmComponent> SpringArm;
-
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Camera")
-    TObjectPtr<UCameraComponent> Camera;
-
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Explore")
     TObjectPtr<UStaticMeshComponent> AnchorPreview;
-
-    /** Our character, see-through grey, floating in the air while picking the tower spot. */
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="VT|Explore")
-    TObjectPtr<USkeletalMeshComponent> GhostBody;
 
     UPROPERTY()
     TObjectPtr<UMaterialInterface> GhostBodyMaterial;
@@ -49,24 +42,30 @@ protected:
     FVector ExploreHalfExtent = FVector(2500.0, 2500.0, 1000.0);
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore", meta=(ClampMin="1"))
-    float FloorTraceDistance = 2200.f;
+    float FloorTraceDistance = 1000.f;
+
+    /** How far from the body the tower spot can be (cm). */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore", meta=(ClampMin="1"))
+    float PlaceRange = 500.f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="VT|Explore", meta=(ClampMin="0", ClampMax="1"))
-    float MinFloorNormalZ = 0.95f;
+    float MinFloorNormalZ = 0.6f;
 
 private:
     friend class FVTGhostAnchorTest;
+    friend class FVTGhostSurfaceTest;
+    friend class FVTArenaAnchorTest;
 
     bool IsExploring() const;
     bool TraceFloor(const FVector& Start, const FVector& End, FHitResult& Hit) const;
-    bool TraceBelowPawn(FHitResult& Hit) const;
-    bool IsBuildableHit(const FHitResult& Hit) const;
+    /** The surface under the crosshair. Aiming at a wall or too far away: the one below that point. */
+    bool TraceAimedSurface(FHitResult& Hit) const;
+    bool CanPlaceFrom(const FVector& Anchor) const;
+    /** Where the tower stands when this surface is picked: on top of its bumps, clear of walls. False if it can't stand here. */
+    bool ResolveAnchor(const FHitResult& Hit, FVector& OutAnchor) const;
     bool HasFighterRoom(const FVector& Anchor) const;
     bool ValidateAnchor(const FVector& Location, FVector& ValidatedLocation) const;
 
-    void Move(const FInputActionValue& Value);
-    void Look(const FInputActionValue& Value);
-    void FlyUpDown(const FInputActionValue& Value);
     void ConfirmAnchor();
 
     UFUNCTION(Server, Unreliable)
@@ -78,7 +77,7 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> PreviewMaterial;
 
-    FVector SpawnLocation = FVector::ZeroVector;
+    FVector FeetLocation = FVector::ZeroVector;    // where it last stood on the ground
     FBox ExploreBounds = FBox(ForceInit);
     TOptional<FVector> AnchorCandidate;
     TOptional<FVector> ConfirmedAnchor;

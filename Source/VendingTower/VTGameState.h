@@ -49,7 +49,7 @@ public:
 	int32 MaxMatchPlayers = 2;
 
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
-	float ExploreTime = 10.f;
+	float ExploreTime = 20.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	float StackTime = 10.f;

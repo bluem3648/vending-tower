@@ -2,26 +2,21 @@
 
 #include "../VTAudio.h"
 #include "../VTPlayerController.h"
-#include "Camera/CameraComponent.h"
-#include "Components/SphereComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Animation/AnimSequence.h"
-#include "Engine/SkeletalMesh.h"
 #include "Engine/TriggerBox.h"
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "GameFramework/PawnMovementComponent.h"
-#include "GameFramework/SpringArmComponent.h"
-#include "InputActionValue.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "InputAction.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-    const FName BuildableTag(TEXT("Buildable"));
     // room the tower needs above its anchor: no wall, prop or roof edge inside it
     const FVector GhostTowerClearance(45.f, 45.f, 110.f);
     constexpr float GhostTowerClearanceLift = 15.f;
@@ -30,68 +25,42 @@ namespace
     constexpr double PreviewInterval = 0.1;
     constexpr double CandidateInterval = 0.2;
     constexpr double SurfaceTolerance = 5.0;
+
+    // The tower base may rest on bumps up to this high above the point aimed at.
+    constexpr float MaxBump = 60.f;
+    // It may also slide this far off the point aimed at to clear a wall. Less than the base radius (50),
+    // so it still stands on that point.
+    constexpr float MaxNudge = 45.f;
+
+    // Fighter body and moves, from AVTVendingCharacter: capsule 50 x 90, double jump 2.9m.
+    constexpr float FighterRadius = 52.f;
+    constexpr float FighterHalfHeight = 90.f;
+    // A jumping fighter still hits the bottom item from ground this far below the tower.
+    constexpr float JumpAttackDrop = 330.f;
+    constexpr float WalkableNormalZ = 0.7f;
+
+    FCollisionObjectQueryParams SolidObjects()
+    {
+        FCollisionObjectQueryParams Objects(ECC_WorldStatic);
+        Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+        return Objects;
+    }
 }
 
-AVTGhostPawn::AVTGhostPawn()
+AVTGhostPawn::AVTGhostPawn(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
 {
-    bAddDefaultMovementBindings = false;
-    bReplicates = true;
     bOnlyRelevantToOwner = true;
-    SetReplicateMovement(false);
-    PrimaryActorTick.bCanEverTick = true;
-    AddTickPrerequisiteComponent(GetMovementComponent());
 
-    GetCollisionComponent()->SetCollisionProfileName(TEXT("NoCollision"));
-    GetMeshComponent()->SetCollisionProfileName(TEXT("NoCollision"));
-    GetMeshComponent()->SetOwnerNoSee(false);
-    GetMeshComponent()->SetOnlyOwnerSee(true);
-    GetMeshComponent()->SetCastShadow(false);
+    // explorers pass through each other and never push each other's camera
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+    GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> TranslucentMaterial(
         TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent"));
-    if (TranslucentMaterial.Succeeded())
-    {
-        GetMeshComponent()->SetMaterial(0, TranslucentMaterial.Object);
-    }
-
-    // the floating ghost looks like our character instead of a ball
-    static ConstructorHelpers::FObjectFinder<USkeletalMesh> GhostMesh(TEXT("/Game/VendingTower/Characters/Art/SK_VT_Vending.SK_VT_Vending"));
-    static ConstructorHelpers::FObjectFinder<UAnimSequence> GhostFloat(TEXT("/Game/VendingTower/Characters/Art/A_VT_GhostFloat.A_VT_GhostFloat"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMaterial(TEXT("/Game/VendingTower/FX/M_VT_Ghost.M_VT_Ghost"));
-    GhostBody = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("GhostBody"));
-    GhostBody->SetupAttachment(GetRootComponent());
-    GhostBody->SetRelativeLocation(FVector(0.0, 0.0, -90.0));
-    GhostBody->SetCollisionProfileName(TEXT("NoCollision"));
-    GhostBody->SetCastShadow(false);
-    GhostBody->SetOnlyOwnerSee(true);
-    if (GhostMesh.Succeeded() && GhostMaterial.Succeeded())
-    {
-        GhostBody->SetSkeletalMesh(GhostMesh.Object);
-        GhostBodyMaterial = GhostMaterial.Object;
-        GhostBody->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-        if (GhostFloat.Succeeded())
-        {
-            GhostBody->AnimationData.AnimToPlay = GhostFloat.Object;
-            GhostBody->AnimationData.bSavedLooping = true;
-            GhostBody->AnimationData.bSavedPlaying = true;
-            GhostBody->AnimationData.SavedPlayRate = 0.8f;
-        }
-        GetMeshComponent()->SetVisibility(false);   // the old ball
-    }
-    else
-    {
-        GhostBody->SetVisibility(false);
-    }
-
-    SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
-    SpringArm->SetupAttachment(GetRootComponent());
-    SpringArm->SetRelativeLocation(FVector(0.0, 0.0, 70.0));
-    SpringArm->TargetArmLength = 280.f;
-    SpringArm->bUsePawnControlRotation = true;
-    SpringArm->bDoCollisionTest = false;
-
-    Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-    Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
+    GhostBodyMaterial = GhostMaterial.Object;
 
     AnchorPreview = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AnchorPreview"));
     AnchorPreview->SetupAttachment(GetRootComponent());
@@ -101,6 +70,7 @@ AVTGhostPawn::AVTGhostPawn()
     AnchorPreview->SetOnlyOwnerSee(true);
     AnchorPreview->SetCastShadow(false);
     AnchorPreview->SetVisibility(false);
+    AnchorPreview->SetTranslucentSortPriority(1);    // stays visible through our own see-through body
 
     static ConstructorHelpers::FObjectFinder<UStaticMesh> DiskMesh(TEXT("/Engine/BasicShapes/Cylinder"));
     if (DiskMesh.Succeeded())
@@ -116,15 +86,19 @@ AVTGhostPawn::AVTGhostPawn()
 void AVTGhostPawn::BeginPlay()
 {
     Super::BeginPlay();
-    SpawnLocation = GetActorLocation();
+    FeetLocation = GetActorLocation() - FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    {
+        FHitResult Below;
+        if (TraceFloor(FeetLocation, FeetLocation - FVector::UpVector * FloorTraceDistance, Below)) FeetLocation = Below.ImpactPoint;
+    }
     if (GhostBodyMaterial)
     {
-        for (int32 Slot = 0; Slot < GhostBody->GetNumMaterials(); ++Slot)
+        for (int32 Slot = 0; Slot < GetMesh()->GetNumMaterials(); ++Slot)
         {
-            GhostBody->SetMaterial(Slot, GhostBodyMaterial);
+            GetMesh()->SetMaterial(Slot, GhostBodyMaterial);
         }
     }
-    ExploreBounds = FBox::BuildAABB(SpawnLocation, ExploreHalfExtent.GetAbs());
+    ExploreBounds = FBox::BuildAABB(GetActorLocation(), ExploreHalfExtent.GetAbs());
     for (TActorIterator<ATriggerBox> It(GetWorld()); It; ++It)
     {
         if (It->ActorHasTag(ExploreBoundsTag))
@@ -157,22 +131,6 @@ void AVTGhostPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
         return;
     }
 
-    if (PC->MoveAction)
-    {
-        Input->BindAction(PC->MoveAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::Move);
-    }
-    if (PC->LookAction)
-    {
-        Input->BindAction(PC->LookAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::Look);
-    }
-    if (PC->MouseLookAction && PC->MouseLookAction != PC->LookAction)
-    {
-        Input->BindAction(PC->MouseLookAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::Look);
-    }
-    if (PC->FlyUpDownAction)
-    {
-        Input->BindAction(PC->FlyUpDownAction, ETriggerEvent::Triggered, this, &AVTGhostPawn::FlyUpDown);
-    }
     if (PC->ConfirmAction)
     {
         Input->BindAction(PC->ConfirmAction, ETriggerEvent::Started, this, &AVTGhostPawn::ConfirmAnchor);
@@ -185,54 +143,17 @@ bool AVTGhostPawn::IsExploring() const
     return PC && PC->GetPawn() == this && PC->GetGameplayPhase() == EVTMatchPhase::Explore;
 }
 
-void AVTGhostPawn::Move(const FInputActionValue& Value)
-{
-    if (IsExploring())
-    {
-        const FVector2D Axis = Value.Get<FVector2D>();
-        const FRotationMatrix Heading(FRotator(0.0, GetControlRotation().Yaw, 0.0));
-        AddMovementInput(Heading.GetUnitAxis(EAxis::X), Axis.Y);
-        AddMovementInput(Heading.GetUnitAxis(EAxis::Y), Axis.X);
-    }
-}
-
-void AVTGhostPawn::Look(const FInputActionValue& Value)
-{
-    if (IsExploring())
-    {
-        const FVector2D Axis = Value.Get<FVector2D>();
-        AddControllerYawInput(Axis.X);
-        AddControllerPitchInput(Axis.Y);
-    }
-}
-
-void AVTGhostPawn::FlyUpDown(const FInputActionValue& Value)
-{
-    if (IsExploring())
-    {
-        AddMovementInput(FVector::UpVector, Value.Get<float>());
-    }
-}
-
 void AVTGhostPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (IsLocallyControlled() && GhostBody)
+    if (GetCharacterMovement()->IsMovingOnGround())
     {
-        // the floating body turns to where the camera looks
-        GhostBody->SetWorldRotation(FRotator(0.f, GetControlRotation().Yaw, 0.f));
+        FeetLocation = GetActorLocation() - FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     }
     if (!IsLocallyControlled() || !IsExploring())
     {
         AnchorPreview->SetVisibility(false);
         return;
-    }
-
-    const FVector Location = GetActorLocation();
-    const FVector ClampedLocation = ExploreBounds.GetClosestPointTo(Location);
-    if (Location != ClampedLocation)
-    {
-        SetActorLocation(ClampedLocation);
     }
 
     const double Now = GetWorld()->GetTimeSeconds();
@@ -243,16 +164,24 @@ void AVTGhostPawn::Tick(float DeltaSeconds)
     NextPreviewTime = Now + PreviewInterval;
 
     FHitResult Hit;
-    const bool bHasFloor = TraceBelowPawn(Hit);
+    const bool bHasFloor = TraceAimedSurface(Hit);
     AnchorPreview->SetVisibility(bHasFloor);
     if (!bHasFloor)
     {
         return;
     }
 
-    const bool bBuildable = IsBuildableHit(Hit);
-    AnchorPreview->SetWorldLocationAndRotation(
-        Hit.ImpactPoint + Hit.ImpactNormal * 2.0, FRotationMatrix::MakeFromZ(Hit.ImpactNormal).Rotator());
+    FVector Anchor;
+    const bool bBuildable = ResolveAnchor(Hit, Anchor) && CanPlaceFrom(Anchor);
+    if (bBuildable)
+    {
+        AnchorPreview->SetWorldLocationAndRotation(Anchor + FVector::UpVector * 2.0, FRotator::ZeroRotator);   // where the tower will stand
+    }
+    else
+    {
+        AnchorPreview->SetWorldLocationAndRotation(
+            Hit.ImpactPoint + Hit.ImpactNormal * 2.0, FRotationMatrix::MakeFromZ(Hit.ImpactNormal).Rotator());
+    }
     if (!PreviewMaterial)
     {
         PreviewMaterial = AnchorPreview->CreateDynamicMaterialInstance(0);
@@ -275,53 +204,129 @@ bool AVTGhostPawn::TraceFloor(const FVector& Start, const FVector& End, FHitResu
     return GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
 }
 
-bool AVTGhostPawn::TraceBelowPawn(FHitResult& Hit) const
+bool AVTGhostPawn::TraceAimedSurface(FHitResult& Hit) const
 {
-    const FVector Start = GetActorLocation();
-    return TraceFloor(Start, Start - FVector::UpVector * FloorTraceDistance, Hit);
+    const FVector Body = GetActorLocation();
+    const FVector Aim = GetAimPoint();
+    if (FVector::Dist(Aim, Body) <= PlaceRange)
+    {
+        // straight at a floor, a ledge or the top of a prop
+        if (TraceFloor(Aim + FVector::UpVector * 15.0, Aim - FVector::UpVector * 15.0, Hit)
+            && !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= MinFloorNormalZ)
+        {
+            return true;
+        }
+    }
+    // at a wall, or beyond reach: whatever is below that point, just in front of the wall
+    const FVector Toward = (Aim - Body).GetClampedToMaxSize(PlaceRange);
+    FVector Point = Body + Toward;
+    FHitResult Wall;
+    if (TraceFloor(Body, Point, Wall)) Point = Wall.ImpactPoint;
+    Point -= Toward.GetSafeNormal() * 12.0;
+    return TraceFloor(Point, Point - FVector::UpVector * FloorTraceDistance, Hit);
 }
 
-bool AVTGhostPawn::IsBuildableHit(const FHitResult& Hit) const
+bool AVTGhostPawn::CanPlaceFrom(const FVector& Anchor) const
 {
-    const AActor* Floor = Hit.GetActor();
-    return !Hit.bStartPenetrating
-        && IsValid(Floor)
-        && Floor->ActorHasTag(BuildableTag)
-        && Hit.ImpactNormal.Z >= MinFloorNormalZ
-        && ExploreBounds.IsInsideOrOn(Hit.ImpactPoint)
-        && !GetWorld()->OverlapAnyTestByObjectType(
-            Hit.ImpactPoint + FVector(0.f, 0.f, GhostTowerClearanceLift + GhostTowerClearance.Z),
-            FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
-            FCollisionShape::MakeBox(GhostTowerClearance),
-            FCollisionQueryParams(SCENE_QUERY_STAT(VTGhostClearance), false, this))    // overlapping a wall
-        && HasFighterRoom(Hit.ImpactPoint);
+    // close by, and no higher than a jump attack reaches from where the explorer last stood.
+    // The slack covers sliding off walls and the lag between the player's machine and the server.
+    constexpr double Slack = 100.0;
+    return FVector::Dist2D(Anchor, GetActorLocation()) <= PlaceRange + Slack
+        && Anchor.Z <= FeetLocation.Z + JumpAttackDrop + 5.0;
+}
+
+bool AVTGhostPawn::ResolveAnchor(const FHitResult& Hit, FVector& OutAnchor) const
+{
+    if (Hit.bStartPenetrating || !IsValid(Hit.GetActor())
+        || Hit.ImpactNormal.Z < MinFloorNormalZ
+        || !ExploreBounds.IsInsideOrOn(Hit.ImpactPoint))
+    {
+        return false;
+    }
+
+    // Rest the base on the highest bump under it. Next to a wall, slide it off the wall a little.
+    // The spot with the smallest lift and slide wins.
+    struct FSpot { FVector Location; double Cost; };
+    TArray<FSpot, TInlineAllocator<25>> Spots;
+    const auto TrySpot = [&](const FVector& Offset)
+    {
+        constexpr float Skin = 2.f;
+        const FCollisionShape Base = FCollisionShape::MakeBox(FVector(GhostTowerClearance.X, GhostTowerClearance.Y, Skin));
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(VTGhostClearance), false, this);
+        const FVector Aim = Hit.ImpactPoint + Offset;
+        FVector Location = Aim;
+        FHitResult Rest;
+        if (GetWorld()->SweepSingleByObjectType(Rest, Aim + FVector::UpVector * (MaxBump + Skin * 2.f), Aim + FVector::UpVector * Skin,
+            FQuat::Identity, SolidObjects(), Base, Query))
+        {
+            if (Rest.bStartPenetrating) return;    // a wall, not a bump
+            Location.Z = FMath::Max(Aim.Z, Rest.Location.Z - Skin);
+            if (Location.Z - Aim.Z < 1.0) Location.Z = Aim.Z;
+        }
+        if (!ExploreBounds.IsInsideOrOn(Location)
+            || GetWorld()->OverlapAnyTestByObjectType(
+                Location + FVector::UpVector * (GhostTowerClearanceLift + GhostTowerClearance.Z), FQuat::Identity,
+                FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeBox(GhostTowerClearance), Query))
+        {
+            return;    // overlapping a wall
+        }
+        Spots.Add({ Location, Location.Z - Aim.Z + Offset.Size2D() });
+    };
+    TrySpot(FVector::ZeroVector);
+    if (Spots.IsEmpty() || Spots[0].Cost > 0.0)
+    {
+        for (int32 Ring = 1; Ring <= 3; ++Ring)
+        {
+            for (int32 Step = 0; Step < 8; ++Step)
+            {
+                TrySpot(FRotator(0.0, Step * 45.0, 0.0).Vector() * (MaxNudge * Ring / 3.f));
+            }
+        }
+        Spots.StableSort([](const FSpot& A, const FSpot& B) { return A.Cost < B.Cost; });
+    }
+    for (const FSpot& Spot : Spots)
+    {
+        if (HasFighterRoom(Spot.Location))
+        {
+            OutAnchor = Spot.Location;
+            return true;
+        }
+    }
+    return false;
 }
 
 bool AVTGhostPawn::HasFighterRoom(const FVector& Anchor) const
 {
-    // A fighter has to be able to stand right next to the tower (to stack it and to attack it).
-    // A gap between containers the character can't squeeze into is no tower spot.
-    constexpr float FighterRadius = 52.f;      // character capsule 50 x 90, plus a hair
-    constexpr float FighterHalfHeight = 90.f;
-    const float Reach = GhostTowerClearance.X + FighterRadius + 8.f;
-    FCollisionObjectQueryParams Blockers(ECC_WorldStatic);
-    Blockers.AddObjectTypesToQuery(ECC_WorldDynamic);
+    // Somewhere right next to the tower a fighter must fit and hit the bottom item, standing beside it
+    // or jumping up from the ground below. A gap too narrow for the body is no tower spot.
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(VTGhostFighterRoom), false, this);
-    for (int32 Step = 0; Step < 8; ++Step)
+    const FCollisionShape Body = FCollisionShape::MakeCapsule(FighterRadius, FighterHalfHeight);
+    const float Near = GhostTowerClearance.X + FighterRadius + 8.f;
+    for (const float Reach : { Near, Near + 30.f })
     {
-        const float Angle = Step * UE_PI / 4.f;
-        const FVector Spot = Anchor + FVector(FMath::Cos(Angle) * Reach, FMath::Sin(Angle) * Reach, 0.f);
-        // ground to stand on, about level with the tower
-        FHitResult Ground;
-        if (!GetWorld()->LineTraceSingleByChannel(Ground, Spot + FVector(0, 0, 60), Spot - FVector(0, 0, 80), ECC_Visibility, Query)
-            || Ground.ImpactNormal.Z < 0.7f)
+        for (int32 Step = 0; Step < 8; ++Step)
         {
-            continue;
-        }
-        const FVector Body = Ground.ImpactPoint + FVector(0.f, 0.f, FighterHalfHeight + 8.f);
-        if (!GetWorld()->OverlapAnyTestByObjectType(Body, FQuat::Identity, Blockers,
-            FCollisionShape::MakeCapsule(FighterRadius, FighterHalfHeight), Query))
-        {
+            const FVector Spot = Anchor + FRotator(0.0, Step * 45.0, 0.0).Vector() * Reach;
+            // The body drops from just above the tower base, so the whole way it has to jump is clear.
+            // Under a low roof it starts lower.
+            FHitResult Ground;
+            bool bStands = false;
+            for (const float Lift : { 40.f, -40.f })
+            {
+                bStands = GetWorld()->SweepSingleByObjectType(Ground,
+                    Spot + FVector::UpVector * (FighterHalfHeight + Lift),
+                    Spot + FVector::UpVector * (FighterHalfHeight - JumpAttackDrop),
+                    FQuat::Identity, SolidObjects(), Body, Query)
+                    && !Ground.bStartPenetrating && Ground.ImpactNormal.Z >= WalkableNormalZ;
+                if (bStands) break;
+            }
+            if (!bStands) continue;
+
+            // no wall between the fighter and the bottom item
+            FHitResult Wall;
+            const FVector Item = Anchor + FVector::UpVector * 35.f;
+            if (GetWorld()->LineTraceSingleByChannel(Wall, FVector(Spot.X, Spot.Y, Item.Z), Item, ECC_Visibility, Query)) continue;
+
             return true;
         }
     }
@@ -344,12 +349,8 @@ bool AVTGhostPawn::ValidateAnchor(const FVector& Location, FVector& ValidatedLoc
     FHitResult Hit;
     const FVector Sample = ExploreBounds.GetClosestPointTo(Location);
     const FVector Probe = FVector::UpVector * SurfaceTolerance;
-    if (!TraceFloor(Sample + Probe, Sample - Probe, Hit) || !IsBuildableHit(Hit))
-    {
-        return false;
-    }
-    ValidatedLocation = Hit.ImpactPoint;
-    return true;
+    return TraceFloor(Sample + Probe, Sample - Probe, Hit) && ResolveAnchor(Hit, ValidatedLocation)
+        && CanPlaceFrom(ValidatedLocation);
 }
 
 void AVTGhostPawn::ConfirmAnchor()
@@ -359,7 +360,8 @@ void AVTGhostPawn::ConfirmAnchor()
         return;
     }
     FHitResult Hit;
-    if (TraceBelowPawn(Hit) && IsBuildableHit(Hit))
+    FVector Anchor;
+    if (TraceAimedSurface(Hit) && ResolveAnchor(Hit, Anchor) && CanPlaceFrom(Anchor))
     {
         VTAudio::Play2D(this, TEXT("SFX_VT_AnchorConfirm"), 0.85f);
         Server_ConfirmAnchor(FVector_NetQuantize10(Hit.ImpactPoint));
@@ -394,5 +396,5 @@ FVector AVTGhostPawn::GetTowerAnchor_Implementation() const
     {
         return ConfirmedAnchor.GetValue();
     }
-    return AnchorCandidate.Get(SpawnLocation);
+    return AnchorCandidate.Get(FeetLocation);
 }

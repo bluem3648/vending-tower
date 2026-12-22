@@ -16,6 +16,12 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+    // the ghost lets the base rest on bumps up to 60 above the ground around them (VTGhostPawn MaxBump)
+    constexpr float MaxBaseDrop = 65.f;
+}
+
 AVTTower::AVTTower()
 {
     // 아트 아이템(메시·디자인)이 들어 있는 표. 없으면 종류별 기본값(엔진 도형)을 쓴다
@@ -50,10 +56,30 @@ void AVTTower::BeginPlay()
 {
     if (HasAuthority()) RefreshOwnerPlayerState();
     Super::BeginPlay();
+    ExtendBaseToFloor();
     if (GetNetMode() != NM_DedicatedServer)
     {
         MatchBaseToFloor();
     }
+}
+
+void AVTTower::ExtendBaseToFloor()
+{
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(VTTowerFloor), false, this);
+    float Drop = 0.f;
+    for (int32 Step = 0; Step <= 8; ++Step)    // centre and rim
+    {
+        const FVector Offset = Step == 8 ? FVector::ZeroVector : FRotator(0.0, Step * 45.0, 0.0).Vector() * (BaseWidth * .45f);
+        const FVector Start = GetActorLocation() + Offset + FVector(0, 0, 5);
+        FHitResult Hit;
+        if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start - FVector(0, 0, 5 + MaxBaseDrop), ECC_Visibility, Query) && !Hit.bStartPenetrating)
+        {
+            Drop = FMath::Max(Drop, static_cast<float>(GetActorLocation().Z - Hit.ImpactPoint.Z));
+        }
+    }
+    if (Drop < 1.f) return;
+    VTItemVisuals::FitPrimitive(*BaseMesh, BaseWidth, BaseHeight + Drop);
+    BaseMesh->AddRelativeLocation(FVector(0.0, 0.0, -Drop));
 }
 
 void AVTTower::MatchBaseToFloor()
@@ -61,11 +87,16 @@ void AVTTower::MatchBaseToFloor()
     FCollisionQueryParams Query(SCENE_QUERY_STAT(VTTowerFloor), true, this);
     Query.bReturnFaceIndex = true;
     FHitResult Hit;
-    const FVector Start = GetActorLocation() + FVector(0, 0, 20);
-    if (!GetWorld()->LineTraceSingleByChannel(Hit, Start, Start - FVector(0, 0, 200), ECC_Visibility, Query))
+    // on a narrow ledge the centre can hang over the edge: then take the floor under the rim
+    bool bFloor = false;
+    const float Rim = BaseWidth * .45f;
+    for (const FVector& Offset : { FVector::ZeroVector, FVector(Rim, 0, 0), FVector(-Rim, 0, 0), FVector(0, Rim, 0), FVector(0, -Rim, 0) })
     {
-        return;
+        const FVector Start = GetActorLocation() + Offset + FVector(0, 0, 20);
+        bFloor = GetWorld()->LineTraceSingleByChannel(Hit, Start, Start - FVector(0, 0, 20 + MaxBaseDrop), ECC_Visibility, Query);
+        if (bFloor) break;
     }
+    if (!bFloor) return;
     UPrimitiveComponent* Floor = Hit.GetComponent();
     if (!Floor) return;
 

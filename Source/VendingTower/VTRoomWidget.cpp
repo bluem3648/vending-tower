@@ -341,7 +341,7 @@ void UVTRoomWidget::RefreshRoom()
 	}
 	if (RuleFlowText)
 	{
-		const int32 ExploreSec = GS ? FMath::RoundToInt(GS->ExploreTime) : 10;
+		const int32 ExploreSec = GS ? FMath::RoundToInt(GS->ExploreTime) : 20;
 		const int32 StackSec = GS ? FMath::RoundToInt(GS->StackTime) : 10;
 		const int32 FightSec = GS ? FMath::RoundToInt(GS->FightTime) : 180;
 		const int32 ResultSec = GS ? FMath::RoundToInt(GS->ResultTime) : 8;

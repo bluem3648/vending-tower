@@ -171,8 +171,10 @@ void AVTPlayerController::PostInitializeComponents()
 		if (Phase == EVTMatchPhase::Explore)
 		{
 			Context->MapKey(ConfirmAction, EKeys::LeftMouseButton);
-			MapAxis(FlyUpDownAction, EKeys::SpaceBar, false, false);
-			MapAxis(FlyUpDownAction, EKeys::LeftControl, false, true);
+			// 이동은 싸움 단계와 같다: 점프·돌진·갈고리
+			Context->MapKey(JumpAction, EKeys::SpaceBar);
+			Context->MapKey(DashAction, EKeys::LeftShift);
+			Context->MapKey(HookAction, EKeys::Q);
 		}
 		else
 		{

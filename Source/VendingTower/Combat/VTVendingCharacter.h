@@ -8,6 +8,7 @@
 #include "VTVendingCharacter.generated.h"
 
 class AVTPlayerController;
+class AVTTower;
 class UAnimMontage;
 class UAnimSequence;
 class UMaterialInterface;
@@ -75,6 +76,10 @@ public:
     void StopForResult();
     void MakePracticeDummy();
     bool IsPracticeDummy() const { return bPracticeDummy; }
+    /** Picking a tower spot (AVTGhostPawn): moves like in the fight, but cannot hit anyone, and only its owner may see or hear it. */
+    virtual bool IsExplorer() const { return false; }
+    /** Whether this machine shows and plays this character's effects. */
+    bool ShowsEffectsHere() const;
 
     // ---- HP, knock-down, death (server applies, HUD reads) ----
     float GetHealth() const { return Health; }
@@ -97,6 +102,9 @@ public:
     void PlayHitConfirmShake(float Strength);
 
 protected:
+    /** What the crosshair is on. */
+    FVector GetAimPoint() const;
+
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual bool CanJumpInternal_Implementation() const override;
     virtual void Tick(float DeltaSeconds) override;
@@ -211,6 +219,7 @@ private:
     friend class UVTAnimNotify_Hit;
     friend class FVTPracticeDummyTest;
     friend class FVTPracticeStackTest;
+    friend class FVTGhostAnchorTest;
     friend class FVTCombatFallbackTest;
     friend class FVTCharacterMotionTest;
     friend class UVTVendingMovementComponent;
@@ -364,7 +373,8 @@ private:
     UPROPERTY(EditDefaultsOnly, Category="VT|Art|Anim") TArray<TObjectPtr<UAnimSequence>> EmoteAnims;
     void TrySkill(uint8 Skill);
     bool CanUseSkill() const;
-    FVector GetAimPoint() const;
+    /** Server: one of my skills hit a tower item. Damages the top item; false for my own tower. */
+    bool HitTowerWithSkill(AVTTower* Tower, float Damage);
     void FaceAim(const FVector& AimPoint);
     void CancelSkills();
     void UpdateSkills(float DeltaSeconds);

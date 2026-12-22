@@ -99,7 +99,7 @@ FString UVTSessionSubsystem::BuildListenOptions(const FVTRoomCreateOptions& Opti
 	FString Params = FString::Printf(TEXT("listen?Players=%d"), Options.GetEffectiveMaxPlayers());
 	if (Options.bQuickMatch)
 	{
-		Params += TEXT("?Explore=5?Stack=8?Fight=60?Result=6");
+		Params += TEXT("?Explore=10?Stack=8?Fight=60?Result=6");
 	}
 	return Params;
 }
