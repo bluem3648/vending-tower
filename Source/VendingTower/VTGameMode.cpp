@@ -484,6 +484,7 @@ void AVTGameMode::StartExplore()
 		GS->FinalTowers.Reset();
 	}
 	EliminatedPlayers.Reset();
+	EliminationStep = 0;
 	MatchTowers.Reset();
 	SetPhase(EVTMatchPhase::Explore, ExploreDuration, &AVTGameMode::StartStack);
 }
@@ -700,32 +701,44 @@ void AVTGameMode::HandleTowerCollapsed(AVTTower* CollapsedTower)
 	{
 		return;
 	}
-	EliminatedPlayers.Add(const_cast<APlayerState*>(CollapsedPS));
-	UE_LOG(LogVendingTower, Log, TEXT("[Match] 탑 붕괴: %s 탈락"), *CollapsedPS->GetPlayerName());
+	APlayerState* Fallen = const_cast<APlayerState*>(CollapsedPS);
+	EliminatedPlayers.Add({ Fallen, ++EliminationStep });
+	UE_LOG(LogVendingTower, Log, TEXT("[Match] 탑 붕괴: %s 탈락 (%d번째)"), *CollapsedPS->GetPlayerName(), EliminationStep);
 
 	CheckLastStanding();
+	MakeSpectator(Fallen);   // 싸움이 아직 계속되면 관전으로
 }
 
 void AVTGameMode::EliminateEmptyTowers()
 {
-	bool bAny = false;
+	// 싸움 시작과 함께 동시에 탈락하므로 모두 같은 순번
+	TArray<AVTPlayerState*> Empty;
 	for (const AController* PC : GetMatchPlayers())
 	{
 		AVTPlayerState* PS = PC->GetPlayerState<AVTPlayerState>();
 		const AVTTower* Stack = PS ? Cast<AVTTower>(PS->Tower) : nullptr;
-		if (!Stack || Stack->GetItemCount() > 0)
+		if (!Stack || Stack->GetItemCount() > 0 || IsEliminated(PS))
 		{
 			continue;
 		}
+		Empty.Add(PS);
+	}
+	if (Empty.IsEmpty())
+	{
+		return;
+	}
+	++EliminationStep;
+	for (AVTPlayerState* PS : Empty)
+	{
 		PS->bStackedNothing = true;
 		PS->ForceNetUpdate();
-		EliminatedPlayers.Add(PS);
-		bAny = true;
+		EliminatedPlayers.Add({ PS, EliminationStep });
 		UE_LOG(LogVendingTower, Log, TEXT("[Match] 쌓은 물건 없음: %s 탈락"), *PS->GetPlayerName());
 	}
-	if (bAny)
+	CheckLastStanding();
+	for (AVTPlayerState* PS : Empty)
 	{
-		CheckLastStanding();
+		MakeSpectator(PS);
 	}
 }
 
@@ -757,7 +770,60 @@ void AVTGameMode::CheckLastStanding()
 
 bool AVTGameMode::IsEliminated(const APlayerState* PS) const
 {
-	return PS && EliminatedPlayers.ContainsByPredicate([PS](const TWeakObjectPtr<APlayerState>& Out) { return Out.Get() == PS; });
+	return GetEliminationStep(PS) > 0;
+}
+
+int32 AVTGameMode::GetEliminationStep(const APlayerState* PS) const
+{
+	const FEliminated* Found = PS ? EliminatedPlayers.FindByPredicate([PS](const FEliminated& Out) { return Out.Player.Get() == PS; }) : nullptr;
+	return Found ? Found->Step : 0;
+}
+
+int32 AVTGameMode::ComputeRank(const APlayerState* PS) const
+{
+	const AVTPlayerState* Mine = Cast<AVTPlayerState>(PS);
+	const AVTGameState* GS = GetVTGameState();
+	if (!Mine || !GS)
+	{
+		return 0;
+	}
+	const int32 MyStep = GetEliminationStep(Mine);
+	int32 Rank = 1;
+	for (const APlayerState* Other : GS->PlayerArray)
+	{
+		const AVTPlayerState* Rival = Cast<AVTPlayerState>(Other);
+		if (!Rival || Rival == Mine || Rival->IsOnlyASpectator())
+		{
+			continue;
+		}
+		const int32 RivalStep = GetEliminationStep(Rival);
+		const bool bAhead = MyStep == 0
+			? RivalStep == 0 && Rival->TowerHeight > Mine->TowerHeight + UE_KINDA_SMALL_NUMBER   // 살아남은 사람끼리는 높이순
+			: RivalStep == 0 || RivalStep > MyStep;                                                // 탈락했으면 늦게 탈락한 사람이 위
+		Rank += bAhead;
+	}
+	return Rank;
+}
+
+void AVTGameMode::MakeSpectator(APlayerState* PS)
+{
+	const AVTGameState* GS = GetVTGameState();
+	AController* PC = PS ? PS->GetOwningController() : nullptr;
+	if (!GS || GS->CurrentPhase != EVTMatchPhase::Fight || !PC)
+	{
+		return;
+	}
+	const APawn* Old = PC->GetPawn();
+	const FVector Location = (Old ? Old->GetActorLocation() : ProjectToGround(FVector(0.0, 0.0, 500.0), nullptr)) + FVector(0.0, 0.0, 60.0);
+	const FRotator Rotation(0.f, PC->GetControlRotation().Yaw, 0.f);
+	const TSubclassOf<APawn> Class = GhostPawnClass && GhostPawnClass->IsChildOf(AVTGhostPawn::StaticClass())
+		? GhostPawnClass : TSubclassOf<APawn>(AVTGhostPawn::StaticClass());
+	if (AVTGhostPawn* Ghost = Cast<AVTGhostPawn>(SwapPawn(PC, Class, Location, Rotation)))
+	{
+		Ghost->bOnlyRelevantToOwner = true;   // 탐색 때처럼 다른 사람에게는 보이지 않는다
+		Ghost->BecomeSpectator();
+		UE_LOG(LogVendingTower, Log, TEXT("[Match] %s 관전 시작"), *PS->GetPlayerName());
+	}
 }
 
 void AVTGameMode::PublishFinalTowers()
@@ -773,12 +839,8 @@ void AVTGameMode::PublishFinalTowers()
 		if (PS && GS->PlayerArray.Contains(PS))
 		{
 			Record.bStackedNothing = PS->bStackedNothing;
-			Record.Rank = 1;
-			for (const APlayerState* Other : GS->PlayerArray)
-			{
-				const AVTPlayerState* Rival = Cast<AVTPlayerState>(Other);
-				Record.Rank += Rival && !Rival->IsOnlyASpectator() && Rival->TowerHeight > PS->TowerHeight + UE_KINDA_SMALL_NUMBER;
-			}
+			Record.bEliminated = IsEliminated(PS);
+			Record.Rank = ComputeRank(PS);
 		}
 		GS->FinalTowers.Add(Record);
 	}

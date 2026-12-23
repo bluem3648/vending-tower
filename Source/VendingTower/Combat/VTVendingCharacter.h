@@ -82,6 +82,8 @@ public:
     bool IsHookPulling() const { return bHookPulling; }
     /** Picking a tower spot (AVTGhostPawn): moves like in the fight, but cannot hit anyone, and only its owner may see or hear it. */
     virtual bool IsExplorer() const { return false; }
+    /** An explorer whose tower fell: it roams the fight unseen instead of picking a spot. */
+    virtual bool IsSpectating() const { return false; }
     /** Whether this machine shows and plays this character's effects. */
     bool ShowsEffectsHere() const;
 
@@ -232,6 +234,7 @@ private:
     friend class AVTBotController;
     friend class AVTTutorial;
     friend class FVTBotMoveTest;
+    friend class FVTThreeWayLastStandingTest;
 
     bool IsInResultPhase() const;
 

@@ -23,7 +23,13 @@ class VENDINGTOWER_API AVTGhostPawn : public AVTVendingCharacter, public IVTTowe
 public:
     AVTGhostPawn(const FObjectInitializer& ObjectInitializer);
     virtual bool IsExplorer() const override { return true; }
+    virtual bool IsSpectating() const override { return bSpectating; }
     virtual void Tick(float DeltaSeconds) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    /** Server: this player's tower fell in the fight. It roams unseen until the round ends and touches nothing
+        but the world: fighters, towers, thrown items and hooks all pass through. Call right after spawning. */
+    void BecomeSpectator();
 
     virtual FVector GetTowerAnchor_Implementation() const override;
 
@@ -78,6 +84,13 @@ private:
     friend class FVTTowerRevealTest;
 
     bool IsExploring() const;
+    void ApplySpectatorCollision();
+
+    UPROPERTY(ReplicatedUsing = OnRep_Spectating)
+    bool bSpectating = false;
+
+    UFUNCTION()
+    void OnRep_Spectating() { ApplySpectatorCollision(); }
     bool TraceFloor(const FVector& Start, const FVector& End, FHitResult& Hit) const;
     /** Where the plate floats: PlateDistance ahead along the crosshair, or closer, on whatever is in the way. */
     FVector GetAimedPlate() const;

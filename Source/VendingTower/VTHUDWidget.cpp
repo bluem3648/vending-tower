@@ -721,6 +721,16 @@ void UVTHUDWidget::TickFighter(float DeltaSeconds)
 
 FText UVTHUDWidget::GetControlsHint(EVTMatchPhase Phase) const
 {
+	// 탑이 무너져 탈락했으면 남은 싸움을 보이지 않는 고스트로 관전한다
+	const APlayerController* Owner = GetOwningPlayer();
+	const AVTVendingCharacter* Body = Owner ? Cast<AVTVendingCharacter>(Owner->GetPawn()) : nullptr;
+	if (Phase == EVTMatchPhase::Fight && Body && Body->IsSpectating())
+	{
+		const AVTPlayerController* PC = Cast<AVTPlayerController>(Owner);
+		return PC && PC->IsUsingGamepad()
+			? LOCTEXT("PadSpectate", "탈락! 관전 중  ·  왼쪽 스틱 이동  ·  A 점프  ·  B 돌진  ·  LB 갈고리")
+			: LOCTEXT("HintSpectate", "탈락! 관전 중  ·  WASD 이동  ·  Space 점프  ·  Shift 돌진  ·  Q 갈고리");
+	}
 	if (const AVTPlayerController* PC = Cast<AVTPlayerController>(GetOwningPlayer()); PC && PC->IsUsingGamepad())
 	{
 		switch (Phase)

@@ -196,9 +196,19 @@ void UVTResultWidget::ShowResult()
 		}
 	}
 
-	// 탑 높이 내림차순 정렬 (동점이면 PlayerId 순)
-	Players.Sort([](const AVTPlayerState& A, const AVTPlayerState& B)
+	// 순위는 서버가 정한다 (살아남은 사람은 높이순, 탈락한 사람은 늦게 탈락한 순). 기록이 없으면 높이로만
+	auto FindRecord = [GS](const AVTPlayerState* PS) -> const FVTTowerRecord*
 	{
+		return GS->FinalTowers.FindByPredicate([PS](const FVTTowerRecord& R) { return R.PlayerId == PS->GetPlayerId() && R.Rank > 0; });
+	};
+	Players.Sort([&FindRecord](const AVTPlayerState& A, const AVTPlayerState& B)
+	{
+		const FVTTowerRecord* RA = FindRecord(&A);
+		const FVTTowerRecord* RB = FindRecord(&B);
+		if (RA && RB && RA->Rank != RB->Rank)
+		{
+			return RA->Rank < RB->Rank;
+		}
 		if (!FMath::IsNearlyEqual(A.TowerHeight, B.TowerHeight))
 		{
 			return A.TowerHeight > B.TowerHeight;
@@ -261,10 +271,16 @@ void UVTResultWidget::ShowResult()
 		}
 
 		const AVTPlayerState* PS = Players[i];
-		if (i > 0 && !FMath::IsNearlyEqual(PS->TowerHeight, Players[i - 1]->TowerHeight))
+		const FVTTowerRecord* Record = FindRecord(PS);
+		if (Record)
+		{
+			CurrentRank = Record->Rank;
+		}
+		else if (i > 0 && !FMath::IsNearlyEqual(PS->TowerHeight, Players[i - 1]->TowerHeight))
 		{
 			CurrentRank = i + 1;
 		}
+		const bool bFell = Record ? Record->bEliminated : (GS->bWonByCollapse && FMath::IsNearlyZero(PS->TowerHeight));
 		const bool bIsMe = (PS == Mine);
 		const bool bIsWinner = (GS->WinnerPlayerState == PS) || (bDraw && CurrentRank == 1);
 		const FLinearColor Accent = (CurrentRank == 1 && !bDraw) ? Honey : (bIsMe ? Sky : Navy);
@@ -285,7 +301,7 @@ void UVTResultWidget::ShowResult()
 			{
 				RankLabel = FText::Format(LOCTEXT("RankNothingFmt", "{0}위 · 못 쌓음"), FText::AsNumber(CurrentRank));
 			}
-			else if (!bIsWinner && GS->bWonByCollapse && FMath::IsNearlyZero(PS->TowerHeight))
+			else if (!bIsWinner && bFell)
 			{
 				RankLabel = FText::Format(LOCTEXT("RankCollapsedFmt", "{0}위 · 탑 붕괴"), FText::AsNumber(CurrentRank));
 			}

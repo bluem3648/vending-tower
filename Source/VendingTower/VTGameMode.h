@@ -181,9 +181,22 @@ protected:
 	/** 탈락하지 않은 사람이 한 명 이하면 결과로 */
 	void CheckLastStanding();
 
-	/** 이번 판에서 탑이 무너져 탈락한 플레이어 */
-	TArray<TWeakObjectPtr<APlayerState>> EliminatedPlayers;
+	/** 이번 판에서 탑이 무너져 탈락한 플레이어. Step 은 몇 번째로 탈락했는지 (같은 순간에 탈락하면 같은 값) */
+	struct FEliminated
+	{
+		TWeakObjectPtr<APlayerState> Player;
+		int32 Step = 0;
+	};
+	TArray<FEliminated> EliminatedPlayers;
+	int32 EliminationStep = 0;
 	bool IsEliminated(const APlayerState* PS) const;
+	/** 탈락하지 않았으면 0 */
+	int32 GetEliminationStep(const APlayerState* PS) const;
+	/** 순위: 살아남은 사람이 위, 그 안에서는 탑 높이순. 탈락한 사람은 늦게 탈락할수록 위 */
+	int32 ComputeRank(const APlayerState* PS) const;
+
+	/** 싸움이 계속되는 동안 탈락한 플레이어는 탐색 때의 고스트가 되어 보이지 않게 돌아다니며 관전한다 */
+	void MakeSpectator(APlayerState* PS);
 
 	AVTGameState* GetVTGameState() const;
 	/** 사람과 AI 모두. 사람이 먼저 */

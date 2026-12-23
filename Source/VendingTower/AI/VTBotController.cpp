@@ -85,7 +85,8 @@ void AVTBotController::Tick(float DeltaSeconds)
 		if (AVTCranePawn* Crane = Cast<AVTCranePawn>(GetPawn())) TickStack(Crane);
 		break;
 	case EVTMatchPhase::Fight:
-		if (AVTVendingCharacter* Fighter = Cast<AVTVendingCharacter>(GetPawn())) TickFight(Fighter);
+		// 탑이 무너져 탈락한 AI는 보이지 않는 고스트로 가만히 관전만 한다
+		if (AVTVendingCharacter* Fighter = Cast<AVTVendingCharacter>(GetPawn()); Fighter && !Fighter->IsExplorer()) TickFight(Fighter);
 		break;
 	default:
 		break;

@@ -480,7 +480,7 @@ void AVTVendingCharacter::UpdateGuardMovement()
 AController* AVTVendingCharacter::GetFightController() const
 {
     AController* PC = GetController();
-    const EVTMatchPhase ActivePhase = IsExplorer() ? EVTMatchPhase::Explore : EVTMatchPhase::Fight;
+    const EVTMatchPhase ActivePhase = IsExplorer() && !IsSpectating() ? EVTMatchPhase::Explore : EVTMatchPhase::Fight;
     return VTMatch::IsPlayer(PC) && PC->GetPawn() == this && VTMatch::GetPhase(PC) == ActivePhase ? PC : nullptr;
 }
 

@@ -431,7 +431,7 @@ void AVTVendingCharacter::UpdateSkills(float DeltaSeconds)
             for (const FOverlapResult& Overlap : Overlaps)
             {
                 AVTVendingCharacter* Other = Cast<AVTVendingCharacter>(Overlap.GetActor());
-                if (!Other || Other == this || Other->bDead || Other->IsKnockedDown()) continue;
+                if (!Other || Other == this || Other->bDead || Other->IsKnockedDown() || Other->IsExplorer()) continue;
                 if (Other->bIsGuarding)
                 {
                     if (!Other->bPracticeDummy) Other->LaunchCharacter(DashDir * 500.f, true, false);

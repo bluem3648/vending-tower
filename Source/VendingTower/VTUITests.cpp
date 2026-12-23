@@ -10,6 +10,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
+#include "Combat/VTVendingCharacter.h"
 #include "Items/VTTower.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/PackageName.h"
@@ -576,6 +577,7 @@ bool FVTThreeWayLastStandingTest::RunTest(const FString& Parameters)
 		}
 		PC->PlayerState = PS;
 		PS->SetOwner(PC);
+		PS->SetPlayerId(i + 1);   // 결과 기록은 PlayerId 로 찾는다
 		GS->PlayerArray.AddUnique(PS);
 		States[i] = PS;
 		Controllers[i] = PC;
@@ -602,11 +604,113 @@ bool FVTThreeWayLastStandingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Fight continues with two left"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
 	TestNull(TEXT("No winner yet"), GS->WinnerPlayerState.Get());
 
+	// P2 watches the rest of the fight as an unseen explorer that cannot fight
+	const AVTVendingCharacter* Watcher = Cast<AVTVendingCharacter>(Controllers[1]->GetPawn());
+	if (TestNotNull(TEXT("Knocked-out player keeps a pawn"), Watcher))
+	{
+		TestTrue(TEXT("Knocked-out player becomes an explorer"), Watcher->IsExplorer());
+		TestTrue(TEXT("and spectates"), Watcher->IsSpectating());
+		TestTrue(TEXT("unseen by others"), Watcher->bOnlyRelevantToOwner);
+		TestNotNull(TEXT("can still move around"), Watcher->GetFightController());
+		TestTrue(TEXT("can use moves like dash and hook"), Watcher->CanUseSkill());
+		TestFalse(TEXT("but cannot emote or fight"), Watcher->CanEmote());
+	}
+	const AVTVendingCharacter* StillFighting = Cast<AVTVendingCharacter>(Controllers[0]->GetPawn());
+	TestTrue(TEXT("Players still standing keep fighting"), StillFighting && !StillFighting->IsExplorer());
+
 	// second collapse leaves P3 as the last one standing
 	Towers[0]->ApplyDamageToTop(100.f, Controllers[2]);
 	TestEqual(TEXT("Result after second collapse"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
 	TestEqual(TEXT("Last one standing wins"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(States[2]));
 	TestTrue(TEXT("Won by collapse"), GS->bWonByCollapse);
+
+	// places: the survivor first, then whoever fell later
+	auto RankOf = [GS](const AVTPlayerState* PS)
+	{
+		const FVTTowerRecord* Record = GS->FinalTowers.FindByPredicate([PS](const FVTTowerRecord& R) { return R.PlayerId == PS->GetPlayerId(); });
+		return Record ? Record->Rank : -1;
+	};
+	TestEqual(TEXT("Survivor is 1st"), RankOf(States[2]), 1);
+	TestEqual(TEXT("Second to fall is 2nd"), RankOf(States[0]), 2);
+	TestEqual(TEXT("First to fall is 3rd"), RankOf(States[1]), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVTThreeWayTimeUpRanksTest, "VendingTower.Flow.ThreeWayTimeUpRanks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVTThreeWayTimeUpRanksTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CreateUITestWorld();
+	if (!TestNotNull(TEXT("Test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+
+	AVTGameMode* GM = World->SpawnActor<AVTGameMode>();
+	AVTGameState* GS = World->SpawnActor<AVTGameState>();
+	if (!TestNotNull(TEXT("GameMode"), GM) || !TestNotNull(TEXT("GameState"), GS))
+	{
+		return false;
+	}
+	GM->PlayerStateClass = AVTPlayerState::StaticClass();
+	GM->GameState = GS;
+	World->SetGameState(GS);
+
+	AVTPlayerState* States[3] = {};
+	AVTPlayerController* Controllers[3] = {};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		AVTPlayerController* PC = World->SpawnActor<AVTPlayerController>();
+		AVTPlayerState* PS = World->SpawnActor<AVTPlayerState>();
+		if (!TestNotNull(TEXT("Controller"), PC) || !TestNotNull(TEXT("PlayerState"), PS))
+		{
+			return false;
+		}
+		PC->PlayerState = PS;
+		PS->SetOwner(PC);
+		PS->SetPlayerId(i + 1);
+		GS->PlayerArray.AddUnique(PS);
+		States[i] = PS;
+		Controllers[i] = PC;
+	}
+
+	GM->SkipPhase();
+	GM->SkipPhase();
+	AVTTower* Towers[3] = {};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		Towers[i] = Cast<AVTTower>(States[i]->Tower);
+		if (!TestNotNull(TEXT("Tower spawned"), Towers[i]))
+		{
+			return false;
+		}
+		Towers[i]->AddItem(EVTItemKind::Snack, 0.f, 200.f);
+	}
+	Towers[2]->AddItem(EVTItemKind::Snack, 0.f, 200.f);   // P3 is the tallest
+	GM->SkipPhase();
+	TestEqual(TEXT("Entered Fight"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+
+	Towers[1]->ApplyDamageToTop(100.f, Controllers[2]);
+	TestEqual(TEXT("P2 knocked out, fight goes on"), GM->GetCurrentPhase(), EVTMatchPhase::Fight);
+
+	GM->SkipPhase();   // time is up with P1 and P3 still standing
+	TestEqual(TEXT("Result"), GM->GetCurrentPhase(), EVTMatchPhase::Result);
+	TestEqual(TEXT("Tallest survivor wins"), GS->WinnerPlayerState.Get(), static_cast<APlayerState*>(States[2]));
+
+	auto RankOf = [GS](const AVTPlayerState* PS)
+	{
+		const FVTTowerRecord* Record = GS->FinalTowers.FindByPredicate([PS](const FVTTowerRecord& R) { return R.PlayerId == PS->GetPlayerId(); });
+		return Record ? Record->Rank : -1;
+	};
+	TestEqual(TEXT("Tallest survivor 1st"), RankOf(States[2]), 1);
+	TestEqual(TEXT("Shorter survivor 2nd"), RankOf(States[0]), 2);
+	TestEqual(TEXT("Knocked out 3rd"), RankOf(States[1]), 3);
 	return true;
 }
 

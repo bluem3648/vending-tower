@@ -14,6 +14,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputAction.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -154,10 +155,37 @@ void AVTGhostPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
     }
 }
 
+void AVTGhostPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AVTGhostPawn, bSpectating);
+}
+
+void AVTGhostPawn::BecomeSpectator()
+{
+    bSpectating = true;
+    ApplySpectatorCollision();
+    ForceNetUpdate();
+}
+
+void AVTGhostPawn::ApplySpectatorCollision()
+{
+    if (!bSpectating) return;
+    // Only the world holds it up. Towers, thrown items and hooks pass through it, so nobody in the fight can feel it.
+    UCapsuleComponent* Capsule = GetCapsuleComponent();
+    for (const ECollisionChannel Channel : { ECC_WorldDynamic, ECC_PhysicsBody, ECC_Vehicle, ECC_Destructible, ECC_Visibility })
+    {
+        Capsule->SetCollisionResponseToChannel(Channel, ECR_Ignore);
+    }
+    GetCharacterMovement()->bEnablePhysicsInteraction = false;
+    AnchorPreview->SetVisibility(false);
+    ConfirmedMark->SetVisibility(false);
+}
+
 bool AVTGhostPawn::IsExploring() const
 {
     const AController* PC = GetController();
-    return VTMatch::IsPlayer(PC) && PC->GetPawn() == this && VTMatch::GetPhase(PC) == EVTMatchPhase::Explore;
+    return !bSpectating && VTMatch::IsPlayer(PC) && PC->GetPawn() == this && VTMatch::GetPhase(PC) == EVTMatchPhase::Explore;
 }
 
 void AVTGhostPawn::Tick(float DeltaSeconds)

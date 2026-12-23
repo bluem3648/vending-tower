@@ -36,6 +36,10 @@ struct FVTTowerRecord
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT")
 	bool bStackedNothing = false;
+
+	/** 싸움 중 탑이 무너져(또는 못 쌓아서) 탈락했는지 */
+	UPROPERTY(BlueprintReadOnly, Category = "VT")
+	bool bEliminated = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVTOnPhaseChangedSignature, EVTMatchPhase, NewPhase);
