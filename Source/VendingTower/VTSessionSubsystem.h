@@ -38,10 +38,6 @@ struct FVTRoomCreateOptions
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
 	bool bSoloPractice = false;
 
-	/** true 면 빠른 한 판 (탐색 5초 / 쌓기 8초 / 싸움 60초 / 결과 6초) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT")
-	bool bQuickMatch = false;
-
 	/** 혼자(MaxPlayers=1)일 때 함께 싸울 AI 수 (0: 연습, 1~2: AI 대전) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VT", meta = (ClampMin = "0", ClampMax = "2"))
 	int32 BotCount = 0;
@@ -89,9 +85,6 @@ struct FVTMatchInfo
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT")
 	int32 PingMs = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "VT")
-	bool bQuickMatch = false;
 
 	UPROPERTY(BlueprintReadOnly, Category = "VT")
 	bool bInProgress = false;
@@ -217,7 +210,6 @@ public:
 	static const FName GameKey;
 	static const FString GameValue;
 	static const FName RoomNameKey;
-	static const FName QuickMatchKey;
 	static const FName InProgressKey;
 	static const FName ArenaKey;
 

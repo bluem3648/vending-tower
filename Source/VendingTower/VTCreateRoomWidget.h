@@ -61,8 +61,6 @@ protected:
 	UWidget* BuildMapPicker();
 	void SelectBots(int32 Count);
 	void SelectLevel(EVTBotLevel Level);
-	UFUNCTION() void HandleNormalSpeedClicked();
-	UFUNCTION() void HandleQuickSpeedClicked();
 	UFUNCTION() void HandleRoomNameChanged(const FText& NewText);
 	UFUNCTION() void HandleRoomNameCommitted(const FText& Text, ETextCommit::Type CommitMethod);
 	UFUNCTION() void HandleMatchCreated();
@@ -85,9 +83,6 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapQuestion;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapNameText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapCountText;
-	UPROPERTY(Transient) TObjectPtr<UButton> NormalSpeedButton;
-	UPROPERTY(Transient) TObjectPtr<UButton> QuickSpeedButton;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> SummaryTimeText;
 	UPROPERTY(Transient) TObjectPtr<UBorder> StatusBanner;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatusText;
 	UPROPERTY(Transient) TObjectPtr<UButton> ConfirmButton;
@@ -98,7 +93,6 @@ protected:
 	int32 SelectedArena = 0;
 	int32 SelectedBots = 1;
 	EVTBotLevel SelectedLevel = EVTBotLevel::Normal;
-	bool bQuickMatch = false;
 	bool bBusy = false;
 	static constexpr int32 MaxRoomNameLength = 24;
 };

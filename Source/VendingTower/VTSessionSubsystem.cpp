@@ -38,7 +38,6 @@ namespace
 const FName UVTSessionSubsystem::GameKey(TEXT("GAME"));
 const FString UVTSessionSubsystem::GameValue(TEXT("VendingTower"));
 const FName UVTSessionSubsystem::RoomNameKey(TEXT("ROOM_NAME"));
-const FName UVTSessionSubsystem::QuickMatchKey(TEXT("QUICK_MATCH"));
 const FName UVTSessionSubsystem::InProgressKey(TEXT("IN_PROGRESS"));
 const FName UVTSessionSubsystem::ArenaKey(TEXT("ARENA"));
 
@@ -137,10 +136,6 @@ FString UVTSessionSubsystem::BuildListenOptions(const FVTRoomCreateOptions& Opti
 	if (Bots > 0)
 	{
 		Params += FString::Printf(TEXT("?Bots=%d?BotLevel=%d"), Bots, static_cast<int32>(Options.BotLevel));
-	}
-	if (Options.bQuickMatch)
-	{
-		Params += TEXT("?Explore=10?Stack=8?Fight=60?Result=6");
 	}
 	return Params;
 }
@@ -422,7 +417,6 @@ void UVTSessionSubsystem::StartCreate()
 	Settings.bAllowJoinInProgress = true;
 	Settings.Set(GameKey, GameValue, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(RoomNameKey, ActiveRoomOptions.RoomName, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
-	Settings.Set(QuickMatchKey, ActiveRoomOptions.bQuickMatch ? 1 : 0, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(InProgressKey, 0, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	Settings.Set(ArenaKey, ActiveRoomOptions.ArenaIndex, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 
@@ -666,10 +660,6 @@ void UVTSessionSubsystem::HandleFindComplete(bool bOk)
 		{
 			Info.RoomName = FText::Format(LOCTEXT("RoomOf", "{0}의 방"), FText::FromString(Info.HostName)).ToString();
 		}
-		int32 QuickFlag = 0;
-		Result.Session.SessionSettings.Get(QuickMatchKey, QuickFlag);
-		Info.bQuickMatch = QuickFlag != 0;
-
 		int32 InProgressFlag = 0;
 		Result.Session.SessionSettings.Get(InProgressKey, InProgressFlag);
 		Info.bInProgress = InProgressFlag != 0;

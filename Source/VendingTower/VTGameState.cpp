@@ -21,7 +21,6 @@ void AVTGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AVTGameState, bSeriesOver);
 	DOREPLIFETIME(AVTGameState, SeriesWinner);
 	DOREPLIFETIME(AVTGameState, RoomName);
-	DOREPLIFETIME(AVTGameState, bQuickMatch);
 	DOREPLIFETIME(AVTGameState, MaxMatchPlayers);
 	DOREPLIFETIME(AVTGameState, BotCount);
 	DOREPLIFETIME(AVTGameState, BotLevel);
@@ -51,7 +50,7 @@ void AVTGameState::SetPhase(EVTMatchPhase NewPhase, float Duration)
 	OnRep_CurrentPhase();
 }
 
-void AVTGameState::SetRoomInfo(const FString& InRoomName, bool bInQuickMatch, int32 InMaxPlayers,
+void AVTGameState::SetRoomInfo(const FString& InRoomName, int32 InMaxPlayers,
 	float InExploreTime, float InStackTime, float InFightTime, float InResultTime)
 {
 	if (!HasAuthority())
@@ -60,7 +59,6 @@ void AVTGameState::SetRoomInfo(const FString& InRoomName, bool bInQuickMatch, in
 	}
 
 	RoomName = InRoomName;
-	bQuickMatch = bInQuickMatch;
 	MaxMatchPlayers = FMath::Max(1, InMaxPlayers);
 	ExploreTime = InExploreTime;
 	StackTime = InStackTime;

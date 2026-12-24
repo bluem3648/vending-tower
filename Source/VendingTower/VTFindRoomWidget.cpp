@@ -327,13 +327,6 @@ void UVTFindRoomWidget::PopulateRooms(const TArray<FVTMatchInfo>& Matches)
 		MapSlot->SetVerticalAlignment(VAlign_Center);
 		MapSlot->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
 
-		UBorder* SpeedChip = MakeBadge(WidgetTree, *FString::Printf(TEXT("RoomSpeed_%d"), i),
-			Match.bQuickMatch ? LOCTEXT("QuickChip", "빠른 판") : LOCTEXT("NormalChip", "기본"),
-			Match.bQuickMatch ? Honey : Cream, Navy, 12, Dummy, FMargin(10.f, 4.f), 2.f);
-		UHorizontalBoxSlot* SpeedSlot = Row->AddChildToHorizontalBox(SpeedChip);
-		SpeedSlot->SetVerticalAlignment(VAlign_Center);
-		SpeedSlot->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
-
 		const FText StateLabel = bFull
 			? LOCTEXT("Full", "가득 참")
 			: (Match.bInProgress ? LOCTEXT("Playing", "게임 중") : LOCTEXT("Waiting", "대기 중"));

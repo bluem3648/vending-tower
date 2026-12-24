@@ -101,9 +101,6 @@ public:
 	FString RoomName;
 
 	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
-	bool bQuickMatch = false;
-
-	UPROPERTY(ReplicatedUsing = OnRep_RoomInfo, BlueprintReadOnly, Category = "VT|Room")
 	int32 MaxMatchPlayers = 2;
 
 	/** MaxMatchPlayers 중 AI 자리 수와 난이도 */
@@ -136,7 +133,7 @@ public:
 	void SetPhase(EVTMatchPhase NewPhase, float Duration);
 
 	/** 서버 전용. 방 정보를 설정하고 복제한다 */
-	void SetRoomInfo(const FString& InRoomName, bool bInQuickMatch, int32 InMaxPlayers,
+	void SetRoomInfo(const FString& InRoomName, int32 InMaxPlayers,
 		float InExploreTime, float InStackTime, float InFightTime, float InResultTime);
 
 	/** 방장이 바꿀 수 있는 시간: 0 자리 찾기, 1 쌓기, 2 싸움 */

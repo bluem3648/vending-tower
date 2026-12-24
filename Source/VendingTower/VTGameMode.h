@@ -219,5 +219,4 @@ public:
 	void (AVTGameMode::*PendingNext)() = nullptr;
 	bool bMatchStarted = false;
 	FString RoomName;   // 비어 있으면 화면마다 자기 언어로 기본 이름을 보여 준다
-	bool bQuickMatch = false;
 };

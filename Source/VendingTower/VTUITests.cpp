@@ -217,7 +217,6 @@ bool FVTFindRoomPopulateTest::RunTest(const FString& Parameters)
 	OpenRoom.CurrentPlayers = 1;
 	OpenRoom.MaxPlayers = 2;
 	OpenRoom.PingMs = 28;
-	OpenRoom.bQuickMatch = true;
 	OpenRoom.ArenaIndex = 1;
 	Matches.Add(OpenRoom);
 
@@ -300,8 +299,8 @@ bool FVTReturnToRoomFlowTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Everyone sees the new fight time"), GS->GetRoomTime(2), 210.f);
 	TestEqual(TEXT("The shortest time stays"), AVTGameState::StepRoomTime(1, 5.f, -1), 5.f);
 	TestEqual(TEXT("The longest time stays"), AVTGameState::StepRoomTime(2, 600.f, 1), 600.f);
-	TestEqual(TEXT("Quick match 8 seconds snaps up"), AVTGameState::StepRoomTime(1, 8.f, 1), 10.f);
-	TestEqual(TEXT("Quick match 8 seconds snaps down"), AVTGameState::StepRoomTime(1, 8.f, -1), 5.f);
+	TestEqual(TEXT("A time between steps snaps up"), AVTGameState::StepRoomTime(1, 8.f, 1), 10.f);
+	TestEqual(TEXT("A time between steps snaps down"), AVTGameState::StepRoomTime(1, 8.f, -1), 5.f);
 
 	HostPC->PlayerState = nullptr;   // 아래 흐름은 플레이어 없이 본다
 	GuestPC->Destroy();
@@ -779,7 +778,7 @@ bool FVTThreePlayerMatchAndLogoutTest::RunTest(const FString& Parameters)
 	GM->GameState = GS;
 	World->SetGameState(GS);
 	GM->PlayersToStart = 3;
-	GS->SetRoomInfo(TEXT("3인 난투"), false, 3, 10.f, 10.f, 180.f, 8.f);
+	GS->SetRoomInfo(TEXT("3인 난투"), 3, 10.f, 10.f, 180.f, 8.f);
 
 	auto MakePlayer = [World, GS](int32 PlayerId, const TCHAR* Name, bool bHost) -> AVTPlayerController*
 	{
@@ -919,7 +918,7 @@ bool FVTThreePlayerRoomAndResultTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	World->SetGameState(GS);
-	GS->SetRoomInfo(TEXT("셋이 한 판"), false, 3, 10.f, 10.f, 180.f, 8.f);
+	GS->SetRoomInfo(TEXT("셋이 한 판"), 3, 10.f, 10.f, 180.f, 8.f);
 
 	AVTPlayerState* PS1 = World->SpawnActor<AVTPlayerState>();
 	AVTPlayerState* PS2 = World->SpawnActor<AVTPlayerState>();

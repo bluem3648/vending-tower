@@ -115,15 +115,6 @@ void UVTCreateRoomWidget::BuildDefaultLayout()
 	SoloOptions = SoloBox;
 	LevelOptions = LevelBox;
 
-	Buttons.Reset();
-	AddLine(Form, TEXT("Speed"), LOCTEXT("Speed", "경기 속도"), MakeChoices(TEXT("Speed"), {
-		FChoice(TEXT("NormalSpeedButton"), LOCTEXT("Normal", "기본")),
-		FChoice(TEXT("QuickSpeedButton"), LOCTEXT("Quick", "빠르게")) }, Buttons));
-	NormalSpeedButton = Buttons[0];
-	QuickSpeedButton = Buttons[1];
-	SummaryTimeText = MakeCartoonText(WidgetTree, TEXT("SummaryTimeText"), FText::GetEmpty(), 14, Muted, Navy, 0, TEXT("Regular"), 0.f);
-	AddRow(Form, SummaryTimeText, 7.f, HAlign_Right);
-
 	// 상태 메시지 배너
 	StatusBanner = MakeCard(WidgetTree, TEXT("CreateStatusBanner"), SkySoft, 16.f, 2.5f, FMargin(16.f, 10.f));
 	StatusText = MakeCartoonText(WidgetTree, TEXT("CreateStatusText"), FText::GetEmpty(), 15, Navy, Navy, 0, TEXT("Bold"), 0.f);
@@ -187,8 +178,6 @@ void UVTCreateRoomWidget::NativeConstruct()
 	if (SoloButton)        { SoloButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleSoloClicked); SoloButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (DuoButton)         { DuoButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleDuoClicked); DuoButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (TrioButton)        { TrioButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleTrioClicked); TrioButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
-	if (NormalSpeedButton) { NormalSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleNormalSpeedClicked); NormalSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
-	if (QuickSpeedButton)  { QuickSpeedButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleQuickSpeedClicked); QuickSpeedButton->OnHovered.AddUniqueDynamic(this, &ThisClass::HandleButtonHovered); }
 	if (BotButtons.Num() == 3 && LevelButtons.Num() == 3)
 	{
 		BotButtons[0]->OnClicked.AddUniqueDynamic(this, &ThisClass::HandlePracticeClicked);
@@ -269,8 +258,6 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 	Pick(SoloButton, SelectedMaxPlayers == 1);
 	Pick(DuoButton, SelectedMaxPlayers == 2);
 	Pick(TrioButton, SelectedMaxPlayers == 3);
-	Pick(NormalSpeedButton, !bQuickMatch);
-	Pick(QuickSpeedButton, bQuickMatch);
 	for (int32 Index = 0; Index < BotButtons.Num(); ++Index)   Pick(BotButtons[Index], Index == SelectedBots);
 	for (int32 Index = 0; Index < LevelButtons.Num(); ++Index) Pick(LevelButtons[Index], Index == static_cast<int32>(SelectedLevel));
 
@@ -289,13 +276,6 @@ void UVTCreateRoomWidget::RefreshOptionVisuals()
 		MapNameText->SetText(bRandom ? LOCTEXT("RandomMap", "랜덤") : Arenas[SelectedArena].Name);
 		MapCountText->SetText(bRandom ? LOCTEXT("RandomMapHint", "아무 맵이나 골라요")
 			: FText::FromString(FString::Printf(TEXT("%d / %d"), SelectedArena + 1, Arenas.Num())));
-	}
-
-	if (SummaryTimeText)
-	{
-		SummaryTimeText->SetText(bQuickMatch
-			? LOCTEXT("SumQuick", "탐색 10초 · 쌓기 8초 · 싸움 1분")
-			: LOCTEXT("SumNormal", "탐색 20초 · 쌓기 10초 · 싸움 3분"));
 	}
 }
 
@@ -332,8 +312,6 @@ void UVTCreateRoomWidget::SetBusy(bool bInBusy)
 	for (UButton* Button : LevelButtons) Button->SetIsEnabled(!bBusy);
 	if (PrevMapButton)     PrevMapButton->SetIsEnabled(!bBusy);
 	if (NextMapButton)     NextMapButton->SetIsEnabled(!bBusy);
-	if (NormalSpeedButton) NormalSpeedButton->SetIsEnabled(!bBusy);
-	if (QuickSpeedButton)  QuickSpeedButton->SetIsEnabled(!bBusy);
 	if (RoomNameInput)     RoomNameInput->SetIsEnabled(!bBusy);
 
 	if (ConfirmButton)
@@ -429,20 +407,6 @@ void UVTCreateRoomWidget::HandleEasyClicked()     { SelectLevel(EVTBotLevel::Eas
 void UVTCreateRoomWidget::HandleMediumClicked()   { SelectLevel(EVTBotLevel::Normal); }
 void UVTCreateRoomWidget::HandleHardClicked()     { SelectLevel(EVTBotLevel::Hard); }
 
-void UVTCreateRoomWidget::HandleNormalSpeedClicked()
-{
-	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
-	bQuickMatch = false;
-	RefreshOptionVisuals();
-}
-
-void UVTCreateRoomWidget::HandleQuickSpeedClicked()
-{
-	VTAudio::Play2D(this, TEXT("SFX_VT_UI_Click"), 0.72f);
-	bQuickMatch = true;
-	RefreshOptionVisuals();
-}
-
 void UVTCreateRoomWidget::HandleRoomNameChanged(const FText& NewText)
 {
 	FString Str = NewText.ToString();
@@ -485,7 +449,6 @@ void UVTCreateRoomWidget::HandleCreateClicked()
 	Options.bSoloPractice = (SelectedMaxPlayers == 1);
 	Options.BotCount = SelectedMaxPlayers == 1 ? SelectedBots : 0;
 	Options.BotLevel = SelectedLevel;
-	Options.bQuickMatch = bQuickMatch;
 	const int32 ArenaCount = UVTSessionSubsystem::GetArenas().Num();
 	Options.ArenaIndex = SelectedArena < ArenaCount ? SelectedArena : FMath::RandRange(0, ArenaCount - 1);
 

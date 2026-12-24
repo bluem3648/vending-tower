@@ -110,13 +110,6 @@ void UVTRoomWidget::BuildDefaultLayout()
 	ModeSlot->SetVerticalAlignment(VAlign_Center);
 	ModeSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
 
-	UTextBlock* SpeedTxt = nullptr;
-	UBorder* SpeedBadge = MakeBadge(WidgetTree, TEXT("RoomSpeedBadge"), LOCTEXT("Normal", "기본 한 판"), Paper, Navy, 13, SpeedTxt, FMargin(12.f, 5.f), 2.5f);
-	SpeedBadgeText = SpeedTxt;
-	UHorizontalBoxSlot* SpeedSlot = MetaRow->AddChildToHorizontalBox(SpeedBadge);
-	SpeedSlot->SetVerticalAlignment(VAlign_Center);
-	SpeedSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
-
 	UTextBlock* MapTxt = nullptr;
 	MapBadge = MakeBadge(WidgetTree, TEXT("RoomMapBadge"), UVTSessionSubsystem::GetArenaName(0), SkySoft, Navy, 13, MapTxt, FMargin(12.f, 5.f), 2.5f);
 	MapBadgeText = MapTxt;
@@ -390,7 +383,6 @@ void UVTRoomWidget::RefreshRoom()
 	const int32 MaxPlayers = GS ? FMath::Clamp(GS->MaxMatchPlayers, 1, 3) : 2;
 	const bool bSolo = MaxPlayers == 1;
 	const bool bTrio = MaxPlayers >= 3;
-	const bool bQuick = GS && GS->bQuickMatch;
 
 	if (ModalCardSize)
 	{
@@ -410,12 +402,6 @@ void UVTRoomWidget::RefreshRoom()
 			? LOCTEXT("Solo", "혼자 연습")
 			: (bTrio ? LOCTEXT("Trio", "1 : 1 : 1 난투") : LOCTEXT("Duo", "1 : 1 대전"));
 		ModeBadgeText->SetText(ModeLabel);
-	}
-	if (SpeedBadgeText)
-	{
-		// "한 판"이라는 말이 3판 2선승과 헷갈리지 않게
-		SpeedBadgeText->GetParent()->SetVisibility(GS && GS->IsSeries() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-		SpeedBadgeText->SetText(bQuick ? LOCTEXT("Quick", "빠른 한 판") : LOCTEXT("Normal", "기본 한 판"));
 	}
 	if (MapBadge && MapBadgeText)
 	{

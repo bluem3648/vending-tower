@@ -59,7 +59,6 @@ void AVTGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 			{
 				RoomName = RoomOpts.RoomName;
 			}
-			bQuickMatch = RoomOpts.bQuickMatch;
 		}
 	}
 
@@ -117,7 +116,7 @@ void AVTGameMode::InitGameState()
 		GS->BotCount = BotCount;
 		GS->BotLevel = BotLevel;
 		GS->RoundsToWin = RoundsToWin;
-		GS->SetRoomInfo(RoomName, bQuickMatch, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
+		GS->SetRoomInfo(RoomName, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
 	}
 }
 
@@ -352,7 +351,7 @@ void AVTGameMode::RequestStepRoomTime(AVTPlayerController* Requester, int32 Whic
 
 	float& Duration = Which == 0 ? ExploreDuration : Which == 1 ? StackDuration : FightDuration;
 	Duration = AVTGameState::StepRoomTime(Which, Duration, Direction);
-	GS->SetRoomInfo(RoomName, bQuickMatch, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
+	GS->SetRoomInfo(RoomName, PlayersToStart, ExploreDuration, StackDuration, FightDuration, ResultDuration);
 }
 
 void AVTGameMode::RequestReturnToRoom(AVTPlayerController* Requester)
