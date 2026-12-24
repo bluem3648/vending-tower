@@ -34,6 +34,7 @@ using namespace VTCartoon;
 namespace
 {
 	constexpr float RevealSeconds = 4.f;
+	constexpr double SkipLockSeconds = 1.5;
 	constexpr float SweepSeconds = 9.f;      // 한쪽 끝에서 다른 쪽 끝까지 도는 시간
 	constexpr float CameraRadius = 14.f;
 	constexpr int32 YawSteps = 36;
@@ -56,7 +57,7 @@ bool UVTTowerRevealWidget::Initialize()
 	return true;
 }
 
-void UVTTowerRevealWidget::ShowTowers(const FText& Outcome, const FLinearColor& OutcomeFill, const TArray<FVTTowerRecord>& Towers)
+void UVTTowerRevealWidget::ShowTowers(const TArray<FVTTowerRecord>& Towers)
 {
 	UOverlay* Root = WidgetTree ? Cast<UOverlay>(WidgetTree->RootWidget) : nullptr;
 	if (!Root)
@@ -64,6 +65,7 @@ void UVTTowerRevealWidget::ShowTowers(const FText& Outcome, const FLinearColor& 
 		return;
 	}
 	Root->ClearChildren();
+	ShownAt = FPlatformTime::Seconds();
 
 	// 빈 곳을 눌러도 이 위젯이 받도록 투명한 판을 깐다
 	UBorder* Touch = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -83,8 +85,8 @@ void UVTTowerRevealWidget::ShowTowers(const FText& Outcome, const FLinearColor& 
 	}
 
 	UVerticalBox* Header = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	UBorder* Banner = MakeCard(WidgetTree, NAME_None, OutcomeFill, 24.f, 4.f, FMargin(30.f, 8.f));
-	Banner->SetContent(MakeCartoonText(WidgetTree, TEXT("RevealOutcome"), Outcome, 40, Navy, FLinearColor::White, 4, TEXT("ExtraBold"), 4.f));
+	UBorder* Banner = MakeCard(WidgetTree, NAME_None, Cream, 24.f, 4.f, FMargin(26.f, 6.f));
+	Banner->SetContent(MakeCartoonText(WidgetTree, TEXT("RevealEnd"), LOCTEXT("End", "경기 종료!"), 32, Navy, FLinearColor::White, 4, TEXT("ExtraBold"), 4.f));
 	AddRow(Header, Banner, 0.f, HAlign_Center);
 	AddRow(Header, MakeCartoonText(WidgetTree, TEXT("RevealTitle"), LOCTEXT("Title", "상대 탑은 여기 있었어요!"), 26,
 		FLinearColor::White, Navy, 4, TEXT("ExtraBold"), 3.f), 10.f, HAlign_Center);
@@ -107,8 +109,7 @@ void UVTTowerRevealWidget::ShowTowers(const FText& Outcome, const FLinearColor& 
 
 		const FText Name = FText::FromString(Tower.PlayerName.IsEmpty() ? NSLOCTEXT("VTSession", "Player", "플레이어").ToString() : Tower.PlayerName);
 		UTextBlock* NameText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RevealName_%d"), Index),
-			Tower.Rank > 0 ? FText::Format(LOCTEXT("RankName", "{0}위 · {1}"), FText::AsNumber(Tower.Rank), Name)
-				: FText::Format(LOCTEXT("LeftName", "{0} · 나감"), Name),
+			Tower.Rank > 0 ? Name : FText::Format(LOCTEXT("LeftName", "{0} · 나감"), Name),
 			22, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 		NameText->SetJustification(ETextJustify::Center);
 		AddRow(Lines, NameText, 0.f, HAlign_Center);
@@ -131,8 +132,16 @@ void UVTTowerRevealWidget::ShowTowers(const FText& Outcome, const FLinearColor& 
 
 FReply UVTTowerRevealWidget::NativeOnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
 {
-	OnSkip.ExecuteIfBound();
+	TrySkip();
 	return FReply::Handled();
+}
+
+void UVTTowerRevealWidget::TrySkip()
+{
+	if (FPlatformTime::Seconds() - ShownAt >= SkipLockSeconds)
+	{
+		OnSkip.ExecuteIfBound();
+	}
 }
 
 FReply UVTTowerRevealWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
@@ -141,7 +150,7 @@ FReply UVTTowerRevealWidget::NativeOnKeyDown(const FGeometry& Geometry, const FK
 		|| Event.GetKey() == EKeys::Gamepad_FaceButton_Bottom || Event.GetKey() == EKeys::Gamepad_FaceButton_Right)
 	{
 		// 경기 끝에 누르고 있던 점프 키로 넘어가지 않게, 새로 누른 것만
-		if (!Event.IsRepeat()) OnSkip.ExecuteIfBound();
+		if (!Event.IsRepeat()) TrySkip();
 		return FReply::Handled();
 	}
 	return Super::NativeOnKeyDown(Geometry, Event);
@@ -161,7 +170,7 @@ float AVTTowerReveal::GetSeconds(const AVTGameState& GS)
 	return FMath::Min(RevealSeconds, GS.ResultTime / 3.f);
 }
 
-AVTTowerReveal* AVTTowerReveal::Begin(APlayerController* PC, const FText& Outcome, const FLinearColor& OutcomeFill)
+AVTTowerReveal* AVTTowerReveal::Begin(APlayerController* PC)
 {
 	UWorld* World = PC ? PC->GetWorld() : nullptr;
 	const AVTGameState* GS = World ? World->GetGameState<AVTGameState>() : nullptr;
@@ -232,7 +241,7 @@ AVTTowerReveal* AVTTowerReveal::Begin(APlayerController* PC, const FText& Outcom
 		Reveal->Widget = CreateWidget<UVTTowerRevealWidget>(PC, UVTTowerRevealWidget::StaticClass());
 		if (Reveal->Widget)
 		{
-			Reveal->Widget->ShowTowers(Outcome, OutcomeFill, Others);
+			Reveal->Widget->ShowTowers(Others);
 			Reveal->Widget->AddToViewport(12);   // 순위표(15) 아래
 		}
 	}

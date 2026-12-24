@@ -6,6 +6,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
+#include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -68,7 +69,11 @@ void UVTResultWidget::BuildDefaultLayout()
 		AddRow(Col, RC.RankText, 0.f, HAlign_Center);
 
 		RC.NameText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RankName_%d"), i), FText::GetEmpty(), 18, Navy, Navy, 0, TEXT("Bold"), 0.f);
-		AddRow(Col, RC.NameText, 6.f, HAlign_Center);
+		UScaleBox* NameFit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), *FString::Printf(TEXT("RankNameFit_%d"), i));   // 긴 이름은 카드 너비에 맞춰 작아진다
+		NameFit->SetStretch(EStretch::ScaleToFitX);
+		NameFit->SetStretchDirection(EStretchDirection::DownOnly);
+		NameFit->AddChild(RC.NameText);
+		AddRow(Col, NameFit, 6.f, HAlign_Fill);
 
 		RC.HeightText = MakeCartoonText(WidgetTree, *FString::Printf(TEXT("RankHeight_%d"), i), FText::GetEmpty(), 22, Navy, Navy, 0, TEXT("ExtraBold"), 0.f);
 		AddRow(Col, RC.HeightText, 4.f, HAlign_Center);

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Game\n"
-"POT-Creation-Date: 2026-12-24 01:28\n"
-"PO-Revision-Date: 2026-12-24 01:28\n"
+"POT-Creation-Date: 2026-12-24 01:40\n"
+"PO-Revision-Date: 2026-12-24 01:40\n"
 "Language-Team: \n"
 "Language: ko\n"
 "MIME-Version: 1.0\n"
@@ -2043,44 +2043,44 @@ msgctxt "VTSession,LoadingTutorial"
 msgid "튜토리얼 준비 중..."
 msgstr "튜토리얼 준비 중..."
 
-#. Key:	RankName
-#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(110)
-#: Source/VendingTower/VTTowerReveal.cpp(110)
-msgctxt "VTTowerReveal,RankName"
-msgid "{0}위 · {1}"
-msgstr "{0}위 · {1}"
-
 #. Key:	LeftName
-#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(111)
-#: Source/VendingTower/VTTowerReveal.cpp(111)
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(112)
+#: Source/VendingTower/VTTowerReveal.cpp(112)
 msgctxt "VTTowerReveal,LeftName"
 msgid "{0} · 나감"
 msgstr "{0} · 나감"
 
 #. Key:	Nothing
-#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(116)
-#: Source/VendingTower/VTTowerReveal.cpp(116)
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(117)
+#: Source/VendingTower/VTTowerReveal.cpp(117)
 msgctxt "VTTowerReveal,Nothing"
 msgid "하나도 못 쌓음"
 msgstr "하나도 못 쌓음"
 
 #. Key:	Collapsed
-#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(117)
-#: Source/VendingTower/VTTowerReveal.cpp(117)
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(118)
+#: Source/VendingTower/VTTowerReveal.cpp(118)
 msgctxt "VTTowerReveal,Collapsed"
 msgid "다 무너짐"
 msgstr "다 무너짐"
 
 #. Key:	Height
-#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(118)
-#: Source/VendingTower/VTTowerReveal.cpp(118)
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(119)
+#: Source/VendingTower/VTTowerReveal.cpp(119)
 msgctxt "VTTowerReveal,Height"
 msgid "남은 탑 {0} m"
 msgstr "남은 탑 {0} m"
 
-#. Key:	Title
+#. Key:	End
 #. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(89)
 #: Source/VendingTower/VTTowerReveal.cpp(89)
+msgctxt "VTTowerReveal,End"
+msgid "경기 종료!"
+msgstr "경기 종료!"
+
+#. Key:	Title
+#. SourceLocation:	Source/VendingTower/VTTowerReveal.cpp(91)
+#: Source/VendingTower/VTTowerReveal.cpp(91)
 msgctxt "VTTowerReveal,Title"
 msgid "상대 탑은 여기 있었어요!"
 msgstr "상대 탑은 여기 있었어요!"

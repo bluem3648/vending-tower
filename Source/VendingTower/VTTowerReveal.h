@@ -12,7 +12,8 @@ class USceneCaptureComponent2D;
 class UTextBlock;
 class UTextureRenderTarget2D;
 
-/** 결과 단계 앞부분에 상대 탑 화면 위에 뜨는 글자: 승패, 탑 주인 이름표. 아무 데나 누르면 순위표로 넘어간다 */
+/** 결과 단계 앞부분에 상대 탑 화면 위에 뜨는 글자: 탑 주인 이름표.
+    승패와 순위는 여기서 말하지 않고, 이어서 뜨는 순위표가 알린다. 아무 데나 누르면 순위표로 넘어간다 */
 UCLASS()
 class VENDINGTOWER_API UVTTowerRevealWidget : public UUserWidget
 {
@@ -20,11 +21,15 @@ class VENDINGTOWER_API UVTTowerRevealWidget : public UUserWidget
 
 public:
 	virtual bool Initialize() override;
-	void ShowTowers(const FText& Outcome, const FLinearColor& OutcomeFill, const TArray<FVTTowerRecord>& Towers);
+	void ShowTowers(const TArray<FVTTowerRecord>& Towers);
 
 	FSimpleDelegate OnSkip;
 
 protected:
+	/** 싸우면서 누르던 클릭에 탑 화면이 바로 넘어가지 않게, 처음 잠깐은 받지 않는다 */
+	void TrySkip();
+	double ShownAt = 0.0;
+
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 };
@@ -43,7 +48,7 @@ public:
 	AVTTowerReveal();
 
 	/** 이 플레이어에게 보여줄 상대 탑이 있으면 시작한다. 없으면 null */
-	static AVTTowerReveal* Begin(APlayerController* PC, const FText& Outcome, const FLinearColor& OutcomeFill);
+	static AVTTowerReveal* Begin(APlayerController* PC);
 	/** 순위표가 뜨기 전까지 탑만 보여주는 시간(초) */
 	static float GetSeconds(const AVTGameState& GS);
 

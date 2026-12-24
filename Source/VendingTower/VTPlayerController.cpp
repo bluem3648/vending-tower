@@ -416,22 +416,18 @@ void AVTPlayerController::HandlePhaseChanged(EVTMatchPhase NewPhase)
 void AVTPlayerController::BeginResult()
 {
 	EndResult();
-	FLinearColor Fill, Ignored;
-	const FText Outcome = UVTResultWidget::GetOutcome(this, Fill, Ignored);
 	const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>();
-	VTAudio::Play2D(this, !GS || !GS->WinnerPlayerState ? TEXT("SFX_VT_Draw")
-		: GS->WinnerPlayerState == PlayerState ? TEXT("SFX_VT_Win") : TEXT("SFX_VT_Lose"), 0.85f);
-
 	if (UVTLoadingSubsystem* Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVTLoadingSubsystem>() : nullptr)
 	{
 		Loading->TriggerCameraCutFade(0.30f);
 	}
-	TowerReveal = AVTTowerReveal::Begin(this, Outcome, Fill);
+	TowerReveal = AVTTowerReveal::Begin(this);   // 먼저 상대 탑 자리, 그다음 승패와 순위
 	if (!TowerReveal || !TowerReveal->GetWidget())
 	{
 		ShowResultBoard();
 		return;
 	}
+	VTAudio::Play2D(this, TEXT("SFX_VT_PhaseChange"), 0.90f);   // 승패 소리는 순위표와 함께 난다
 	TowerReveal->GetWidget()->OnSkip.BindUObject(this, &AVTPlayerController::ShowResultBoard);
 	GetWorldTimerManager().SetTimer(ResultTimer, this, &AVTPlayerController::ShowResultBoard, AVTTowerReveal::GetSeconds(*GS), false);
 }
@@ -448,6 +444,9 @@ void AVTPlayerController::ShowResultBoard()
 	{
 		TowerReveal->HideLabels();
 	}
+	const AVTGameState* GS = GetWorld()->GetGameState<AVTGameState>();
+	VTAudio::Play2D(this, !GS || !GS->WinnerPlayerState ? TEXT("SFX_VT_Draw")
+		: GS->WinnerPlayerState == PlayerState ? TEXT("SFX_VT_Win") : TEXT("SFX_VT_Lose"), 0.85f);
 	ResultWidget->ShowResult();
 	ResultWidget->SetVisibility(ESlateVisibility::Visible);
 	UpdateInputMode();
