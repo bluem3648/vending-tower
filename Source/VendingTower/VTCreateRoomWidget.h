@@ -70,7 +70,6 @@ protected:
 	UFUNCTION() void HandleButtonHovered();
 
 	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> RoomNameInput;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> CharCountText;
 	UPROPERTY(Transient) TObjectPtr<UButton> TrioButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> DuoButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> SoloButton;
@@ -88,15 +87,9 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> MapCountText;
 	UPROPERTY(Transient) TObjectPtr<UButton> NormalSpeedButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> QuickSpeedButton;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> NetworkBadgeText;
-	UPROPERTY(Transient) TObjectPtr<UBorder> NetworkBadge;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> SummaryPlayersText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SummaryTimeText;
-	/** 상태 메시지가 보이는 동안 자리를 내준다 (혼자 + AI 는 창이 화면 높이에 거의 찬다) */
-	UPROPERTY(Transient) TObjectPtr<UBorder> SummaryBar;
 	UPROPERTY(Transient) TObjectPtr<UBorder> StatusBanner;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatusText;
-	UPROPERTY(Transient) TObjectPtr<UButton> CancelButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> ConfirmButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> CloseButton;
 
