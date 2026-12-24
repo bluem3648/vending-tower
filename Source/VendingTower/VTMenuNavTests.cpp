@@ -134,7 +134,7 @@ bool FVTMenuGamepadTest::RunTest(const FString& Parameters)
 	{
 		UVTCreditsWidget* Credits = OpenWindow<UVTCreditsWidget>();
 		const UScrollBox* Scroll = Credits ? Cast<UScrollBox>(Credits->WidgetTree->FindWidget(TEXT("CreditsScroll"))) : nullptr;
-		return Scroll && Scroll->GetScrollOffset() > 400.f;
+		return Scroll && Scroll->GetScrollOffsetOfEnd() > 50.f && Scroll->GetScrollOffset() >= Scroll->GetScrollOffsetOfEnd() - 1.f;
 	} });
 	Steps.Add({ B, FString(), FString(), [] { return !OpenWindow<UVTCreditsWidget>(); } });
 	ToExtras();

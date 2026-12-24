@@ -25,7 +25,7 @@ bool UVTCreditsWidget::Initialize()
 	{
 		return true;
 	}
-	FModalShell Shell = BuildModalShell(WidgetTree, TEXT("Credits"), 760.f, LOCTEXT("Sub", "CREDITS"), LOCTEXT("Title", "만든 사람들"), Honey);
+	FModalShell Shell = BuildModalShell(WidgetTree, TEXT("Credits"), 760.f, LOCTEXT("Sub", "CREDITS"), LOCTEXT("Title", "크레딧"), Honey);
 	WidgetTree->RootWidget = Shell.Root;
 	CloseButton = Shell.CloseButton;
 	Shell.CloseButton->OnClicked.AddUniqueDynamic(this, &ThisClass::HandleClose);
@@ -47,18 +47,9 @@ bool UVTCreditsWidget::Initialize()
 		LineSlot->SetPadding(FMargin(8.f, Top, 8.f, 0.f));
 	};
 	const auto Head = [&](const FText& Text) { Line(Text, 19, CoralDark, TEXT("ExtraBold"), 34.f); };
-	const auto Name = [&](const FText& Text) { Line(Text, 24, Navy, TEXT("ExtraBold"), 8.f); };
 	const auto Note = [&](const FText& Text) { Line(Text, 15, NavySoft, TEXT("Regular"), 6.f); };
 
 	Line(INVTEXT("VENDING TOWER"), 40, Navy, TEXT("ExtraBold"), 6.f);
-	Line(LOCTEXT("Team", "팀 장갑충격"), 20, NavySoft, TEXT("Bold"), 6.f);
-
-	Head(LOCTEXT("RoleArt", "팀장 · 3D 아트"));
-	Name(LOCTEXT("LeeYoungwoong", "이영웅"));
-	Head(LOCTEXT("RoleNetwork", "서버 · UI"));
-	Name(LOCTEXT("ParkJaehyun", "박재현"));
-	Head(LOCTEXT("RoleGameplay", "캐릭터 · 탑 · 크레인"));
-	Name(LOCTEXT("ChoiJeongwoo", "최정우"));
 
 	Head(LOCTEXT("Models", "모델과 텍스처"));
 	Note(INVTEXT("\"Train Ticket Gate\" by nheitzman (Fab)\nCC BY 4.0 · creativecommons.org/licenses/by/4.0"));
